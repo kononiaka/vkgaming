@@ -3,140 +3,24 @@ import { Link } from 'react-router-dom';
 import AuthContext from '../../store/auth-context';
 
 import DonationLeaderboard from '../DonationLeaderboard/DonationLeaderboard';
-import DonationTargetPicker from './DonationTargetPicker';
 import classes from './Support.module.css';
 
-import { saveDonationTargetTournamentIds } from '../../api/donationTargets';
-import { getFirebaseUid } from '../../api/authFetch';
-import { FIREBASE_FUNCTIONS_BASE } from '../../config/firebase';
-
-/** Set true when Stripe live account is verified and ready. */
-const STRIPE_DONATIONS_ENABLED = false;
-const STRIPE_FUNCTION_URL = `${FIREBASE_FUNCTIONS_BASE}/createStripeCheckout`;
-const MIN_STRIPE_DONATION_USD = 5;
 const BMC_URL = process.env.REACT_APP_BMC_URL || 'https://buymeacoffee.com/konoplay';
 const DONATION_ALERTS_URL = 'https://www.donationalerts.com/r/konoplay';
 const MONOBANK_URL = 'https://send.monobank.ua/jar/834ApdUfdC';
 
 const Support = () => {
     const authCtx = useContext(AuthContext);
-    const [stripeAmount, setStripeAmount] = useState('10');
-    const [stripeLoading, setStripeLoading] = useState(false);
     const [loginPrompt, setLoginPrompt] = useState(false);
-    const [selectedTournamentIds, setSelectedTournamentIds] = useState([]);
 
-    const ensureLoggedIn = () => {
+    const ensureLoggedIn = (event) => {
         if (!authCtx.isLogged) {
+            event?.preventDefault();
             setLoginPrompt(true);
             return false;
         }
         return true;
     };
-
-    const ensureSelection = () => {
-        if (selectedTournamentIds.length === 0) {
-            authCtx.setNotificationShown(true, 'Select at least one cup to support before donating.', 'warning', 5);
-            return false;
-        }
-        return true;
-    };
-
-    const persistSelection = async () => {
-        const firebaseUid = getFirebaseUid();
-        if (!firebaseUid) {
-            return;
-        }
-
-        await saveDonationTargetTournamentIds(firebaseUid, selectedTournamentIds);
-    };
-
-    const handleStripe = async (amount) => {
-        const parsedAmount = Number(amount);
-        if (!Number.isFinite(parsedAmount) || parsedAmount < MIN_STRIPE_DONATION_USD) {
-            authCtx.setNotificationShown(
-                true,
-                `Minimum card donation is $${MIN_STRIPE_DONATION_USD}. Use Donation Alerts for smaller amounts.`,
-                'warning',
-                5
-            );
-            return;
-        }
-
-        if (!ensureLoggedIn() || !ensureSelection()) {
-            return;
-        }
-
-        const token = localStorage.getItem('token');
-        let userId;
-        try {
-            userId = JSON.parse(atob(token.split('.')[1])).user_id;
-        } catch {
-            alert('Session error. Please log out and log in again.');
-            return;
-        }
-        if (!userId) {
-            alert('Could not identify your account. Please log out and log in again.');
-            return;
-        }
-
-        setStripeLoading(true);
-        const stripeWindow = window.open('', '_blank');
-        try {
-            await persistSelection();
-
-            const res = await fetch(STRIPE_FUNCTION_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    amount: parsedAmount,
-                    userId,
-                    nickname: authCtx.userNickName,
-                    origin: window.location.origin,
-                    targetTournamentIds: selectedTournamentIds
-                })
-            });
-            const data = await res.json();
-            if (!res.ok || !data.url) {
-                stripeWindow.close();
-                console.error('Stripe function error:', data);
-                alert('Payment error: ' + (data.error || 'Unknown error. Check console.'));
-                return;
-            }
-            stripeWindow.location.href = data.url;
-        } catch (err) {
-            stripeWindow.close();
-            console.error('Stripe error:', err);
-            alert('Failed to open payment. Please try again.');
-        } finally {
-            setStripeLoading(false);
-        }
-    };
-
-    const handleStripeSubmit = (event) => {
-        event.preventDefault();
-        handleStripe(stripeAmount);
-    };
-
-    const handleDonationAlerts = async (event) => {
-        if (!ensureLoggedIn() || !ensureSelection()) {
-            event.preventDefault();
-            return;
-        }
-
-        try {
-            await persistSelection();
-        } catch (error) {
-            event.preventDefault();
-            authCtx.setNotificationShown(
-                true,
-                error.message || 'Could not save your cup selection. Try again.',
-                'error',
-                5
-            );
-        }
-    };
-
-    const handleBuyMeACoffee = handleDonationAlerts;
 
     return (
         <div className={`${classes.page} data-page`}>
@@ -145,17 +29,23 @@ const Support = () => {
                     <header className={classes.pageHeader}>
                         <div>
                             <h1 className={classes.pageTitle}>Support</h1>
-                            <p className={classes.pageSubtitle}>Back the project and fund live tournament prize pools.</p>
+                            <p className={classes.pageSubtitle}>
+                                Voluntary creator tips only — konoplay does not process payments or hold prize funds.
+                            </p>
                         </div>
                     </header>
 
                     <section className={classes.infoPanel}>
                         <p className={classes.infoLead}>
-                            <strong>90%</strong> of donations go to the cups you select on the right.{' '}
-                            <strong>10%</strong> supports platform development.
+                            Buy Me a Coffee and Donation Alerts are optional ways to thank the people behind konoplay.
+                            Payments happen entirely on those external sites — we never see your card or wallet details
+                            here.
                         </p>
                         <p className={classes.infoDetail}>
-                            Donations are tracked on your account after payment via both providers.
+                            <strong>Tournament prize pools</strong> are separate: use each cup&apos;s Matcherino
+                            &quot;Contribute to Prize Pool&quot; link (hosted on matcherino.com). Tips below only affect
+                            your personal supporter stats on konoplay, not cup payouts. See{' '}
+                            <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy</Link>.
                         </p>
                         {authCtx.isLogged && authCtx.userNickName && (
                             <p className={classes.accountLine}>
@@ -164,7 +54,7 @@ const Support = () => {
                         )}
                         {!authCtx.isLogged && (
                             <p className={classes.loginHint}>
-                                <Link to="/auth">Log in</Link> first so we know which account to credit.
+                                <Link to="/auth">Log in</Link> first if you want tips linked to your supporter stats.
                             </p>
                         )}
                     </section>
@@ -172,7 +62,7 @@ const Support = () => {
                     {loginPrompt && (
                         <div className={classes.loginBanner} role="alert">
                             <span>
-                                Please <Link to="/auth">log in</Link> first to donate.
+                                Please <Link to="/auth">log in</Link> first to link tips to your account.
                             </span>
                             <button
                                 type="button"
@@ -185,11 +75,11 @@ const Support = () => {
                         </div>
                     )}
 
-                    <section className={classes.section}>
+                    <section className={classes.section} id="donation-alerts">
                         <h2 className={classes.sectionTitle}>Donation Alerts</h2>
                         <p className={classes.sectionNote}>
-                            Donate any amount — use your donation name from <Link to="/profile">Profile</Link> as the
-                            donor name so we can credit your account.
+                            Personal creator tips — use your supporter name from <Link to="/profile">Profile</Link> as
+                            the donor name so we can thank you on the leaderboard.
                         </p>
                         <div className={classes.actionRow}>
                             <a
@@ -197,17 +87,17 @@ const Support = () => {
                                 target="_blank"
                                 rel="noreferrer"
                                 className={classes.primaryBtn}
-                                onClick={handleDonationAlerts}
+                                onClick={ensureLoggedIn}
                             >
                                 Open Donation Alerts
                             </a>
                         </div>
                     </section>
 
-                    <section className={classes.section}>
+                    <section className={classes.section} id="buy-me-a-coffee">
                         <h2 className={classes.sectionTitle}>Buy Me a Coffee</h2>
                         <p className={classes.sectionNote}>
-                            International tips — use the same donation name from{' '}
+                            International creator tips — use the same supporter name from{' '}
                             <Link to="/profile">Profile</Link> as the supporter name.
                         </p>
                         <div className={classes.actionRow}>
@@ -216,7 +106,7 @@ const Support = () => {
                                 target="_blank"
                                 rel="noreferrer"
                                 className={classes.primaryBtn}
-                                onClick={handleBuyMeACoffee}
+                                onClick={ensureLoggedIn}
                             >
                                 Open Buy Me a Coffee
                             </a>
@@ -224,56 +114,8 @@ const Support = () => {
                     </section>
 
                     <section className={classes.section}>
-                        <h2 className={classes.sectionTitle}>Card (Stripe)</h2>
-                        {STRIPE_DONATIONS_ENABLED ? (
-                            <>
-                                <p className={classes.sectionNote}>
-                                    Visa, Mastercard, Apple Pay, Google Pay, and BLIK. Enter any amount — minimum $
-                                    {MIN_STRIPE_DONATION_USD} via card.
-                                </p>
-                                <form className={classes.stripeForm} onSubmit={handleStripeSubmit}>
-                                    <label className={classes.amountLabel} htmlFor="stripeDonationAmount">
-                                        Amount (USD)
-                                    </label>
-                                    <div className={classes.stripeRow}>
-                                        <div className={classes.amountField}>
-                                            <span className={classes.amountPrefix}>$</span>
-                                            <input
-                                                id="stripeDonationAmount"
-                                                className={classes.amountInput}
-                                                type="number"
-                                                min={MIN_STRIPE_DONATION_USD}
-                                                step="1"
-                                                value={stripeAmount}
-                                                onChange={(event) => setStripeAmount(event.target.value)}
-                                                disabled={stripeLoading}
-                                            />
-                                        </div>
-                                        <button type="submit" className={classes.primaryBtn} disabled={stripeLoading}>
-                                            {stripeLoading ? 'Opening checkout…' : 'Pay with card'}
-                                        </button>
-                                    </div>
-                                </form>
-                                <p className={classes.footnote}>For smaller amounts, use Donation Alerts or Buy Me a Coffee.</p>
-                            </>
-                        ) : (
-                            <>
-                                <p className={classes.sectionNote}>
-                                    Card payments are coming soon. Use Donation Alerts, Buy Me a Coffee, or MonoBank for
-                                    now.
-                                </p>
-                                <div className={classes.actionRow}>
-                                    <button type="button" className={classes.comingSoonBtn} disabled>
-                                        Coming soon
-                                    </button>
-                                </div>
-                            </>
-                        )}
-                    </section>
-
-                    <section className={classes.section}>
                         <h2 className={classes.sectionTitle}>Other</h2>
-                        <p className={classes.sectionNote}>Direct transfer via MonoBank.</p>
+                        <p className={classes.sectionNote}>Direct transfer via MonoBank (personal support).</p>
                         <div className={classes.actionRow}>
                             <a
                                 href={MONOBANK_URL}
@@ -296,15 +138,7 @@ const Support = () => {
                     </p>
                 </div>
 
-                <aside className={classes.sidebarColumn} aria-label="Cups and top supporters">
-                    <div className={classes.sidebarPanel}>
-                        <DonationTargetPicker
-                            selectedIds={selectedTournamentIds}
-                            onSelectionChange={setSelectedTournamentIds}
-                            isLogged={authCtx.isLogged}
-                            variant="sidebar"
-                        />
-                    </div>
+                <aside className={classes.sidebarColumn} aria-label="Top supporters">
                     <div className={classes.sidebarPanel}>
                         <DonationLeaderboard variant="panel" limit={10} showFooter />
                     </div>

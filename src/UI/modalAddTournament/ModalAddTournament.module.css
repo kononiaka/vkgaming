@@ -85,6 +85,18 @@
     color: var(--color-text-dim);
 }
 
+.matcherinoSteps {
+    margin: 0.35rem 0 0.55rem;
+    padding-left: 1.15rem;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: var(--color-text-dim);
+}
+
+.matcherinoSteps a {
+    color: var(--color-gold-dim);
+}
+
 .warningHint {
     padding: 0.55rem 0.65rem;
     color: #e6c06a;

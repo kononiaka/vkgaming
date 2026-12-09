@@ -22,6 +22,8 @@ import SupportPage from './pages/SupportPage';
 import HelpPage from './pages/HelpPage';
 import ReportBugPage from './pages/ReportBugPage';
 import RulesPage from './pages/RulesPage';
+import TermsPage from './pages/TermsPage';
+import PrivacyPage from './pages/PrivacyPage';
 import LiveArenaPage from './pages/LiveArenaPage';
 import MatchCenterPage from './pages/MatchCenterPage';
 import AuthContext from './store/auth-context';
@@ -56,6 +58,8 @@ function App() {
                     <Route path="/help" element={<HelpPage />} />
                     <Route path="/report-bug" element={<ReportBugPage />} />
                     <Route path="/rules" element={<RulesPage />} />
+                    <Route path="/terms" element={<TermsPage />} />
+                    <Route path="/privacy" element={<PrivacyPage />} />
                     <Route path="/players" element={<PlayersList />} />
                     <Route path="/players/:id" element={<Players />} />
                     <Route path="/" element={<HomePage />} />

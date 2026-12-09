@@ -4,7 +4,10 @@ import {
     buildPrizePoolEntries,
     filterDonationTargetIds,
     getFundingProgress,
+    getManualPrizePoolAmountUsd,
     getPrizePoolHistoryEntries,
+    getTournamentPrizePoolBalanceUsd,
+    normalizeManualSupporters,
     getTournamentCollectedUsd,
     getTournamentFundingGoalUsd,
     hasSecuredPoolFunding,
@@ -176,7 +179,7 @@ describe('prizePoolData', () => {
                 prizePoolHistory: {
                     a: {
                         type: 'donation',
-                        provider: 'donationalerts',
+                        provider: 'matcherino',
                         donorUsername: 'Alice',
                         amountUsd: 9,
                         grossUsd: 10,
@@ -192,7 +195,7 @@ describe('prizePoolData', () => {
                     },
                     c: {
                         type: 'donation',
-                        provider: 'bmc',
+                        provider: 'matcherino',
                         donorUsername: 'Bob',
                         amountUsd: 2.7,
                         grossUsd: 3,
@@ -200,7 +203,7 @@ describe('prizePoolData', () => {
                     },
                     d: {
                         type: 'donation',
-                        provider: 'bmc',
+                        provider: 'donationalerts',
                         donorUsername: 'Older',
                         amountUsd: 1,
                         grossUsd: 1.2,
@@ -213,11 +216,36 @@ describe('prizePoolData', () => {
 
         expect(entry.recentFunding).toHaveLength(3);
         expect(entry.recentFunding.map((gift) => gift.id)).toEqual(['c', 'a', 'b']);
+        expect(entry.recentFunding.every((gift) => !gift.detail.includes('Stripe'))).toBe(true);
         expect(entry.recentFunding[0]).toMatchObject({
             amountLabel: '+$2.7',
             detail: expect.stringContaining('Bob')
         });
         expect(entry.recentFunding[0].whenLabel).toBeTruthy();
+    });
+
+    test('falls back to manual prizePoolAmount and supporters when no matcherino live data', () => {
+        const tournament = {
+            prizePoolAmount: 42.5,
+            supporters: [{ nickname: 'Legend', amountUsd: 10, message: 'gg' }]
+        };
+
+        expect(getManualPrizePoolAmountUsd(tournament)).toBe(42.5);
+        expect(normalizeManualSupporters(tournament)[0]).toMatchObject({ nickname: 'Legend', message: 'gg' });
+        expect(getTournamentPrizePoolBalanceUsd(tournament, null)).toBe(42.5);
+
+        const entry = buildPrizePoolEntry(
+            {
+                ...tournament,
+                name: 'Archive',
+                status: 'Finished',
+                isPublic: true,
+                fundingGoalUsd: 50
+            },
+            'arch'
+        );
+        expect(entry.collected).toBe(42.5);
+        expect(entry.recentFunding[0]).toMatchObject({ detail: 'Legend', message: 'gg' });
     });
 
     test('full host seed fills the progress bar to 100%', () => {
@@ -296,12 +324,22 @@ describe('prizePoolData', () => {
             }
         });
 
-        expect(withLedger).toHaveLength(2);
-        expect(withLedger[0].donorUsername).toBe('Bob');
-        expect(withLedger[0].amountUsd).toBe(4.5);
-        expect(withLedger[0].detail).toContain('Donation Alerts');
-        expect(withLedger[0].detail).toContain('selected cups');
-        expect(withLedger[1].detail).toContain('Buy Me a Coffee');
+        expect(withLedger).toHaveLength(0);
+
+        const poolFunding = getPrizePoolHistoryEntries({
+            prizePoolHistory: {
+                a: {
+                    type: 'donation',
+                    provider: 'matcherino',
+                    donorUsername: 'Carol',
+                    amountUsd: 20,
+                    at: '2026-08-03T12:00:00.000Z'
+                }
+            }
+        });
+        expect(poolFunding).toHaveLength(1);
+        expect(poolFunding[0].detail).toBe('Carol');
+        expect(poolFunding[0].detail).not.toContain('Stripe');
 
         const legacy = getPrizePoolHistoryEntries({
             poolFunded: true,

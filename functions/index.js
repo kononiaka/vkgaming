@@ -1,7 +1,6 @@
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
 const crypto = require('crypto');
-const Stripe = require('stripe');
 
 admin.initializeApp({
     databaseURL: 'https://test-prod-app-81915-default-rtdb.firebaseio.com'
@@ -11,8 +10,6 @@ const DA_CLIENT_ID = '17904';
 const OAUTH_CALLBACK_URL = 'https://us-central1-test-prod-app-81915.cloudfunctions.net/oauthCallback';
 const UAH_TO_USD = 1 / 41;
 const PUBLIC_DONATION_POOL_SHARE = 0.9;
-const HOST_SEED_POOL_SHARE = 0.95;
-const MIN_STRIPE_DONATION_USD = 5;
 
 function normalizeDonationToUsd(amount, currency = 'USD') {
     const value = parseFloat(amount || 0);
@@ -168,23 +165,6 @@ async function allocateDonationToLivePrizePools(amount, currency, targetTourname
     return { liveIds, sharePerTournament, prizeShare };
 }
 
-const OPEN_REGISTRATION_STATUSES = new Set(['Registration', 'Registration Started']);
-
-function isRegistrationOpenStatus(status) {
-    return OPEN_REGISTRATION_STATUSES.has(status);
-}
-
-function isPlayerRegisteredInTournament(tournament, nickname) {
-    const normalized = String(nickname || '').trim().toLowerCase();
-    if (!normalized) {
-        return false;
-    }
-
-    return Object.values(tournament?.players || {}).some(
-        (player) => player?.name && String(player.name).trim().toLowerCase() === normalized
-    );
-}
-
 function findUserEntryByLobbyNickname(usersData, tipName) {
     const normalised = String(tipName || '')
         .trim()
@@ -234,212 +214,6 @@ async function findDbUserIdByNickname(nickname) {
     const usersSnap = await db.ref('users').once('value');
     const matchedEntry = findUserEntryByLobbyNickname(usersSnap.val() || {}, nickname);
     return matchedEntry ? matchedEntry[0] : null;
-}
-
-async function processTournamentAttendancePayment(session, metadata) {
-    const processedRef = db.ref(`processedStripe/${session.id}`);
-    if ((await processedRef.once('value')).exists()) {
-        return;
-    }
-
-    const { userId, nickname, amount, tournamentId } = metadata;
-    if (!userId || !nickname || !tournamentId) {
-        console.error('Missing attendance payment metadata');
-        await processedRef.set({
-            reason: 'missing_metadata',
-            processedAt: new Date().toISOString()
-        });
-        return;
-    }
-
-    const tournamentSnap = await db.ref(`tournaments/heroes3/${tournamentId}`).once('value');
-    const tournament = tournamentSnap.val();
-    if (!tournament) {
-        console.error(`Attendance payment for missing tournament ${tournamentId}`);
-        await processedRef.set({
-            reason: 'tournament_not_found',
-            tournamentId,
-            processedAt: new Date().toISOString()
-        });
-        return;
-    }
-
-    const configuredFee = Number(tournament.attendanceFeeUsd) || 0;
-    const paidAmount = parseFloat(amount || 0);
-    if (configuredFee <= 0 || Math.abs(paidAmount - configuredFee) > 0.001) {
-        console.error(`Attendance amount mismatch for tournament ${tournamentId}`);
-        await processedRef.set({
-            reason: 'amount_mismatch',
-            tournamentId,
-            paidAmount,
-            configuredFee,
-            processedAt: new Date().toISOString()
-        });
-        return;
-    }
-
-    if (!isRegistrationOpenStatus(tournament.status)) {
-        console.error(`Attendance payment after registration closed for ${tournamentId}`);
-        await processedRef.set({
-            reason: 'registration_closed',
-            tournamentId,
-            processedAt: new Date().toISOString()
-        });
-        return;
-    }
-
-    if (isPlayerRegisteredInTournament(tournament, nickname)) {
-        await processedRef.set({
-            reason: 'already_registered',
-            tournamentId,
-            nickname,
-            processedAt: new Date().toISOString()
-        });
-        return;
-    }
-
-    const paidRef = db.ref(`tournaments/heroes3/${tournamentId}/attendancePaid/${userId}`);
-    if ((await paidRef.once('value')).exists()) {
-        await processedRef.set({
-            reason: 'already_paid',
-            tournamentId,
-            userId,
-            processedAt: new Date().toISOString()
-        });
-        return;
-    }
-
-    await db.ref(`tournaments/heroes3/${tournamentId}`).update({
-        communityFundingUsd: admin.database.ServerValue.increment(paidAmount)
-    });
-    await appendPrizePoolHistory(tournamentId, {
-        type: 'attendance_fee',
-        provider: 'stripe',
-        donorUsername: nickname || null,
-        userId: userId || null,
-        amountUsd: paidAmount,
-        paidUsd: paidAmount,
-        externalId: session.id
-    });
-
-    await paidRef.set({
-        nickname,
-        amount: paidAmount,
-        stripeSessionId: session.id,
-        paidAt: new Date().toISOString()
-    });
-
-    await processedRef.set({
-        purpose: 'tournament_attendance',
-        tournamentId,
-        userId,
-        nickname,
-        amount: paidAmount,
-        processedAt: new Date().toISOString()
-    });
-
-    console.log(`Attendance fee $${paidAmount} recorded for ${nickname} in tournament ${tournamentId}`);
-}
-
-async function processTournamentHostSeedPayment(session, metadata) {
-    const processedRef = db.ref(`processedStripe/${session.id}`);
-    if ((await processedRef.once('value')).exists()) {
-        return;
-    }
-
-    const { userId, nickname, amount, tournamentId } = metadata;
-    if (!userId || !nickname || !tournamentId) {
-        console.error('Missing host seed payment metadata');
-        await processedRef.set({
-            reason: 'missing_metadata',
-            processedAt: new Date().toISOString()
-        });
-        return;
-    }
-
-    const tournamentSnap = await db.ref(`tournaments/heroes3/${tournamentId}`).once('value');
-    const tournament = tournamentSnap.val();
-    if (!tournament) {
-        console.error(`Host seed payment for missing tournament ${tournamentId}`);
-        await processedRef.set({
-            reason: 'tournament_not_found',
-            tournamentId,
-            processedAt: new Date().toISOString()
-        });
-        return;
-    }
-
-    if (tournament.poolFunded) {
-        await processedRef.set({
-            reason: 'already_funded',
-            tournamentId,
-            processedAt: new Date().toISOString()
-        });
-        return;
-    }
-
-    if (tournament.status !== 'Pending funding') {
-        console.error(`Host seed payment for tournament ${tournamentId} in status ${tournament.status}`);
-        await processedRef.set({
-            reason: 'invalid_status',
-            tournamentId,
-            status: tournament.status,
-            processedAt: new Date().toISOString()
-        });
-        return;
-    }
-
-    const goalUsd = Number(tournament.fundingGoalUsd) || 0;
-    const paidAmount = parseFloat(amount || 0);
-    if (goalUsd <= 0 || Math.abs(paidAmount - goalUsd) > 0.001) {
-        console.error(`Host seed amount mismatch for tournament ${tournamentId}`);
-        await processedRef.set({
-            reason: 'amount_mismatch',
-            tournamentId,
-            paidAmount,
-            goalUsd,
-            processedAt: new Date().toISOString()
-        });
-        return;
-    }
-
-    const poolUsd = Math.round(paidAmount * HOST_SEED_POOL_SHARE * 100) / 100;
-    const platformUsd = Math.round((paidAmount - poolUsd) * 100) / 100;
-
-    const fundedAt = new Date().toISOString();
-    await db.ref(`tournaments/heroes3/${tournamentId}`).update({
-        communityFundingUsd: poolUsd,
-        poolFunded: true,
-        poolFundedAt: fundedAt,
-        hostSeedPaidUsd: paidAmount,
-        status: tournament.isPublic !== false ? 'Registration Started' : 'Draft'
-    });
-    await recordPlatformShare(platformUsd);
-    await appendPrizePoolHistory(tournamentId, {
-        type: 'host_seed',
-        provider: 'stripe',
-        donorUsername: nickname || null,
-        userId: userId || null,
-        amountUsd: poolUsd,
-        paidUsd: paidAmount,
-        platformUsd,
-        at: fundedAt
-    });
-
-    await processedRef.set({
-        purpose: 'tournament_host_seed',
-        tournamentId,
-        userId,
-        nickname,
-        amount: paidAmount,
-        poolUsd,
-        platformUsd,
-        processedAt: new Date().toISOString()
-    });
-
-    console.log(
-        `Host seed $${paidAmount} for ${tournamentId}: $${poolUsd} to pool, $${platformUsd} platform`
-    );
 }
 
 // ---------------------------------------------------------------------------
@@ -499,8 +273,8 @@ async function recordDonorContribution(userId, amount, currency) {
 }
 
 /**
- * Shared tip matching for DA / BMC (and similar providers).
- * Allocates to prize pools always; credits donor stats only when donationNickname matches.
+ * Shared tip matching for DA / BMC (personal creator/site support only — no prize pool updates).
+ * Credits supporter stats when donationNickname matches.
  */
 async function processMatchedExternalDonation({
     provider,
@@ -532,34 +306,10 @@ async function processMatchedExternalDonation({
     }
 
     const matchedEntry = findUserEntryByDonationNickname(usersData, tipName);
-    const matchedUserId = matchedEntry ? matchedEntry[0] : null;
-
-    let allocation = null;
-    try {
-        let targetTournamentIds = null;
-        if (matchedEntry) {
-            const [, userPreview] = matchedEntry;
-            if (Array.isArray(userPreview.donationTargetTournamentIds)) {
-                targetTournamentIds = userPreview.donationTargetTournamentIds;
-            }
-        }
-
-        allocation = await allocateDonationToLivePrizePools(parsedAmount, tipCurrency, targetTournamentIds, {
-            provider,
-            donorUsername: tipName,
-            userId: matchedUserId,
-            externalId: String(externalId)
-        });
-    } catch (allocationError) {
-        console.error(
-            `Prize pool allocation failed for ${provider} donation ${externalId}:`,
-            allocationError.message
-        );
-    }
 
     if (!matchedEntry) {
         console.log(
-            `${provider} donation ${externalId}: no player donation name matching "${tipName}"`
+            `${provider} tip ${externalId}: no supporter name matching "${tipName}" (personal support — no pool update)`
         );
         await processedRef.set({
             provider,
@@ -567,7 +317,6 @@ async function processMatchedExternalDonation({
             amount: parsedAmount,
             currency: tipCurrency,
             reason: 'donation_nickname_not_linked',
-            allocatedTournamentIds: allocation?.liveIds || [],
             processedAt: new Date().toISOString()
         });
         return { status: 'unmatched' };
@@ -579,7 +328,7 @@ async function processMatchedExternalDonation({
         await recordDonorContribution(userId, parsedAmount, tipCurrency);
     } catch (statsError) {
         console.error(
-            `Donor stats update failed for ${provider} donation ${externalId}:`,
+            `Supporter stats update failed for ${provider} tip ${externalId}:`,
             statsError.message
         );
     }
@@ -590,11 +339,9 @@ async function processMatchedExternalDonation({
         amount: parsedAmount,
         currency: tipCurrency,
         userId,
-        allocatedTournamentIds: allocation?.liveIds || [],
-        sharePerTournamentUsd: allocation?.sharePerTournament || 0,
         processedAt: new Date().toISOString()
     });
-    console.log(`Processed ${provider} donation ${externalId} by donation name "${tipName}"`);
+    console.log(`Processed ${provider} personal support tip ${externalId} for "${tipName}"`);
     return { status: 'matched', userId };
 }
 
@@ -734,7 +481,7 @@ exports.oauthCallback = functions.https.onRequest(async (req, res) => {
 
 // ---------------------------------------------------------------------------
 // pollDonations — scheduled every 5 minutes. Matches tip name to users.donationNickname
-// (legacy: daUsername). Fetches latest DA donations and updates prize pools + donor stats.
+// (legacy: daUsername). Credits personal supporter stats only (no prize pool updates).
 // ---------------------------------------------------------------------------
 exports.pollDonations = functions.pubsub.schedule('every 5 minutes').onRun(async () => {
     let accessToken;
@@ -855,437 +602,7 @@ exports.bmcWebhook = functions.https.onRequest(async (req, res) => {
     return res.status(200).send('ok');
 });
 
-// ---------------------------------------------------------------------------
-// LiqPay helpers
-// ---------------------------------------------------------------------------
-// ---------------------------------------------------------------------------
-// createStripeCheckout — called by React frontend.
-// Creates a Stripe Checkout Session and returns the session URL.
-// ---------------------------------------------------------------------------
-exports.createStripeCheckout = functions.https.onRequest(async (req, res) => {
-    res.set('Access-Control-Allow-Origin', '*');
-    res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.set('Access-Control-Allow-Headers', 'Content-Type');
-    if (req.method === 'OPTIONS') return res.status(204).send('');
-
-    const { amount, userId, nickname, origin, purpose, tournamentId, tournamentName, targetTournamentIds } =
-        req.body;
-    if (!userId || !nickname) {
-        return res.status(400).json({ error: 'userId and nickname are required' });
-    }
-
-    const stripe = Stripe(functions.config().stripe.secret_key);
-    const baseUrl = origin || 'https://kononiaka.github.io';
-
-    if (purpose === 'tournament_host_seed') {
-        if (!tournamentId) {
-            return res.status(400).json({ error: 'tournamentId is required' });
-        }
-
-        const tournamentSnap = await db.ref(`tournaments/heroes3/${tournamentId}`).once('value');
-        const tournament = tournamentSnap.val();
-        if (!tournament) {
-            return res.status(404).json({ error: 'Tournament not found' });
-        }
-
-        if (tournament.poolFunded) {
-            return res.status(400).json({ error: 'Prize pool already funded' });
-        }
-
-        if (tournament.status !== 'Pending funding') {
-            return res.status(400).json({ error: 'This tournament is not awaiting host funding' });
-        }
-
-        const goalUsd = Number(tournament.fundingGoalUsd) || 0;
-        if (goalUsd < MIN_STRIPE_DONATION_USD) {
-            return res.status(400).json({ error: `Minimum prize pool seed is $${MIN_STRIPE_DONATION_USD}` });
-        }
-
-        if (Math.abs(Number(amount) - goalUsd) > 0.001) {
-            return res.status(400).json({ error: 'Amount must match the prize pool goal' });
-        }
-
-        if (tournament.createdByUid && tournament.createdByUid !== userId) {
-            return res.status(403).json({ error: 'Only the tournament host can fund this pool' });
-        }
-
-        const cupName = tournament.name || tournamentName || 'Tournament';
-        const poolPreview = Math.round(goalUsd * HOST_SEED_POOL_SHARE * 100) / 100;
-        const session = await stripe.checkout.sessions.create({
-            payment_method_types: ['card'],
-            line_items: [
-                {
-                    price_data: {
-                        currency: 'usd',
-                        product_data: {
-                            name: `${cupName} — prize pool seed`,
-                            description: `$${poolPreview} goes to the cup prize pool (95% of $${goalUsd})`
-                        },
-                        unit_amount: Math.round(goalUsd * 100)
-                    },
-                    quantity: 1
-                }
-            ],
-            mode: 'payment',
-            success_url: `${baseUrl}/tournaments/homm3/${tournamentId}?funding=success&session_id={CHECKOUT_SESSION_ID}`,
-            cancel_url: `${baseUrl}/tournaments/homm3/${tournamentId}?funding=cancelled`,
-            metadata: {
-                userId,
-                nickname,
-                amount: String(goalUsd),
-                purpose: 'tournament_host_seed',
-                tournamentId
-            }
-        });
-
-        return res.json({ url: session.url });
-    }
-
-    if (purpose === 'tournament_attendance') {
-        if (!tournamentId) {
-            return res.status(400).json({ error: 'tournamentId is required' });
-        }
-
-        const tournamentSnap = await db.ref(`tournaments/heroes3/${tournamentId}`).once('value');
-        const tournament = tournamentSnap.val();
-        if (!tournament) {
-            return res.status(404).json({ error: 'Tournament not found' });
-        }
-
-        const feeUsd = Number(tournament.attendanceFeeUsd) || 0;
-        if (feeUsd <= 0) {
-            return res.status(400).json({ error: 'This tournament has no attendance fee' });
-        }
-
-        if (!isRegistrationOpenStatus(tournament.status)) {
-            return res.status(400).json({ error: 'Registration is closed for this tournament' });
-        }
-
-        if (Math.abs(Number(amount) - feeUsd) > 0.001) {
-            return res.status(400).json({ error: 'Invalid attendance amount' });
-        }
-
-        if (isPlayerRegisteredInTournament(tournament, nickname)) {
-            return res.status(400).json({ error: 'You are already registered for this tournament' });
-        }
-
-        const paidSnap = await db.ref(`tournaments/heroes3/${tournamentId}/attendancePaid/${userId}`).once('value');
-        if (paidSnap.exists()) {
-            return res.status(400).json({ error: 'Attendance fee already paid' });
-        }
-
-        const cupName = tournament.name || tournamentName || 'Tournament';
-        const session = await stripe.checkout.sessions.create({
-            payment_method_types: ['card'],
-            line_items: [
-                {
-                    price_data: {
-                        currency: 'usd',
-                        product_data: {
-                            name: `${cupName} — attendance fee`,
-                            description: `$${feeUsd} added to this cup's prize pool`
-                        },
-                        unit_amount: Math.round(feeUsd * 100)
-                    },
-                    quantity: 1
-                }
-            ],
-            mode: 'payment',
-            success_url: `${baseUrl}/tournaments/homm3/${tournamentId}?attendance=success&session_id={CHECKOUT_SESSION_ID}`,
-            cancel_url: `${baseUrl}/tournaments/homm3/${tournamentId}?attendance=cancelled`,
-            metadata: {
-                userId,
-                nickname,
-                amount: String(feeUsd),
-                purpose: 'tournament_attendance',
-                tournamentId
-            }
-        });
-
-        return res.json({ url: session.url });
-    }
-
-    if (!amount) {
-        return res.status(400).json({ error: 'amount, userId and nickname are required' });
-    }
-
-    const donationAmount = Number(amount);
-    if (!Number.isFinite(donationAmount) || donationAmount < MIN_STRIPE_DONATION_USD) {
-        return res.status(400).json({ error: `Minimum card donation is $${MIN_STRIPE_DONATION_USD}` });
-    }
-
-    const parsedTargets = parseTargetTournamentIds(targetTournamentIds);
-    if (parsedTargets) {
-        const tournamentsSnap = await db.ref('tournaments/heroes3').once('value');
-        const tournaments = tournamentsSnap.val() || {};
-        const validTargetIds = parsedTargets.filter((id) => isFundableTournament(tournaments[id]));
-        if (validTargetIds.length === 0) {
-            return res.status(400).json({ error: 'Select at least one eligible cup to support.' });
-        }
-    }
-
-    const metadataTargets = parsedTargets ? parsedTargets.join(',') : '';
-
-    const session = await stripe.checkout.sessions.create({
-        payment_method_types: ['card'],
-        line_items: [
-            {
-                price_data: {
-                    currency: 'usd',
-                    product_data: {
-                        name: `VKGaming Donation — ${nickname}`,
-                        description: parsedTargets
-                            ? `90% split across ${parsedTargets.length} selected cup(s)`
-                            : '90% funds live tournament prize pools'
-                    },
-                    unit_amount: Math.round(donationAmount * 100) // cents
-                },
-                quantity: 1
-            }
-        ],
-        mode: 'payment',
-        success_url: `${baseUrl}?donation=success`,
-        cancel_url: `${baseUrl}?donation=cancelled`,
-        metadata: {
-            userId,
-            nickname,
-            amount: String(donationAmount),
-            purpose: 'donation',
-            targetTournamentIds: metadataTargets
-        }
-    });
-
-    return res.json({ url: session.url });
-});
-
-// Fallback when Stripe webhook is delayed or missing — client calls after redirect.
-exports.confirmTournamentHostSeed = functions.https.onRequest(async (req, res) => {
-    res.set('Access-Control-Allow-Origin', '*');
-    res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.set('Access-Control-Allow-Headers', 'Content-Type');
-    if (req.method === 'OPTIONS') {
-        return res.status(204).send('');
-    }
-
-    const { sessionId, userId } = req.body || {};
-    if (!sessionId || !userId) {
-        return res.status(400).json({ error: 'sessionId and userId are required' });
-    }
-
-    const stripe = Stripe(functions.config().stripe.secret_key);
-
-    try {
-        const session = await stripe.checkout.sessions.retrieve(sessionId);
-        if (session.payment_status !== 'paid') {
-            return res.status(400).json({ error: 'Payment not completed yet' });
-        }
-
-        if (session.metadata?.purpose !== 'tournament_host_seed') {
-            return res.status(400).json({ error: 'Not a tournament host seed payment' });
-        }
-
-        if (session.metadata?.userId !== userId) {
-            return res.status(403).json({ error: 'Payment belongs to another user' });
-        }
-
-        await processTournamentHostSeedPayment(session, session.metadata);
-
-        const tournamentId = session.metadata.tournamentId;
-        const tournamentSnap = await db.ref(`tournaments/heroes3/${tournamentId}`).once('value');
-
-        return res.json({
-            ok: true,
-            tournamentId,
-            status: tournamentSnap.val()?.status || null,
-            poolFunded: tournamentSnap.val()?.poolFunded === true
-        });
-    } catch (error) {
-        console.error(`confirmTournamentHostSeed failed for ${sessionId}:`, error.message);
-        return res.status(500).json({ error: 'Could not confirm host seed payment' });
-    }
-});
-
-exports.confirmTournamentAttendance = functions.https.onRequest(async (req, res) => {
-    res.set('Access-Control-Allow-Origin', '*');
-    res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.set('Access-Control-Allow-Headers', 'Content-Type');
-    if (req.method === 'OPTIONS') {
-        return res.status(204).send('');
-    }
-
-    const { sessionId, userId } = req.body || {};
-    if (!sessionId || !userId) {
-        return res.status(400).json({ error: 'sessionId and userId are required' });
-    }
-
-    const stripe = Stripe(functions.config().stripe.secret_key);
-
-    try {
-        const session = await stripe.checkout.sessions.retrieve(sessionId);
-        if (session.payment_status !== 'paid') {
-            return res.status(400).json({ error: 'Payment not completed yet' });
-        }
-
-        if (session.metadata?.purpose !== 'tournament_attendance') {
-            return res.status(400).json({ error: 'Not a tournament attendance payment' });
-        }
-
-        if (session.metadata?.userId !== userId) {
-            return res.status(403).json({ error: 'Payment belongs to another user' });
-        }
-
-        await processTournamentAttendancePayment(session, session.metadata);
-
-        return res.json({
-            ok: true,
-            tournamentId: session.metadata.tournamentId,
-            paid: true
-        });
-    } catch (error) {
-        console.error(`confirmTournamentAttendance failed for ${sessionId}:`, error.message);
-        return res.status(500).json({ error: 'Could not confirm attendance payment' });
-    }
-});
-
-// ---------------------------------------------------------------------------
-// stripeWebhook — Stripe POSTs here after payment completes.
-// Verifies signature, then allocates to prize pools and records donor stats.
-// ---------------------------------------------------------------------------
-exports.stripeWebhook = functions.https.onRequest(async (req, res) => {
-    const sig = req.headers['stripe-signature'];
-    const webhookSecret = functions.config().stripe.webhook_secret;
-    const stripe = Stripe(functions.config().stripe.secret_key);
-
-    let event;
-    try {
-        // Firebase provides req.rawBody for signature verification
-        event = stripe.webhooks.constructEvent(req.rawBody, sig, webhookSecret);
-    } catch (err) {
-        console.error('Stripe webhook signature verification failed:', err.message);
-        return res.status(400).send(`Webhook Error: ${err.message}`);
-    }
-
-    if (event.type !== 'checkout.session.completed') {
-        return res.status(200).send('ok');
-    }
-
-    const session = event.data.object;
-    const { userId, nickname, amount, purpose, tournamentId } = session.metadata;
-
-    if (purpose === 'tournament_host_seed') {
-        try {
-            await processTournamentHostSeedPayment(session, {
-                userId,
-                nickname,
-                amount,
-                tournamentId
-            });
-        } catch (hostSeedError) {
-            console.error(`Host seed payment failed for Stripe session ${session.id}:`, hostSeedError.message);
-            return res.status(500).send('host seed processing failed');
-        }
-        return res.status(200).send('ok');
-    }
-
-    if (purpose === 'tournament_attendance') {
-        try {
-            await processTournamentAttendancePayment(session, {
-                userId,
-                nickname,
-                amount,
-                tournamentId
-            });
-        } catch (attendanceError) {
-            console.error(`Attendance payment failed for Stripe session ${session.id}:`, attendanceError.message);
-            return res.status(500).send('attendance processing failed');
-        }
-        return res.status(200).send('ok');
-    }
-
-    if (!nickname) {
-        console.error('No nickname in Stripe session metadata');
-        return res.status(400).send('No nickname');
-    }
-
-    // Idempotency — skip if already processed
-    const processedRef = db.ref(`processedStripe/${session.id}`);
-    if ((await processedRef.once('value')).exists()) {
-        return res.status(200).send('already processed');
-    }
-
-    // Look up user by nickname (DB uses push keys, not Auth UIDs)
-    const usersSnap = await db.ref('users').once('value');
-    const usersData = usersSnap.val();
-    if (!usersData) {
-        console.error('No users data in DB');
-        return res.status(500).send('No users data');
-    }
-    const matchedEntry = Object.entries(usersData).find(
-        ([, user]) => user.enteredNickname && user.enteredNickname === nickname
-    );
-    if (!matchedEntry) {
-        console.error(`No user found with nickname "${nickname}"`);
-        await processedRef.set({
-            userId,
-            nickname,
-            amount: parseFloat(amount || 0),
-            reason: 'nickname_not_found',
-            processedAt: new Date().toISOString()
-        });
-        return res.status(200).send('ok');
-    }
-    const [dbUserId] = matchedEntry;
-
-    const donationAmount = parseFloat(amount || 0);
-    const currency = (session.currency || 'usd').toUpperCase();
-
-    if (donationAmount <= 0) {
-        await processedRef.set({
-            userId: dbUserId,
-            amount: donationAmount,
-            reason: 'amount_too_small',
-            processedAt: new Date().toISOString()
-        });
-        return res.status(200).send('ok');
-    }
-
-    try {
-        const stripeTargets = parseTargetTournamentIds(session.metadata?.targetTournamentIds);
-        let targetTournamentIds = stripeTargets;
-        if (targetTournamentIds === null) {
-            const userSnap = await db.ref(`users/${dbUserId}/donationTargetTournamentIds`).once('value');
-            if (userSnap.exists() && Array.isArray(userSnap.val())) {
-                targetTournamentIds = userSnap.val();
-            }
-        }
-
-        await allocateDonationToLivePrizePools(donationAmount, currency, targetTournamentIds, {
-            provider: 'stripe',
-            donorUsername: nickname,
-            userId: dbUserId,
-            externalId: session.id
-        });
-    } catch (allocationError) {
-        console.error(`Prize pool allocation failed for Stripe session ${session.id}:`, allocationError.message);
-    }
-
-    try {
-        await recordDonorContribution(dbUserId, donationAmount, currency);
-    } catch (statsError) {
-        console.error(`Donor stats update failed for Stripe session ${session.id}:`, statsError.message);
-    }
-
-    await processedRef.set({
-        userId: dbUserId,
-        nickname,
-        amount: donationAmount,
-        currency,
-        processedAt: new Date().toISOString()
-    });
-
-    console.log(`Stripe: processed donation from ${nickname} for session ${session.id}`);
-    return res.status(200).send('ok');
-});
+// Stripe checkout, confirm, and webhook handlers removed.
 
 // ---------------------------------------------------------------------------
 // Country detection from login IP (ISO 3166-1 alpha-2 only; IP is not stored)

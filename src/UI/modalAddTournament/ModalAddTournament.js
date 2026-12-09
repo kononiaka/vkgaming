@@ -19,12 +19,10 @@ import AuthContext from '../../store/auth-context';
 import { getFirebaseUid } from '../../api/authFetch';
 import {
     DEFAULT_FUNDING_GOAL_USD,
-    formatFundingUsd,
-    getHostSeedPoolPreview,
-    HOST_SEED_POOL_SHARE,
     MIN_HOST_SEED_USD
 } from '../../utils/prizePoolData';
-import { fundTournamentFromHostBalance, startHostSeedCheckout } from '../../api/tournamentHostFunding';
+import { Link } from 'react-router-dom';
+import { MIN_MATCHERINO_SEED_USD, normalizeMatcherinoUrl, validateMatcherinoPrizePoolSeed } from '../../utils/matcherino';
 import { addCreatorToTournament } from '../../api/tournamentRegistration';
 import {
     CS_SWISS_SIZES,
@@ -68,6 +66,7 @@ const Bracket = (props) => {
     const [strictCastlePick, setStrictCastlePick] = useState(false);
     const [fundingGoalUsd, setFundingGoalUsd] = useState(String(DEFAULT_FUNDING_GOAL_USD));
     const [attendanceFeeUsd, setAttendanceFeeUsd] = useState('0');
+    const [matcherinoUrl, setMatcherinoUrl] = useState('');
     const authCtx = useContext(AuthContext);
     const isLeague = tournamentType === 'league';
     const isSwiss = tournamentType === 'swiss';
@@ -336,13 +335,38 @@ const Bracket = (props) => {
             return;
         }
 
+        const matcherinoTrimmed = matcherinoUrl.trim();
+        const normalizedMatcherinoUrl = matcherinoTrimmed ? normalizeMatcherinoUrl(matcherinoTrimmed) : null;
+        if (matcherinoTrimmed && !normalizedMatcherinoUrl) {
+            authCtx.setNotificationShown(
+                true,
+                'Enter a valid Matcherino tournament link (https://matcherino.com/...).',
+                'warning',
+                6
+            );
+            return;
+        }
+
+        if (normalizedMatcherinoUrl) {
+            const seedCheck = await validateMatcherinoPrizePoolSeed(normalizedMatcherinoUrl);
+            if (seedCheck.status === 'below_minimum') {
+                authCtx.setNotificationShown(
+                    true,
+                    `Matcherino prize pool must be at least $${MIN_MATCHERINO_SEED_USD} (currently $${seedCheck.balanceUsd.toFixed(2)}).`,
+                    'warning',
+                    8
+                );
+                return;
+            }
+        }
+
         const pendingTournament = await findPendingFundingTournamentForHost();
         if (pendingTournament) {
             authCtx.setNotificationShown(
                 true,
-                `Finish funding or delete "${pendingTournament.name}" before creating another tournament.`,
+                `You still have legacy cup "${pendingTournament.name}" (Pending funding from an older flow). Open its registration from the tournament list or delete it before creating another public cup.`,
                 'warning',
-                8
+                10
             );
             return;
         }
@@ -386,7 +410,7 @@ const Bracket = (props) => {
             isPublic: isPublicTournament,
             createdBy: authCtx.userNickName || null,
             createdByUid: getFirebaseUid(),
-            status: isPublicTournament ? 'Pending funding' : 'Draft',
+            status: isPublicTournament ? 'Registration Started' : 'Draft',
             players: {},
             winners: {
                 '1st place': 'TBD',
@@ -394,6 +418,10 @@ const Bracket = (props) => {
                 '3rd place': 'TBD'
             }
         };
+
+        if (normalizedMatcherinoUrl) {
+            objTournament.matcherinoUrl = normalizedMatcherinoUrl;
+        }
 
         if (isKickOff && randomBracketRef.current.checked) {
             objTournament.bracket = {};
@@ -447,48 +475,21 @@ const Bracket = (props) => {
             }
 
             if (isPublicTournament && tournamentId) {
-                const firebaseUid = getFirebaseUid();
-                const balanceResult = await fundTournamentFromHostBalance(firebaseUid, tournamentId, goalUsd, {
-                    isPublic: true
-                });
-
-                if (balanceResult.ok) {
-                    try {
-                        await addCreatorToTournament(tournamentId, authCtx.userNickName);
-                    } catch (registerError) {
-                        console.error('Could not auto-register tournament creator:', registerError);
-                    }
-                    authCtx.setNotificationShown(
-                        true,
-                        `Tournament "${name}" created — $${balanceResult.poolUsd} added to the prize pool from your balance.`,
-                        'success',
-                        6
-                    );
-                    props.onClose();
-                    window.location.href = `/tournaments/homm3/${tournamentId}?status=registration`;
-                    return;
+                try {
+                    await addCreatorToTournament(tournamentId, authCtx.userNickName);
+                } catch (registerError) {
+                    console.error('Could not auto-register tournament creator:', registerError);
                 }
-
-                const checkoutResult = await startHostSeedCheckout({
-                    tournamentId,
-                    tournamentName: name,
-                    goalUsd,
-                    nickname: authCtx.userNickName,
-                    redirectMode: 'current-tab'
-                });
-
-                if (checkoutResult?.redirected) {
-                    return;
-                }
-
                 authCtx.setNotificationShown(
                     true,
-                    `Tournament "${name}" saved. Complete the $${goalUsd} prize pool payment to open registration.`,
-                    'warning',
-                    8
+                    normalizedMatcherinoUrl
+                        ? `Tournament "${name}" created. Registration is open — fund the prize pool on Matcherino (konoplay does not process payments).`
+                        : `Tournament "${name}" created. Registration is open — add a Matcherino prize pool link on the cup page when ready.`,
+                    'success',
+                    9
                 );
                 props.onClose();
-                window.location.href = `/tournaments/homm3/${tournamentId}?funding=pending`;
+                window.location.href = `/tournaments/homm3/${tournamentId}?status=registration`;
                 return;
             }
 
@@ -510,8 +511,9 @@ const Bracket = (props) => {
                 <header className={classes.header}>
                     <h2 className={classes.title}>Add tournament</h2>
                     <p className={classes.subtitle}>
-                        Public cups require a host prize pool seed at creation (95% to the pool). You are registered
-                        automatically as the host. Donations and registration fees can top it up later.
+                        Konoplay does not process payments or hold prize funds. Set a prize pool goal for display and
+                        link a Matcherino bounty so players can contribute off-site. You are registered as host;
+                        personal creator tips stay on the <Link to="/support">Support</Link> page.
                     </p>
                 </header>
 
@@ -688,9 +690,8 @@ const Bracket = (props) => {
                                     placeholder={`e.g. ${DEFAULT_FUNDING_GOAL_USD}`}
                                 />
                                 <p className={classes.fieldHint}>
-                                    You pay this at creation. {Math.round(HOST_SEED_POOL_SHARE * 100)}% (
-                                    {formatFundingUsd(getHostSeedPoolPreview(parsedFundingGoal || 0))}) goes to the
-                                    pool. Winners paid 60% / 30% / 10% when the cup ends.
+                                    Display target for the progress bar. Actual money is contributed on Matcherino (or
+                                    recorded manually for archived cups). Typical payout split: 60% / 30% / 10%.
                                 </p>
                             </div>
                             <div className={classes.field}>
@@ -708,8 +709,37 @@ const Bracket = (props) => {
                                     placeholder="0 = free"
                                 />
                                 <p className={classes.fieldHint}>
-                                    Paid by players who register themselves. 100% goes to this cup&apos;s prize pool.
-                                    Admins can still add players for free.
+                                    Shown for organizers only — konoplay does not collect registration fees on-site.
+                                    Arrange any entry fee off-platform if needed.
+                                </p>
+                            </div>
+                            <div className={`${classes.field} ${classes.fieldWide}`}>
+                                <label className={classes.label} htmlFor="tournamentMatcherinoUrl">
+                                    Matcherino prize pool link (optional)
+                                </label>
+                                <ol className={classes.matcherinoSteps}>
+                                    <li>
+                                        Create your cup on{' '}
+                                        <a href="https://matcherino.com" target="_blank" rel="noopener noreferrer">
+                                            matcherino.com
+                                        </a>
+                                        .
+                                    </li>
+                                    <li>Seed the Matcherino bounty with at least $10.</li>
+                                    <li>Paste the public tournament page URL here.</li>
+                                </ol>
+                                <input
+                                    id="tournamentMatcherinoUrl"
+                                    className={classes.input}
+                                    type="url"
+                                    value={matcherinoUrl}
+                                    onChange={(event) => setMatcherinoUrl(event.target.value)}
+                                    placeholder="https://matcherino.com/t/tournament/…"
+                                    autoComplete="off"
+                                />
+                                <p className={classes.fieldHint}>
+                                    Players see a &quot;Contribute to Prize Pool&quot; button on this cup when a link is
+                                    saved. You can add or change it later from the tournament page.
                                 </p>
                             </div>
                             <div className={classes.field}>

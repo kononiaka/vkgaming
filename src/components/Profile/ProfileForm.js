@@ -323,7 +323,8 @@ const ProfileForm = ({ userId: userIdProp, embedded = false, onAvatarUpdated }) 
                     <h4 className={classes.panelTitle}>Donation name</h4>
                     <p className={classes.panelNote}>
                         Use this exact name when tipping on Donation Alerts or Buy Me a Coffee so we can credit your
-                        account. It can differ from your lobby nickname.
+                        supporter stats (personal site support — not prize pool funding). It can differ from your lobby
+                        nickname.
                     </p>
                     <div className={classes.formControl}>
                         <label htmlFor="donation-nickname">Donation name</label>
