@@ -1,9 +1,10 @@
-import { FIREBASE_FUNCTIONS_BASE, FIREBASE_DATABASE_URL } from '../config/firebase';
+import { FIREBASE_DATABASE_URL } from '../config/firebase';
 import { authFetch, getFirebaseUid } from './authFetch';
-import { MIN_HOST_SEED_USD, splitHostSeedPayment } from '../utils/prizePoolData';
+import { splitHostSeedPayment } from '../utils/prizePoolData';
 
-const STRIPE_FUNCTION_URL = `${FIREBASE_FUNCTIONS_BASE}/createStripeCheckout`;
-const CONFIRM_HOST_SEED_URL = `${FIREBASE_FUNCTIONS_BASE}/confirmTournamentHostSeed`;
+/** Legacy Stripe checkout URLs removed from Firebase — do not call from UI. */
+const STRIPE_CHECKOUT_DISABLED =
+    'On-site prize pool checkout is disabled. Fund cups on Matcherino; konoplay does not process card payments.';
 
 export const activateFundedTournament = async (tournamentId, goalUsd, { isPublic = true } = {}) => {
     const { poolUsd, platformUsd } = splitHostSeedPayment(goalUsd);
@@ -41,6 +42,22 @@ export const activateFundedTournament = async (tournamentId, goalUsd, { isPublic
     return { poolUsd, platformUsd };
 };
 
+/** Opens registration without changing on-site prize pool balances (Matcherino handles funding). */
+export const openTournamentRegistration = async (tournamentId, { isPublic = true } = {}) => {
+    if (!tournamentId) {
+        throw new Error('Missing tournament id.');
+    }
+
+    await authFetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}.json`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            status: isPublic ? 'Registration Started' : 'Draft'
+        })
+    });
+};
+
+/** @deprecated Konoplay no longer credits prize pools from host balance in the UI. */
 export const fundTournamentFromHostBalance = async (userId, tournamentId, goalUsd, { isPublic = true } = {}) => {
     const userRes = await authFetch(`${FIREBASE_DATABASE_URL}/users/${userId}.json`);
     const userData = await userRes.json();
@@ -62,78 +79,10 @@ export const fundTournamentFromHostBalance = async (userId, tournamentId, goalUs
     return { ok: true, poolUsd, paidFrom: 'balance' };
 };
 
-export const startHostSeedCheckout = async ({
-    tournamentId,
-    tournamentName,
-    goalUsd,
-    nickname,
-    origin = window.location.origin,
-    redirectMode = 'new-tab'
-}) => {
-    const firebaseUid = getFirebaseUid();
-    if (!firebaseUid || !nickname) {
-        throw new Error('Log in to fund the prize pool.');
-    }
-
-    const amount = Number(goalUsd);
-    if (!Number.isFinite(amount) || amount < MIN_HOST_SEED_USD) {
-        throw new Error(`Minimum prize pool seed is $${MIN_HOST_SEED_USD}.`);
-    }
-
-    const stripeWindow = redirectMode === 'new-tab' ? window.open('', '_blank') : null;
-    if (redirectMode === 'new-tab' && !stripeWindow) {
-        throw new Error('Allow pop-ups to open the payment page.');
-    }
-
-    try {
-        const response = await fetch(STRIPE_FUNCTION_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                purpose: 'tournament_host_seed',
-                tournamentId,
-                tournamentName,
-                amount,
-                userId: firebaseUid,
-                nickname,
-                origin
-            })
-        });
-        const data = await response.json();
-        if (!response.ok || !data.url) {
-            stripeWindow?.close();
-            throw new Error(data.error || 'Could not start checkout.');
-        }
-        if (redirectMode === 'current-tab') {
-            window.location.href = data.url;
-            return { redirected: true };
-        }
-        stripeWindow.location.href = data.url;
-        return { redirected: true };
-    } catch (error) {
-        stripeWindow?.close();
-        throw error;
-    }
+export const startHostSeedCheckout = async () => {
+    throw new Error(STRIPE_CHECKOUT_DISABLED);
 };
 
-export const confirmHostSeedPayment = async (sessionId) => {
-    const firebaseUid = getFirebaseUid();
-    if (!firebaseUid || !sessionId) {
-        throw new Error('Missing payment session.');
-    }
-
-    const response = await fetch(CONFIRM_HOST_SEED_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            sessionId,
-            userId: firebaseUid
-        })
-    });
-    const data = await response.json();
-    if (!response.ok || !data.ok) {
-        throw new Error(data.error || 'Could not confirm prize pool payment.');
-    }
-
-    return data;
+export const confirmHostSeedPayment = async () => {
+    throw new Error(STRIPE_CHECKOUT_DISABLED);
 };

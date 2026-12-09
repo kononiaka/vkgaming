@@ -45,8 +45,23 @@ const rules = [
         body: 'Registered players may show a country flag on profiles and player lists. On Twitch or YouTube sign-in, Konoplay detects your country from your connection IP and stores only the two-letter country code (for example PL or UA), not your IP address. You can change or override the flag in your profile settings. VPNs and mobile networks may show the wrong country — pick your country manually if needed.'
     },
     {
+        title: 'Prize money',
+        body: (
+            <>
+                Cup prize pools are funded and paid out on external platforms (typically Matcherino). Konoplay shows
+                public totals for convenience but does not collect payments or hold prize funds. See{' '}
+                <Link to="/terms">Terms</Link>.
+            </>
+        )
+    },
+    {
         title: 'Privacy',
-        body: 'Konoplay stores account data needed to run cups: nickname, ratings, tournament history, optional social links, and country code for display flags. We do not publish or store raw IP addresses on player profiles. Contact the organizer via Help if you want your account removed.'
+        body: (
+            <>
+                See the full <Link to="/privacy">Privacy Policy</Link>. Contact the organizer via <Link to="/help">Help</Link>{' '}
+                to request account removal.
+            </>
+        )
     }
 ];
 

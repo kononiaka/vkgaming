@@ -1,4 +1,5 @@
 import { FIREBASE_DATABASE_URL } from '../config/firebase';
+import { fetchMatcherinoBountyByUrl, getTournamentMatcherinoUrl } from './matcherino';
 import { isPlayerVisibleTournament } from './tournamentVisibility';
 
 export const PUBLIC_DONATION_POOL_SHARE = 0.9;
@@ -105,6 +106,135 @@ export const getTournamentFundingGoalUsd = (tournament) => {
 export const getTournamentCollectedUsd = (tournament) => {
     const collected = Number(tournament?.communityFundingUsd);
     return Number.isFinite(collected) && collected > 0 ? collected : 0;
+};
+
+export const getManualPrizePoolAmountUsd = (tournament) => {
+    const manual = tournament?.prizePoolAmount;
+    if (manual != null && manual !== '' && Number.isFinite(Number(manual))) {
+        return Math.max(0, Number(manual));
+    }
+    return null;
+};
+
+export const normalizeManualSupporters = (tournament) => {
+    const list = tournament?.supporters;
+    if (!Array.isArray(list)) {
+        return [];
+    }
+
+    return list
+        .map((row, index) => ({
+            id: row?.id != null ? String(row.id) : `manual-${index}`,
+            nickname: row?.nickname || row?.name || 'Supporter',
+            amountUsd: Number(row?.amountUsd ?? row?.amount) || 0,
+            message: String(row?.message || row?.comment || '').trim(),
+            at: row?.at || null
+        }))
+        .filter((row) => row.amountUsd > 0);
+};
+
+export const getTournamentPrizePoolBalanceUsd = (tournament, matcherinoLive = null) => {
+    if (matcherinoLive?.ok) {
+        return matcherinoLive.balanceUsd;
+    }
+
+    const manual = getManualPrizePoolAmountUsd(tournament);
+    if (manual != null) {
+        return manual;
+    }
+
+    return getTournamentCollectedUsd(tournament);
+};
+
+const formatSupporterWhenLabel = (at) => {
+    if (!at) {
+        return '';
+    }
+    const date = new Date(at);
+    if (Number.isNaN(date.getTime())) {
+        return '';
+    }
+    return date.toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+};
+
+export const formatSupporterRowsForUi = (rows = [], { limit = 8 } = {}) =>
+    rows.slice(0, limit).map((row) => ({
+        id: row.id,
+        amountLabel: `+${formatPrizePoolAmount(row.amountUsd)}`,
+        detail: row.nickname,
+        message: row.message || '',
+        whenLabel: formatSupporterWhenLabel(row.at)
+    }));
+
+export const resolveTournamentSupporterRows = (tournament, matcherinoLive = null, { limit = 8 } = {}) => {
+    if (matcherinoLive?.ok && matcherinoLive.supporters?.length) {
+        return matcherinoLive.supporters;
+    }
+
+    const manual = normalizeManualSupporters(tournament);
+    if (manual.length) {
+        return manual;
+    }
+
+    return getPrizePoolHistoryEntries(tournament, { limit }).map((entry) => ({
+        id: entry.id,
+        nickname: entry.detail,
+        amountUsd: entry.amountUsd,
+        message: '',
+        at: entry.at
+    }));
+};
+
+export const buildPrizePoolEntryFromSources = (tournament, id, matcherinoLive = null) => {
+    const goalUsd = getTournamentFundingGoalUsd(tournament);
+    const collected = getTournamentPrizePoolBalanceUsd(tournament, matcherinoLive);
+    const status = tournament?.status;
+    const supporterRows = resolveTournamentSupporterRows(tournament, matcherinoLive, { limit: 8 });
+    const recentFunding = formatSupporterRowsForUi(supporterRows, { limit: 8 });
+
+    return {
+        id,
+        name: tournament.name || 'Live tournament',
+        collected,
+        goalUsd,
+        collectedLabel: formatFundingUsd(collected),
+        goalLabel: formatFundingUsd(goalUsd),
+        progressPct: getFundingProgress(collected, goalUsd),
+        status,
+        statusLabel: status === 'Started!' ? 'In progress' : 'Registration open',
+        tournamentLink: getTournamentPrizePoolLink({ ...tournament, id }),
+        matcherinoUrl: getTournamentMatcherinoUrl(tournament),
+        recentFunding,
+        prizePoolSource: matcherinoLive?.ok ? 'matcherino' : 'manual'
+    };
+};
+
+export const enrichPrizePoolEntriesWithMatcherino = async (entries, tournamentsById = {}, options = {}) => {
+    if (!entries.length) {
+        return entries;
+    }
+
+    return Promise.all(
+        entries.map(async (entry) => {
+            const tournament = tournamentsById[entry.id];
+            if (!tournament) {
+                return entry;
+            }
+
+            const matcherinoUrl = getTournamentMatcherinoUrl(tournament);
+            if (!matcherinoUrl) {
+                return buildPrizePoolEntryFromSources(tournament, entry.id, null);
+            }
+
+            const live = await fetchMatcherinoBountyByUrl(matcherinoUrl, options);
+            return buildPrizePoolEntryFromSources(tournament, entry.id, live.ok ? live : null);
+        })
+    );
 };
 
 export const getFundingProgress = (collected, goal) => {
@@ -231,8 +361,17 @@ export const getPrizePoolHistoryEntries = (tournament, { limit = 25 } = {}) => {
         });
     }
 
+    const CREATOR_TIP_PROVIDERS = new Set(['donationalerts', 'bmc', 'donation']);
+
     return fromLedger
         .filter((entry) => entry.amountUsd > 0)
+        .filter((entry) => {
+            if (entry.type !== 'donation') {
+                return true;
+            }
+            const provider = String(entry.provider || '').toLowerCase();
+            return !CREATOR_TIP_PROVIDERS.has(provider);
+        })
         .sort((a, b) => {
             const aMs = a.at ? new Date(a.at).getTime() : 0;
             const bMs = b.at ? new Date(b.at).getTime() : 0;
@@ -242,31 +381,20 @@ export const getPrizePoolHistoryEntries = (tournament, { limit = 25 } = {}) => {
         .map((entry) => {
             const typeLabel = TYPE_LABELS[entry.type] || 'Funding';
             const providerLabel = entry.provider ? PROVIDER_LABELS[entry.provider] || entry.provider : null;
-            const who = entry.donorUsername || 'Unknown';
+            const who = entry.donorUsername || 'Supporter';
             let detail = typeLabel;
             if (entry.type === 'donation') {
-                detail = providerLabel ? `${providerLabel} · ${who}` : who;
-                if (entry.splitAcross > 1) {
-                    detail += entry.targeted
-                        ? ` · split across ${entry.splitAcross} selected cups`
-                        : ` · split across ${entry.splitAcross} live cups`;
-                }
-                if (entry.grossUsd != null && entry.grossUsd > 0) {
-                    detail += ` · 90% of ${formatPrizePoolAmount(entry.grossUsd)}`;
-                }
+                detail = who;
             } else if (entry.type === 'host_seed') {
-                detail = providerLabel ? `${typeLabel} · ${providerLabel}` : typeLabel;
-                if (who && who !== 'Unknown') {
+                detail = 'Host funding';
+                if (who && who !== 'Supporter') {
                     detail += ` · ${who}`;
-                }
-                if (entry.paidUsd != null && entry.paidUsd > 0) {
-                    detail += ` · paid ${formatPrizePoolAmount(entry.paidUsd)}`;
                 }
                 if (entry.legacy) {
                     detail += ' · estimated (pre-history)';
                 }
             } else if (entry.type === 'attendance_fee') {
-                detail = `${typeLabel} · ${who}`;
+                detail = who;
             }
 
             let whenLabel = '';
@@ -293,31 +421,7 @@ export const getPrizePoolHistoryEntries = (tournament, { limit = 25 } = {}) => {
         });
 };
 
-export const buildPrizePoolEntry = (tournament, id) => {
-    const collected = getTournamentCollectedUsd(tournament);
-    const goalUsd = getTournamentFundingGoalUsd(tournament);
-    const status = tournament?.status;
-    const recentFunding = getPrizePoolHistoryEntries(tournament, { limit: 3 }).map((entry) => ({
-        id: entry.id,
-        amountLabel: entry.amountLabel,
-        detail: entry.detail,
-        whenLabel: entry.whenLabel
-    }));
-
-    return {
-        id,
-        name: tournament.name || 'Live tournament',
-        collected,
-        goalUsd,
-        collectedLabel: formatFundingUsd(collected),
-        goalLabel: formatFundingUsd(goalUsd),
-        progressPct: getFundingProgress(collected, goalUsd),
-        status,
-        statusLabel: status === 'Started!' ? 'In progress' : 'Registration open',
-        tournamentLink: getTournamentPrizePoolLink({ ...tournament, id }),
-        recentFunding
-    };
-};
+export const buildPrizePoolEntry = (tournament, id) => buildPrizePoolEntryFromSources(tournament, id, null);
 
 const prizePoolEntrySort = (a, b) => {
     const statusRank = (entry) => (entry.status === 'Started!' ? 0 : 1);
@@ -372,10 +476,11 @@ export const fetchDonatableTournamentPools = async () => {
         return [];
     }
 
-    return buildDonatablePrizePoolEntries(tournaments);
+    const entries = buildDonatablePrizePoolEntries(tournaments);
+    return enrichPrizePoolEntriesWithMatcherino(entries, tournaments);
 };
 
-export const fetchLiveTournamentPrizePools = async () => {
+export const fetchLiveTournamentPrizePools = async (options = {}) => {
     const response = await fetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3.json`);
     if (!response.ok) {
         throw new Error('Failed to load tournament prize pools');
@@ -386,5 +491,6 @@ export const fetchLiveTournamentPrizePools = async () => {
         return [];
     }
 
-    return buildPrizePoolEntries(tournaments);
+    const entries = buildPrizePoolEntries(tournaments);
+    return enrichPrizePoolEntriesWithMatcherino(entries, tournaments, options);
 };

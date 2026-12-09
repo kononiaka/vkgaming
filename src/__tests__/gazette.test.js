@@ -164,6 +164,7 @@ describe('gazette utils', () => {
         expect(gazetteEventDateLabel(facts.events[1])).toBe('24-AUG-2026');
         expect(gazetteEventDateLabel(facts.events[0])).toBe('');
         const now = new Date('2026-10-24T12:00:00.000Z');
+        const dateNowSpy = jest.spyOn(Date, 'now').mockReturnValue(now.getTime());
         const live = buildGazetteFacts({
             cup1: {
                 ...quietCup,
@@ -187,8 +188,8 @@ describe('gazette utils', () => {
                         ],
                         [
                             {
-                                team1: 'KINOMAN',
-                                team2: 'Polt',
+                                team1: 'Polt',
+                                team2: 'KINOMAN',
                                 stage: 'Semi-final',
                                 stars1: 2,
                                 stars2: 5,
@@ -220,10 +221,9 @@ describe('gazette utils', () => {
             }
         });
         const recent = recentGazetteEvents(live.events, now);
+        dateNowSpy.mockRestore();
         expect(recent.map((event) => event.winnerName)).toEqual(['Polt']);
-        expect(gazetteEventDateLabel(recent[0])).toBe(
-            `${new Date().getDate()}-${['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][new Date().getMonth()]}-${new Date().getFullYear()}`
-        );
+        expect(gazetteEventDateLabel(recent[0])).toBe('24-OCT-2026');
         expect(describeGazetteEvent(facts.events[0])).toContain('Upset · Alice over Bob · Castle vs Rampart');
         expect(describeGazetteEvent(facts.events[1])).toContain('Gift · Patron $120');
 

@@ -38,16 +38,18 @@ const Help = () => (
             <div>
                 <h1 className={classes.pageTitle}>Help</h1>
                 <p className={classes.pageSubtitle}>
-                    Questions about tournaments, accounts, or donations? Reach out on any channel below. Cup rules are
-                    on the <Link to="/rules">Rules</Link> page.
+                    Questions about tournaments or accounts? Reach out below. Konoplay does not handle cup money — prize
+                    pools are on Matcherino; creator tips are on <Link to="/support">Support</Link>. Cup rules:{' '}
+                    <Link to="/rules">Rules</Link> · <Link to="/terms">Terms</Link> ·{' '}
+                    <Link to="/privacy">Privacy</Link>.
                 </p>
             </div>
         </header>
 
         <section className={classes.infoPanel}>
             <p className={classes.infoLead}>
-                For account issues, include your konoplay nickname. For payment questions, mention the provider you used
-                (Donation Alerts or MonoBank; Stripe card pay coming soon).
+                For account issues, include your konoplay nickname. For Matcherino or tip refunds, contact Matcherino,
+                Buy Me a Coffee, Donation Alerts, or MonoBank directly — konoplay cannot reverse third-party charges.
             </p>
             <p className={classes.infoLead}>
                 Found a website bug? Use the{' '}

@@ -1,4 +1,5 @@
 import React, { Fragment, useCallback, useContext, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import ModalAddGame from '../UI/modalAddGame/modalAddGame';
 import ModalAddTournament from '../UI/modalAddTournament/ModalAddTournament';
@@ -36,7 +37,7 @@ const Layout = (props) => {
 
     const addTournamentHint = authCtx.isAdmin
         ? 'Create a new tournament (admin)'
-        : 'Create a tournament — prize pool funded by donations';
+        : 'Create a tournament';
 
     const addTournamentValue = useMemo(
         () => ({
@@ -61,10 +62,25 @@ const Layout = (props) => {
                     </div>
                     <main className={classes.mainContent}>{props.children}</main>
                     <footer className={classes.siteFooter}>
-                        Site by{' '}
-                        <a href="https://www.facebook.com/groups/grafwebstudio" target="_blank" rel="noreferrer">
-                            Graf Studio
-                        </a>
+                        <span className={classes.footerLine}>
+                            Konoplay does not process payments or hold prize funds — cups use external Matcherino
+                            bounties; optional creator tips use{' '}
+                            <Link to="/support">Support</Link> links (Buy Me a Coffee &amp; Donation Alerts).
+                        </span>
+                        <span className={classes.footerLine}>
+                            <Link to="/terms">Terms</Link>
+                            {' · '}
+                            <Link to="/privacy">Privacy</Link>
+                            {' · '}
+                            <Link to="/help">Help</Link>
+                            {' · '}
+                            <a href="mailto:kononiaka.vladimir@gmail.com">Organizer</a>
+                            {' · '}
+                            Site by{' '}
+                            <a href="https://www.facebook.com/groups/grafwebstudio" target="_blank" rel="noreferrer">
+                                Graf Studio
+                            </a>
+                        </span>
                     </footer>
 
                     {showAddGame && <ModalAddGame onClose={handleModalClose} addGame />}

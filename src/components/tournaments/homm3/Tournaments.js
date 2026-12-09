@@ -23,19 +23,8 @@ import {
     isTournamentCreator,
     isTournamentDeleteBlocked
 } from '../../../utils/tournamentVisibility';
-import {
-    formatAttendanceFeeLabel,
-    getAttendanceFeeUsd,
-    isRegistrationOpen,
-    requiresAttendancePayment
-} from '../../../utils/tournamentAttendance';
-import {
-    hasPaidAttendance,
-    startAttendanceCheckout,
-    confirmAttendancePayment,
-    waitForAttendancePayment
-} from '../../../api/tournamentAttendance';
-import { startHostSeedCheckout, confirmHostSeedPayment } from '../../../api/tournamentHostFunding';
+import { getAttendanceFeeUsd, isRegistrationOpen } from '../../../utils/tournamentAttendance';
+import { openTournamentRegistration } from '../../../api/tournamentHostFunding';
 import { canLeaveTournament, kickPlayerFromTournament, leaveTournament } from '../../../api/tournamentRegistration';
 import {
     approveCommentatorRequest,
@@ -55,11 +44,15 @@ import {
     getCommentatorRequestForUser,
     getPendingCommentatorRequests
 } from '../../../utils/tournamentCommentators';
+import MatcherinoContributeLink from '../../Matcherino/MatcherinoContributeLink';
+import MatcherinoPrizePoolFunding from '../../Matcherino/MatcherinoPrizePoolFunding';
+import MatcherinoUrlEditor from '../../Matcherino/MatcherinoUrlEditor';
 import {
     getPrizeAmountForPlace,
     getTournamentPrizeBreakdown,
     getPrizePoolHistoryEntries
 } from '../../../utils/prizePoolData';
+import { getTournamentMatcherinoUrl } from '../../../utils/matcherino';
 import { getTournamentEntryStars, refreshAndFreezeTournamentStars } from '../../../utils/playerStars';
 import { parseTournamentHubTab, setTournamentHubTabParam } from '../../../utils/tournamentHub';
 import TournamentHub from './TournamentHub/TournamentHub';
@@ -305,12 +298,9 @@ const TournamentList = () => {
     const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
     const [addingPlayerTournamentId, setAddingPlayerTournamentId] = useState(null);
     const [fillingRandomTournamentId, setFillingRandomTournamentId] = useState(null);
-    const [attendanceCheckoutTournamentId, setAttendanceCheckoutTournamentId] = useState(null);
-    const [hostSeedCheckoutTournamentId, setHostSeedCheckoutTournamentId] = useState(null);
     const [leavingTournamentId, setLeavingTournamentId] = useState(null);
-    const [paidNotRegisteredIds, setPaidNotRegisteredIds] = useState(() => new Set());
-    const autoRegisterAttemptedRef = useRef(new Set());
     const [deletingTournamentId, setDeletingTournamentId] = useState(null);
+    const [openingRegistrationTournamentId, setOpeningRegistrationTournamentId] = useState(null);
     const [kickingPlayerKey, setKickingPlayerKey] = useState(null);
     const [commentatorActionKey, setCommentatorActionKey] = useState(null);
     const authCtx = useContext(AuthContext);
@@ -646,23 +636,6 @@ const TournamentList = () => {
 
             let tournamentData = await getTournamentData(tourId);
 
-            if (requiresAttendancePayment(tournamentData, options)) {
-                const isSelfRegistration =
-                    !!authCtx.userNickName && matchedNickname.toLowerCase() === authCtx.userNickName.toLowerCase();
-                if (isSelfRegistration) {
-                    const paid = await hasPaidAttendance(tourId);
-                    if (!paid) {
-                        authCtx.setNotificationShown(
-                            true,
-                            `Pay the ${formatAttendanceFeeLabel(getAttendanceFeeUsd(tournamentData))} to register.`,
-                            'warning',
-                            6
-                        );
-                        return;
-                    }
-                }
-            }
-
             const registeredCount = Object.values(currentTournamentPlayers || {}).filter(
                 (player) => player?.name && player.name.trim() !== '' && player.name.trim() !== 'TBD'
             ).length;
@@ -940,36 +913,25 @@ const TournamentList = () => {
         }
     };
 
-    const handlePayHostSeed = async (tournament) => {
-        if (!isLogged || !userNickName) {
-            authCtx.setNotificationShown(true, 'Log in to fund the prize pool.', 'warning', 4);
-            return;
-        }
-
+    const handleOpenLegacyRegistration = async (tournament) => {
         if (!isTournamentCreator(tournament, userNickName) && !authCtx.isAdmin) {
-            authCtx.setNotificationShown(true, 'Only the tournament host can fund this pool.', 'warning', 4);
             return;
         }
 
-        const goalUsd = Number(tournament.fundingGoalUsd) || 0;
-        if (goalUsd <= 0) {
-            authCtx.setNotificationShown(true, 'This tournament has no prize pool goal set.', 'warning', 4);
-            return;
-        }
-
-        setHostSeedCheckoutTournamentId(tournament.id);
+        setOpeningRegistrationTournamentId(tournament.id);
         try {
-            await startHostSeedCheckout({
-                tournamentId: tournament.id,
-                tournamentName: tournament.name,
-                goalUsd,
-                nickname: userNickName,
-                redirectMode: 'current-tab'
-            });
+            await openTournamentRegistration(tournament.id);
+            await fetchTournaments();
+            authCtx.setNotificationShown(
+                true,
+                'Registration is open. Link a Matcherino bounty to fund the prize pool — konoplay does not process payments.',
+                'success',
+                8
+            );
         } catch (error) {
-            authCtx.setNotificationShown(true, error.message || 'Could not open prize pool checkout.', 'error', 5);
+            authCtx.setNotificationShown(true, error.message || 'Could not open registration.', 'error', 5);
         } finally {
-            setHostSeedCheckoutTournamentId(null);
+            setOpeningRegistrationTournamentId(null);
         }
     };
 
@@ -984,145 +946,10 @@ const TournamentList = () => {
             return;
         }
 
-        const feeUsd = getAttendanceFeeUsd(tournament);
-        if (feeUsd > 0) {
-            const paid = await hasPaidAttendance(tournament.id);
-            if (!paid) {
-                setAttendanceCheckoutTournamentId(tournament.id);
-                try {
-                    await startAttendanceCheckout({
-                        tournamentId: tournament.id,
-                        tournamentName: tournament.name,
-                        feeUsd,
-                        nickname: userNickName
-                    });
-                    authCtx.setNotificationShown(
-                        true,
-                        'Complete payment in the Stripe tab, then return here to finish registration.',
-                        'warning',
-                        7
-                    );
-                } catch (error) {
-                    authCtx.setNotificationShown(true, error.message || 'Could not open payment checkout.', 'error', 5);
-                } finally {
-                    setAttendanceCheckoutTournamentId(null);
-                }
-                return;
-            }
-        }
-
         await addUserTournament(tournament.id, userNickName, tournament.players || {}, tournament.maxPlayers);
     };
 
-    const getSelfRegisterLabel = (tournament) => {
-        if (attendanceCheckoutTournamentId === tournament.id) {
-            return 'Opening checkout…';
-        }
-
-        const feeUsd = getAttendanceFeeUsd(tournament);
-        if (feeUsd > 0) {
-            return `Register — $${feeUsd}`;
-        }
-
-        return 'Register';
-    };
-
-    useEffect(() => {
-        if (!isLogged || !userNickName || tournaments.length === 0) {
-            setPaidNotRegisteredIds(new Set());
-            return undefined;
-        }
-
-        let cancelled = false;
-
-        const loadPaidRegistrationState = async () => {
-            const ids = new Set();
-            for (const tournament of tournaments) {
-                if (checkRegisterUser(userNickName, getTournamentPlayersObject(tournament))) {
-                    continue;
-                }
-                if (!isRegistrationOpen(tournament.status)) {
-                    continue;
-                }
-                if (getAttendanceFeeUsd(tournament) <= 0) {
-                    continue;
-                }
-                if (await hasPaidAttendance(tournament.id)) {
-                    ids.add(tournament.id);
-                }
-            }
-            if (!cancelled) {
-                setPaidNotRegisteredIds(ids);
-            }
-        };
-
-        loadPaidRegistrationState();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [tournaments, isLogged, userNickName]);
-
-    useEffect(() => {
-        if (!isLogged || !userNickName || paidNotRegisteredIds.size === 0) {
-            return undefined;
-        }
-
-        let cancelled = false;
-
-        const completePaidRegistration = async () => {
-            for (const tournament of tournaments) {
-                if (!paidNotRegisteredIds.has(tournament.id)) {
-                    continue;
-                }
-
-                const attemptKey = `${tournament.id}:${userNickName}`;
-                if (autoRegisterAttemptedRef.current.has(attemptKey)) {
-                    continue;
-                }
-                autoRegisterAttemptedRef.current.add(attemptKey);
-
-                try {
-                    await addUserTournament(
-                        tournament.id,
-                        userNickName,
-                        getTournamentPlayersObject(tournament),
-                        tournament.maxPlayers
-                    );
-                    if (cancelled) {
-                        break;
-                    }
-                    if (checkRegisterUser(userNickName, getTournamentPlayersObject(tournament))) {
-                        authCtx.setNotificationShown(true, 'Registered for the tournament!', 'success', 5);
-                    } else {
-                        authCtx.setNotificationShown(
-                            true,
-                            'Payment recorded — click Register again to join.',
-                            'warning',
-                            8
-                        );
-                    }
-                } catch (error) {
-                    autoRegisterAttemptedRef.current.delete(attemptKey);
-                    if (!cancelled) {
-                        authCtx.setNotificationShown(
-                            true,
-                            error.message || 'Payment recorded — click Register again to join.',
-                            'warning',
-                            8
-                        );
-                    }
-                }
-                break;
-            }
-        };
-
-        completePaidRegistration();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [paidNotRegisteredIds, tournaments, isLogged, userNickName, authCtx]);
+    const getSelfRegisterLabel = () => 'Register';
 
     const canShowSelfRegister = (tournament) => {
         const registeredCount = countRegisteredPlayers(tournament);
@@ -1133,144 +960,6 @@ const TournamentList = () => {
             !checkRegisterUser(userNickName, getTournamentPlayersObject(tournament))
         );
     };
-
-    useEffect(() => {
-        const attendanceStatus = searchParams.get('attendance');
-        if (attendanceStatus !== 'success' || !tournamentId || !isLogged || !userNickName || tournaments.length === 0) {
-            return undefined;
-        }
-
-        const tournament = tournaments.find((entry) => entry.id === tournamentId);
-        if (!tournament || checkRegisterUser(userNickName, tournament.players || {})) {
-            return undefined;
-        }
-
-        let cancelled = false;
-        const sessionId = searchParams.get('session_id');
-
-        const completePaidRegistration = async () => {
-            try {
-                if (sessionId) {
-                    try {
-                        await confirmAttendancePayment(sessionId);
-                    } catch (confirmError) {
-                        console.warn('Attendance confirm fallback:', confirmError.message);
-                    }
-                }
-
-                const paid = sessionId
-                    ? await hasPaidAttendance(tournamentId)
-                    : await waitForAttendancePayment(tournamentId);
-
-                if (!paid || cancelled) {
-                    if (!cancelled) {
-                        authCtx.setNotificationShown(
-                            true,
-                            'Payment received but registration is still processing. Click Register again in a moment.',
-                            'warning',
-                            8
-                        );
-                    }
-                    return;
-                }
-
-                await addUserTournament(tournamentId, userNickName, tournament.players || {}, tournament.maxPlayers);
-
-                if (!cancelled) {
-                    authCtx.setNotificationShown(true, 'Registered for the tournament!', 'success', 5);
-                    const nextParams = new URLSearchParams(searchParams);
-                    nextParams.delete('attendance');
-                    nextParams.delete('session_id');
-                    setSearchParams(nextParams, { replace: true });
-                }
-            } catch (error) {
-                if (!cancelled) {
-                    authCtx.setNotificationShown(
-                        true,
-                        error.message || 'Could not complete registration after payment.',
-                        'error',
-                        6
-                    );
-                }
-            }
-        };
-
-        completePaidRegistration();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [searchParams, tournamentId, tournaments, isLogged, userNickName, setSearchParams, authCtx]);
-
-    useEffect(() => {
-        const fundingStatus = searchParams.get('funding');
-        if (!fundingStatus) {
-            return undefined;
-        }
-
-        const sessionId = searchParams.get('session_id');
-
-        const handleFundingReturn = async () => {
-            if (fundingStatus === 'success') {
-                if (sessionId && isLogged) {
-                    try {
-                        const result = await confirmHostSeedPayment(sessionId);
-                        await fetchTournaments();
-                        if (result.poolFunded || result.status === 'Registration Started') {
-                            authCtx.setNotificationShown(
-                                true,
-                                'Prize pool funded — registration is now open.',
-                                'success',
-                                6
-                            );
-                        } else {
-                            authCtx.setNotificationShown(
-                                true,
-                                'Payment received. Prize pool activation is still processing — refresh in a moment.',
-                                'warning',
-                                8
-                            );
-                        }
-                    } catch (error) {
-                        await fetchTournaments();
-                        authCtx.setNotificationShown(
-                            true,
-                            error.message ||
-                                'Payment succeeded but the cup was not activated. Try “Pay prize pool” again or contact an admin.',
-                            'error',
-                            10
-                        );
-                    }
-                } else {
-                    authCtx.setNotificationShown(
-                        true,
-                        'Prize pool payment completed. Refresh if registration is not open yet.',
-                        'warning',
-                        8
-                    );
-                    await fetchTournaments();
-                }
-            } else if (fundingStatus === 'pending') {
-                authCtx.setNotificationShown(
-                    true,
-                    'Complete the prize pool payment to open registration.',
-                    'warning',
-                    8
-                );
-            } else if (fundingStatus === 'cancelled') {
-                authCtx.setNotificationShown(true, 'Prize pool payment was cancelled.', 'warning', 5);
-            }
-
-            const nextParams = new URLSearchParams(searchParams);
-            nextParams.delete('funding');
-            nextParams.delete('session_id');
-            setSearchParams(nextParams, { replace: true });
-        };
-
-        handleFundingReturn();
-
-        return undefined;
-    }, [searchParams, authCtx, isLogged, setSearchParams]);
 
     const confirmWindow = (message) => {
         const response = window.confirm(message);
@@ -2538,6 +2227,9 @@ const TournamentList = () => {
                             !approvedCommentator &&
                             !commentatorRequest;
                         const canToggleCommentating = canToggleTournamentCommentating(tournament, firebaseUid);
+                        const matcherinoUrl = getTournamentMatcherinoUrl(tournament);
+                        const canEditMatcherino =
+                            isAdmin || isTournamentCreator(tournament, userNickName);
 
                         return (
                             <li key={tournament.id} className={classes.bracket}>
@@ -2864,15 +2556,23 @@ const TournamentList = () => {
                                         <div className={classes.actionButtons}>
                                             {tournament.status === 'Pending funding' &&
                                             (isTournamentCreator(tournament, userNickName) || authCtx.isAdmin) ? (
-                                                <button
-                                                    className={`${classes.btn} ${classes.btnSuccess}`}
-                                                    disabled={hostSeedCheckoutTournamentId === tournament.id}
-                                                    onClick={() => handlePayHostSeed(tournament)}
-                                                >
-                                                    {hostSeedCheckoutTournamentId === tournament.id
-                                                        ? 'Opening checkout…'
-                                                        : `Pay prize pool — $${Number(tournament.fundingGoalUsd) || 0}`}
-                                                </button>
+                                                <div className={classes.legacyFundingBlock}>
+                                                    <p className={classes.externalFundingNote} role="note">
+                                                        Legacy status from an older payment flow. Konoplay does not
+                                                        process card payments — open registration here and fund the cup
+                                                        on Matcherino.
+                                                    </p>
+                                                    <button
+                                                        type="button"
+                                                        className={`${classes.btn} ${classes.btnSuccess}`}
+                                                        disabled={openingRegistrationTournamentId === tournament.id}
+                                                        onClick={() => handleOpenLegacyRegistration(tournament)}
+                                                    >
+                                                        {openingRegistrationTournamentId === tournament.id
+                                                            ? 'Opening…'
+                                                            : 'Open registration'}
+                                                    </button>
+                                                </div>
                                             ) : null}
                                             <button
                                                 className={`${classes.btn} ${classes.btnPrimary}`}
@@ -2928,7 +2628,6 @@ const TournamentList = () => {
                                                 canShowSelfRegister(tournament) && (
                                                     <button
                                                         className={classes.btn}
-                                                        disabled={attendanceCheckoutTournamentId === tournament.id}
                                                         onClick={() => handleSelfRegister(tournament)}
                                                     >
                                                         {getSelfRegisterLabel(tournament)}
@@ -2963,8 +2662,9 @@ const TournamentList = () => {
                                                 {!isAdmin && isTournamentCreator(tournament, userNickName) && (
                                                     <p className={classes.hostInviteHint}>
                                                         Invited players join for free. Remaining seats can self-register
+                                                        on the site
                                                         {getAttendanceFeeUsd(tournament) > 0
-                                                            ? ` for $${getAttendanceFeeUsd(tournament)}.`
+                                                            ? ` (organizer may collect a $${getAttendanceFeeUsd(tournament)} fee separately).`
                                                             : '.'}
                                                     </p>
                                                 )}
@@ -3148,6 +2848,20 @@ const TournamentList = () => {
                                         {!tournament.status.includes('Finished') && prizeBreakdown ? (
                                             <div className={classes.prizePool}>
                                                 <h4>Prize pool</h4>
+                                                <MatcherinoPrizePoolFunding tournament={tournament} />
+                                                {matcherinoUrl ? (
+                                                    <MatcherinoContributeLink
+                                                        href={matcherinoUrl}
+                                                        className={classes.matcherinoCta}
+                                                    />
+                                                ) : null}
+                                                {canEditMatcherino ? (
+                                                    <MatcherinoUrlEditor
+                                                        tournamentId={tournament.id}
+                                                        initialUrl={tournament.matcherinoUrl}
+                                                        onSaved={() => fetchTournaments()}
+                                                    />
+                                                ) : null}
                                                 {Object.entries(prizeBreakdown).map(([place, prize]) => (
                                                     <div key={place} className={classes.prizeItem}>
                                                         <span className={classes.placeBadge}>
@@ -3209,6 +2923,20 @@ const TournamentList = () => {
                                         ) : (
                                             (displayableWinners.length > 0 || prizePoolHistory.length > 0) && (
                                                 <div className={classes.winnersSection}>
+                                                    <MatcherinoPrizePoolFunding tournament={tournament} />
+                                                    {matcherinoUrl ? (
+                                                        <MatcherinoContributeLink
+                                                            href={matcherinoUrl}
+                                                            className={classes.matcherinoCta}
+                                                        />
+                                                    ) : null}
+                                                    {canEditMatcherino ? (
+                                                        <MatcherinoUrlEditor
+                                                            tournamentId={tournament.id}
+                                                            initialUrl={tournament.matcherinoUrl}
+                                                            onSaved={() => fetchTournaments()}
+                                                        />
+                                                    ) : null}
                                                     {displayableWinners.length > 0 ? <h4>Winners</h4> : null}
                                                     {displayableWinners.map(([place, winner]) => {
                                                         const prize = getPrizeAmountForPlace(prizeBreakdown, place);
@@ -3309,6 +3037,21 @@ const TournamentList = () => {
                     </div>
                 </div>
                 <div className={classes.tournamentFullPageBody}>
+                    <MatcherinoPrizePoolFunding tournament={activeTournament} />
+                    {getTournamentMatcherinoUrl(activeTournament) ? (
+                        <MatcherinoContributeLink
+                            href={getTournamentMatcherinoUrl(activeTournament)}
+                            className={classes.matcherinoCtaBanner}
+                        />
+                    ) : null}
+                    {(isAdmin || isTournamentCreator(activeTournament, userNickName)) && (
+                        <MatcherinoUrlEditor
+                            tournamentId={activeTournament.id}
+                            initialUrl={activeTournament.matcherinoUrl}
+                            onSaved={() => fetchTournaments()}
+                            className={classes.matcherinoEditorBanner}
+                        />
+                    )}
                     <TournamentHub tournament={activeTournament} activeTab={hubTab} onTabChange={handleHubTabChange}>
                         {showSpinningWheel ? (
                             <SpinningWheel

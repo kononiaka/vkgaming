@@ -104,7 +104,7 @@ const DonatorsBar = () => {
                     <div className={classes.donatorsTrack} role="status">
                         {Array.from({ length: 8 }, (_, index) => (
                             <div key={`empty-${index}`} className={classes.emptyMessage}>
-                                No legends yet — you could be the first one. Support a cup and steal the spotlight.
+                                No legends yet — tip the creator on Support (not tournament prize pools).
                             </div>
                         ))}
                     </div>

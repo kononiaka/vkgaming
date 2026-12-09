@@ -1,0 +1,107 @@
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    margin: 0 0 0.65rem;
+}
+
+.loading {
+    margin: 0 0 0.55rem;
+    font-size: 0.72rem;
+    color: var(--color-text-dim, #a89a82);
+}
+
+.progressTrack {
+    position: relative;
+    height: 1.85rem;
+    border-radius: 2px;
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid rgba(223, 179, 79, 0.28);
+    overflow: hidden;
+}
+
+.progressFill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #c48e28 0%, var(--color-gold-bright, #e2c15a) 100%);
+    min-width: 0;
+    transition: width 0.35s ease;
+}
+
+.progressLabel {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--color-text, #f0e6d8);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.progressGoal {
+    font-weight: 500;
+    opacity: 0.85;
+}
+
+.supportersTitle {
+    margin: 0;
+    font-size: 0.58rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-text-muted, #c9b896);
+}
+
+.supportersList {
+    list-style: none;
+    margin: 0.25rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.supportersItem {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.35rem;
+    align-items: start;
+}
+
+.supportersAmt {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--color-gold, #d4a84b);
+    white-space: nowrap;
+}
+
+.supportersMeta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.05rem;
+    min-width: 0;
+}
+
+.supportersName {
+    font-size: 0.66rem;
+    color: var(--color-text-muted, #c9b896);
+}
+
+.supportersMessage {
+    font-size: 0.62rem;
+    color: var(--color-text-dim, #a89a82);
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+.supportersWhen {
+    font-size: 0.58rem;
+    color: var(--color-text-dim, #a89a82);
+}
