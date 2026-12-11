@@ -28,6 +28,13 @@
     color: var(--color-text-muted, #b8c0cc);
 }
 
+.matcherinoPayoutNote {
+    margin: 1rem 0 0;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--color-text-muted, #b8c0cc);
+}
+
 .actions {
     display: flex;
     flex-wrap: wrap;

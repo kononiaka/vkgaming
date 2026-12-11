@@ -37,7 +37,7 @@ import {
 } from '../../../utils/tournamentVisibility';
 import { isRegistrationOpen } from '../../../utils/tournamentAttendance';
 import TournamentRegistrationModal from './TournamentRegistrationModal';
-import MatcherinoPrizePoolLinkBanner from '../../Matcherino/MatcherinoPrizePoolLinkBanner';
+import MatcherinoEventDetailsCard from '../../Matcherino/MatcherinoEventDetailsCard';
 import {
     canLeaveTournament,
     clearPendingParticipants,
@@ -2663,7 +2663,12 @@ const TournamentList = () => {
                                                         <p className={classes.waitlistNotice}>{WAITLIST_PLAYER_NOTICE}</p>
                                                     ) : null}
                                                     {matcherinoCupUrl && selfIsPendingWaitlist ? (
-                                                        <MatcherinoPrizePoolLinkBanner href={matcherinoCupUrl} />
+                                                        <MatcherinoEventDetailsCard
+                                                            matcherinoUrl={matcherinoCupUrl}
+                                                            tournament={tournament}
+                                                            compact
+                                                            defaultOpen={false}
+                                                        />
                                                     ) : null}
                                                     {canLeaveTournament(tournament) && (
                                                         <button
@@ -2899,19 +2904,10 @@ const TournamentList = () => {
                                     <aside className={classes.cardAside}>
                                         {!tournament.status.includes('Finished') && matcherinoCupUrl ? (
                                             <div className={classes.prizePool}>
-                                                <h4>Matcherino prize pool</h4>
-                                                <p className={classes.commentatorHint}>
-                                                    Contributions and payouts for this cup are handled on Matcherino, not
-                                                    on KonoPlay.
-                                                </p>
-                                                <a
-                                                    href={matcherinoCupUrl}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className={classes.commentatorWatchLink}
-                                                >
-                                                    View bounty on Matcherino
-                                                </a>
+                                                <MatcherinoEventDetailsCard
+                                                    matcherinoUrl={matcherinoCupUrl}
+                                                    tournament={tournament}
+                                                />
                                             </div>
                                         ) : displayableWinners.length > 0 ? (
                                             <div className={classes.winnersSection}>

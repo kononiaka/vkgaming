@@ -1,5 +1,5 @@
 import TournamentPlayerChip from './TournamentPlayerChip';
-import MatcherinoPrizePoolLinkBanner from '../../Matcherino/MatcherinoPrizePoolLinkBanner';
+import MatcherinoEventDetailsCard from '../../Matcherino/MatcherinoEventDetailsCard';
 import { WAITLIST_HOST_NOTE, partitionTournamentRosterEntries } from '../../../utils/tournamentParticipantStatus';
 import { findMatcherinoContributionForPlayer } from '../../../utils/matcherino';
 import classes from './TournamentRosterList.module.css';
@@ -148,7 +148,7 @@ const TournamentRosterList = ({
                 )}
             </section>
 
-            {matcherinoUrl ? <MatcherinoPrizePoolLinkBanner href={matcherinoUrl} /> : null}
+            {matcherinoUrl ? <MatcherinoEventDetailsCard matcherinoUrl={matcherinoUrl} compact defaultOpen={false} /> : null}
         </div>
     );
 };

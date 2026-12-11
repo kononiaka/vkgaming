@@ -1,19 +1,163 @@
 const MATCHERINO_HOST_PATTERN = /(^|\.)matcherino\.com$/i;
 
 export const MATCHERINO_BOUNTY_API = 'https://api.matcherino.com/__api/bounties/findById';
+export const MATCHERINO_BOUNTY_FIND_URL_API = 'https://api.matcherino.com/__api/bounties/find';
+export const MATCHERINO_TRANSACTIONS_LIST_API = 'https://api.matcherino.com/__api/transactions/list';
+export const MATCHERINO_PARTICIPANTS_LIST_API = 'https://api.matcherino.com/__api/participants/list';
 export const MIN_MATCHERINO_SEED_USD = 10;
 
+const SESSION_CACHE_PREFIX = 'matcherino:bounty:';
+
 const BOUNTY_ID_PATTERNS = [
-    /\/tournament\/(\d+)(?:\/)?$/i,
-    /\/t\/[^/]+\/(\d+)(?:\/)?$/i,
-    /\/bounty\/(\d+)(?:\/)?$/i,
-    /\/b\/(\d+)(?:\/)?$/i,
+    /\/tournaments\/(\d+)/i,
+    /\/tournament\/(\d+)/i,
+    /\/t\/[^/]+\/(\d+)/i,
+    /\/bounty\/(\d+)/i,
+    /\/b\/(\d+)/i,
     /[?&]id=(\d+)/i,
     /[?&]sourceId=(\d+)/i
 ];
 
 const bountyCache = new Map();
-const BOUNTY_CACHE_TTL_MS = 60_000;
+const BOUNTY_CACHE_TTL_MS = 4 * 60 * 1000;
+
+const GENERIC_BANNER_FRAGMENTS = [
+    'matcherino-default',
+    '/defaults/',
+    'placeholder',
+    'default-banner'
+];
+
+export const sanitizeMatcherinoPlainText = (raw, { maxLength = 4000 } = {}) => {
+    const stripped = String(raw || '')
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .replace(/[*_~`>#]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    if (!stripped) {
+        return '';
+    }
+
+    if (stripped.length <= maxLength) {
+        return stripped;
+    }
+
+    return `${stripped.slice(0, maxLength - 1).trim()}…`;
+};
+
+export const formatMatcherinoUsd = (amountUsd) => {
+    const value = Number(amountUsd) || 0;
+    return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        minimumFractionDigits: value % 1 === 0 ? 0 : 2,
+        maximumFractionDigits: 2
+    }).format(value);
+};
+
+export const formatMatcherinoStatusLabel = (status) => {
+    const normalized = String(status || '')
+        .trim()
+        .toLowerCase();
+    if (!normalized) {
+        return 'Unknown';
+    }
+    if (normalized === 'created' || normalized === 'published') {
+        return 'Scheduled';
+    }
+    if (normalized === 'live' || normalized === 'started') {
+        return 'Live';
+    }
+    if (normalized === 'completed' || normalized === 'finalized') {
+        return 'Completed';
+    }
+    return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+};
+
+export const isUsableMatcherinoBannerUrl = (rawUrl) => {
+    const url = String(rawUrl || '').trim();
+    if (!url || !/^https?:\/\//i.test(url)) {
+        return false;
+    }
+
+    const lower = url.toLowerCase();
+    return !GENERIC_BANNER_FRAGMENTS.some((fragment) => lower.includes(fragment));
+};
+
+export const pickMatcherinoBannerUrl = (body) => {
+    const candidates = [
+        body?.heroImg,
+        body?.thumbnailImg,
+        body?.meta?.backgroundImg,
+        body?.banner,
+        body?.backgroundImage,
+        body?.image
+    ];
+
+    for (const candidate of candidates) {
+        if (isUsableMatcherinoBannerUrl(candidate)) {
+            return String(candidate).trim();
+        }
+    }
+
+    return null;
+};
+
+export const parseMatcherinoCrowdfundingGoalUsd = (body) => {
+    const metaGoal = Number(body?.meta?.goal);
+    if (Number.isFinite(metaGoal) && metaGoal > 0) {
+        return metaGoal;
+    }
+
+    const donationGoal = Number(body?.donation?.goal);
+    if (Number.isFinite(donationGoal) && donationGoal > 0) {
+        return donationGoal >= 500 ? matcherinoCentsToUsd(donationGoal) : donationGoal;
+    }
+
+    const bodyGoal = Number(body?.goal);
+    if (Number.isFinite(bodyGoal) && bodyGoal > 0) {
+        return bodyGoal >= 500 ? matcherinoCentsToUsd(bodyGoal) : bodyGoal;
+    }
+
+    return 0;
+};
+
+export const parseMatcherinoStretchGoals = (body) => {
+    const rewards = Array.isArray(body?.rewards) ? body.rewards : [];
+    const balanceUsd = matcherinoCentsToUsd(body?.balance ?? body?.totalBalance ?? 0);
+
+    return rewards
+        .map((reward, index) => {
+            const title = sanitizeMatcherinoPlainText(reward?.title || reward?.description || reward?.name, {
+                maxLength: 160
+            });
+            if (!title) {
+                return null;
+            }
+
+            let thresholdUsd = Number(reward?.threshold ?? reward?.goal ?? reward?.amount);
+            if (!Number.isFinite(thresholdUsd) || thresholdUsd <= 0) {
+                thresholdUsd = 0;
+            } else if (thresholdUsd >= 500) {
+                thresholdUsd = matcherinoCentsToUsd(thresholdUsd);
+            }
+
+            const unlocked =
+                reward?.unlocked === true ||
+                reward?.reached === true ||
+                (thresholdUsd > 0 && balanceUsd >= thresholdUsd);
+
+            return {
+                id: String(reward?.id ?? index),
+                title,
+                thresholdUsd,
+                unlocked
+            };
+        })
+        .filter(Boolean);
+};
 
 export const normalizeMatcherinoUrl = (raw) => {
     const trimmed = String(raw || '').trim();
@@ -29,6 +173,11 @@ export const normalizeMatcherinoUrl = (raw) => {
         if (url.protocol !== 'https:' && url.protocol !== 'http:') {
             return null;
         }
+
+        if (/\/admin(\/|$)/i.test(url.pathname)) {
+            url.pathname = url.pathname.replace(/\/admin(?:\/.*)?$/i, '') || '/';
+        }
+
         return url.toString();
     } catch {
         return null;
@@ -50,6 +199,9 @@ export const extractMatcherinoBountyId = (rawUrl) => {
 
     try {
         const url = new URL(candidate.includes('://') ? candidate : `https://${candidate}`);
+        if (!MATCHERINO_HOST_PATTERN.test(url.hostname)) {
+            return null;
+        }
         for (const pattern of BOUNTY_ID_PATTERNS) {
             const fromPath = url.pathname.match(pattern);
             if (fromPath?.[1]) {
@@ -69,8 +221,8 @@ export const extractMatcherinoBountyId = (rawUrl) => {
 
 export const matcherinoCentsToUsd = (cents) => Math.round((Number(cents) || 0)) / 100;
 
-export const mapMatcherinoTransactionsToSupporters = (transactions = [], { limit = 50 } = {}) =>
-    transactions
+export const mapMatcherinoTransactionsToSupporters = (transactions, { limit = 50 } = {}) =>
+    (Array.isArray(transactions) ? transactions : [])
         .filter((tx) => matcherinoCentsToUsd(tx?.amount) > 0)
         .sort((a, b) => {
             const aMs = a?.createdAt ? new Date(a.createdAt).getTime() : 0;
@@ -86,25 +238,152 @@ export const mapMatcherinoTransactionsToSupporters = (transactions = [], { limit
             at: tx.createdAt || null
         }));
 
+const readSessionCache = (key) => {
+    if (typeof sessionStorage === 'undefined') {
+        return null;
+    }
+
+    try {
+        const raw = sessionStorage.getItem(`${SESSION_CACHE_PREFIX}${key}`);
+        if (!raw) {
+            return null;
+        }
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') {
+            return null;
+        }
+        return parsed;
+    } catch {
+        return null;
+    }
+};
+
+const writeSessionCache = (key, data, ttlMs) => {
+    if (typeof sessionStorage === 'undefined') {
+        return;
+    }
+
+    try {
+        sessionStorage.setItem(
+            `${SESSION_CACHE_PREFIX}${key}`,
+            JSON.stringify({
+                at: Date.now(),
+                ttlMs,
+                data
+            })
+        );
+    } catch {
+        // Ignore quota / private-mode errors.
+    }
+};
+
+const readCachedBounty = (cacheKey, ttlMs) => {
+    const memory = bountyCache.get(cacheKey);
+    if (memory && Date.now() - memory.at < ttlMs) {
+        return memory.data;
+    }
+
+    const session = readSessionCache(cacheKey);
+    if (session && Date.now() - session.at < (session.ttlMs ?? ttlMs)) {
+        bountyCache.set(cacheKey, { at: session.at, data: session.data });
+        return session.data;
+    }
+
+    return null;
+};
+
+const writeCachedBounty = (cacheKey, data, ttlMs) => {
+    const at = Date.now();
+    bountyCache.set(cacheKey, { at, data });
+    writeSessionCache(cacheKey, data, ttlMs);
+};
+
 export const parseMatcherinoBountyPayload = (payload) => {
-    const body = payload?.body ?? payload;
+    let body = null;
+    if (payload && typeof payload === 'object') {
+        if (payload.body != null && typeof payload.body === 'object') {
+            body = payload.body;
+        } else if (
+            payload.id != null ||
+            payload.title != null ||
+            payload.balance != null ||
+            payload.totalBalance != null
+        ) {
+            body = payload;
+        }
+    }
+
     if (!body || typeof body !== 'object') {
         return { ok: false, reason: 'invalid_payload' };
     }
 
     const balanceUsd = matcherinoCentsToUsd(body.balance ?? body.totalBalance ?? 0);
+    const goalUsd = parseMatcherinoCrowdfundingGoalUsd(body);
     const supporters = mapMatcherinoTransactionsToSupporters(body.transactions);
+    const organizer = body.owner || body.creator || body.organizer || null;
+    const descriptionSource = body.shortDescription || body.description || body.rules || '';
 
     return {
         ok: true,
         bountyId: body.id != null ? String(body.id) : null,
         balanceUsd,
-        supporters
+        goalUsd,
+        supporters,
+        title: sanitizeMatcherinoPlainText(body.title, { maxLength: 200 }),
+        description: sanitizeMatcherinoPlainText(descriptionSource),
+        bannerUrl: pickMatcherinoBannerUrl(body),
+        startsAt: body.startsAt || body.startAt || null,
+        status: String(body.status || '').trim(),
+        statusLabel: formatMatcherinoStatusLabel(body.status),
+        organizerName: sanitizeMatcherinoPlainText(
+            organizer?.displayName || organizer?.userName || organizer?.name,
+            { maxLength: 120 }
+        ),
+        organizerAvatarUrl: isUsableMatcherinoBannerUrl(organizer?.avatar) ? String(organizer.avatar).trim() : null,
+        stretchGoals: parseMatcherinoStretchGoals(body),
+        contributorCount: Number.isFinite(Number(body.donorCount)) ? Number(body.donorCount) : supporters.length,
+        hideCrowdfunding: body?.meta?.hideCrowdfunding === true,
+        participantsOnMatcherino: null
     };
+};
+
+const parseMatcherinoApiResponse = async (response) => {
+    if (!response.ok) {
+        return { ok: false, reason: 'http_error', status: response.status };
+    }
+
+    let payload;
+    try {
+        payload = await response.json();
+    } catch {
+        return { ok: false, reason: 'invalid_payload' };
+    }
+
+    if (payload?.status === 404 || payload?.body == null) {
+        return { ok: false, reason: 'not_found', status: 404 };
+    }
+
+    return parseMatcherinoBountyPayload(payload);
 };
 
 export const clearMatcherinoBountyCache = () => {
     bountyCache.clear();
+    if (typeof sessionStorage === 'undefined') {
+        return;
+    }
+
+    try {
+        const keysToRemove = [];
+        for (let index = 0; index < sessionStorage.length; index += 1) {
+            const key = sessionStorage.key(index);
+            if (key && key.startsWith(SESSION_CACHE_PREFIX)) {
+                keysToRemove.push(key);
+            }
+        }
+        keysToRemove.forEach((key) => sessionStorage.removeItem(key));
+    } catch {
+        // Ignore storage errors in tests / private mode.
+    }
 };
 
 export const fetchMatcherinoBountyById = async (bountyId, { fetchFn = fetch, ttlMs = BOUNTY_CACHE_TTL_MS } = {}) => {
@@ -113,37 +392,126 @@ export const fetchMatcherinoBountyById = async (bountyId, { fetchFn = fetch, ttl
         return { ok: false, reason: 'missing_id' };
     }
 
-    const cached = bountyCache.get(id);
-    if (cached && Date.now() - cached.at < ttlMs) {
-        return cached.data;
+    const cached = readCachedBounty(id, ttlMs);
+    if (cached) {
+        return cached;
     }
 
     try {
         const response = await fetchFn(`${MATCHERINO_BOUNTY_API}?id=${encodeURIComponent(id)}`);
-        if (!response.ok) {
-            return { ok: false, reason: 'http_error', status: response.status };
+        const parsed = await parseMatcherinoApiResponse(response);
+        if (parsed.ok) {
+            writeCachedBounty(id, parsed, ttlMs);
         }
-
-        const payload = await response.json();
-        const parsed = parseMatcherinoBountyPayload(payload);
-        if (!parsed.ok) {
-            return parsed;
-        }
-
-        bountyCache.set(id, { at: Date.now(), data: parsed });
         return parsed;
     } catch {
         return { ok: false, reason: 'network_error' };
     }
 };
 
-export const fetchMatcherinoBountyByUrl = async (rawUrl, options = {}) => {
-    const bountyId = extractMatcherinoBountyId(rawUrl);
-    if (!bountyId) {
+export const fetchMatcherinoBountyByPageUrl = async (
+    pageUrl,
+    { fetchFn = fetch, ttlMs = BOUNTY_CACHE_TTL_MS } = {}
+) => {
+    const normalized = normalizeMatcherinoUrl(pageUrl);
+    if (!normalized) {
         return { ok: false, reason: 'invalid_url' };
     }
 
-    return fetchMatcherinoBountyById(bountyId, options);
+    const cacheKey = `url:${normalized}`;
+    const cached = readCachedBounty(cacheKey, ttlMs);
+    if (cached) {
+        return cached;
+    }
+
+    try {
+        const response = await fetchFn(`${MATCHERINO_BOUNTY_FIND_URL_API}?url=${encodeURIComponent(normalized)}`);
+        const parsed = await parseMatcherinoApiResponse(response);
+        if (parsed.ok) {
+            writeCachedBounty(parsed.bountyId || cacheKey, parsed, ttlMs);
+            if (parsed.bountyId) {
+                writeCachedBounty(cacheKey, parsed, ttlMs);
+            }
+        }
+        return parsed;
+    } catch {
+        return { ok: false, reason: 'network_error' };
+    }
+};
+
+export const fetchMatcherinoTransactionsByBountyId = async (bountyId, { fetchFn = fetch } = {}) => {
+    const id = String(bountyId || '').trim();
+    if (!id) {
+        return [];
+    }
+
+    try {
+        const response = await fetchFn(`${MATCHERINO_TRANSACTIONS_LIST_API}?bountyId=${encodeURIComponent(id)}`);
+        if (!response.ok) {
+            return [];
+        }
+        const payload = await response.json();
+        const rows = payload?.body ?? payload?.transactions ?? payload;
+        return Array.isArray(rows) ? rows : [];
+    } catch {
+        return [];
+    }
+};
+
+export const fetchMatcherinoParticipantsByBountyId = async (bountyId, { fetchFn = fetch } = {}) => {
+    const id = String(bountyId || '').trim();
+    if (!id) {
+        return [];
+    }
+
+    try {
+        const response = await fetchFn(`${MATCHERINO_PARTICIPANTS_LIST_API}?bountyId=${encodeURIComponent(id)}`);
+        if (!response.ok) {
+            return [];
+        }
+        const payload = await response.json();
+        const rows = payload?.body ?? payload?.participants ?? payload;
+        return Array.isArray(rows) ? rows : [];
+    } catch {
+        return [];
+    }
+};
+
+export const fetchMatcherinoBountyByUrl = async (rawUrl, options = {}) => {
+    const bountyId = extractMatcherinoBountyId(rawUrl);
+    if (bountyId) {
+        return fetchMatcherinoBountyById(bountyId, options);
+    }
+
+    return fetchMatcherinoBountyByPageUrl(rawUrl, options);
+};
+
+export const fetchMatcherinoEventDetailsByUrl = async (rawUrl, options = {}) => {
+    const live = await fetchMatcherinoBountyByUrl(rawUrl, options);
+    if (!live.ok) {
+        return live;
+    }
+
+    let supporters = live.supporters || [];
+    if (supporters.length === 0 && live.bountyId) {
+        const transactions = await fetchMatcherinoTransactionsByBountyId(live.bountyId, options);
+        supporters = mapMatcherinoTransactionsToSupporters(transactions);
+    }
+
+    let participantsOnMatcherino = live.participantsOnMatcherino;
+    if (participantsOnMatcherino == null && live.bountyId) {
+        const participants = await fetchMatcherinoParticipantsByBountyId(live.bountyId, options);
+        if (participants.length > 0) {
+            participantsOnMatcherino = participants.length;
+        }
+    }
+
+    return {
+        ...live,
+        supporters,
+        contributorCount: Math.max(live.contributorCount || 0, supporters.length),
+        participantsOnMatcherino
+    };
 };
 
 /**

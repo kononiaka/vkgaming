@@ -1,5 +1,6 @@
 import Modal from '../../../UI/Modal/Modal';
-import MatcherinoPrizePoolLinkBanner from '../../Matcherino/MatcherinoPrizePoolLinkBanner';
+import MatcherinoEventDetailsCard from '../../Matcherino/MatcherinoEventDetailsCard';
+import { MATCHERINO_PLAYER_PAYOUT_ACCOUNT_NOTE } from '../../Matcherino/matcherinoComplianceCopy';
 import { getTournamentMatcherinoUrl } from '../../../utils/matcherino';
 import { tournamentRequiresHostConfirmation, WAITLIST_PLAYER_NOTICE } from '../../../utils/tournamentParticipantStatus';
 import classes from './TournamentRegistrationModal.module.css';
@@ -40,7 +41,12 @@ const TournamentRegistrationModal = ({ tournament, registering = false, onClose,
                     </button>
                 </div>
 
-                {matcherinoUrl ? <MatcherinoPrizePoolLinkBanner href={matcherinoUrl} /> : null}
+                {matcherinoUrl ? (
+                    <>
+                        <p className={classes.matcherinoPayoutNote}>{MATCHERINO_PLAYER_PAYOUT_ACCOUNT_NOTE}</p>
+                        <MatcherinoEventDetailsCard matcherinoUrl={matcherinoUrl} tournament={tournament} compact />
+                    </>
+                ) : null}
             </div>
         </Modal>
     );
