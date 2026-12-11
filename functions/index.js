@@ -771,14 +771,12 @@ exports.hotaSummary = functions.https.onCall(async () => {
 });
 
 exports.hotaFactions = functions.https.onCall(async () => {
-    // One bulk request instead of twelve /faction/{id} calls. Mapped back to
-    // an id-indexed array so callers see the same shape as before.
-    const { factions: list } = await fetchHotametaJson('factions', { cacheMs: HOTAMETA_CACHE_MS });
-    const factions = [];
-    (list || []).forEach((f) => {
-        factions[f.faction_id] = f;
+    // Bulk ranked stats (win rate, pick rate, games). The /factions list endpoint
+    // is town metadata only and does not include these fields.
+    const { factions: list } = await fetchHotametaJson('factions/stats', {
+        cacheMs: HOTAMETA_CACHE_MS
     });
-    return { factions };
+    return { factions: list || [] };
 });
 
 exports.hotaPlayer = functions.https.onCall(async (data) => {

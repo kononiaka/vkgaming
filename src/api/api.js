@@ -1,5 +1,6 @@
 import { FIREBASE_DATABASE_URL } from '../config/firebase';
 import { buildUsdPrizesFromFunding } from '../utils/prizePoolData';
+import { getTournamentMatcherinoUrl } from '../utils/matcherino';
 import { authFetch } from './authFetch';
 import { fetchHotaLeaderboard, findHotaLeaderboardRank } from './hotaMeta';
 
@@ -8,28 +9,10 @@ export const getTournamentPrizeLabel = (tournament) => {
         return null;
     }
 
-    const formatPool = (amount) => {
-        const value = Number(amount);
-        if (!Number.isFinite(value) || value <= 0) {
-            return null;
-        }
-        return `$${value.toFixed(1)} prize pool`;
-    };
-
-    const collected = Number(tournament.communityFundingUsd) || 0;
-    if (collected > 0) {
-        return formatPool(collected);
+    if (getTournamentMatcherinoUrl(tournament)) {
+        return 'Matcherino prize pool';
     }
 
-    if (tournament.prizeType === 'money' && tournament.totalPrizeUsd) {
-        return formatPool(tournament.totalPrizeUsd);
-    }
-    if (tournament.pricePull && typeof tournament.pricePull === 'object') {
-        const total = Object.values(tournament.pricePull).reduce((sum, v) => sum + Number(v || 0), 0);
-        if (total > 0) {
-            return formatPool(total);
-        }
-    }
     return null;
 };
 

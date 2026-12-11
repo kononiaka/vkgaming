@@ -7,7 +7,7 @@ export const getAttendanceFeeUsd = (tournament) => {
     return Number.isFinite(fee) && fee > 0 ? fee : 0;
 };
 
-/** Stripe checkout removed — self-registration is free on-site; fees are organizer-managed off-platform. */
+/** Legacy attendance-fee fields are ignored — KonoPlay no longer collects registration payments. */
 export const requiresAttendancePayment = () => false;
 
 export const formatAttendanceFeeLabel = (feeUsd) => `$${Number(feeUsd).toLocaleString()} attendance fee`;

@@ -1,0 +1,112 @@
+.bar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    margin-bottom: 1rem;
+    padding: 0.85rem 0.95rem;
+    background: linear-gradient(180deg, rgba(36, 30, 24, 0.65) 0%, rgba(18, 16, 14, 0.92) 100%);
+    border: 1px solid rgba(212, 168, 75, 0.18);
+    border-radius: var(--radius-md);
+}
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem 0.65rem;
+    align-items: flex-end;
+}
+
+.label {
+    display: block;
+    margin-bottom: 0.2rem;
+    color: var(--color-text-muted);
+    font-size: 0.68rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.searchField {
+    flex: 1 1 14rem;
+    min-width: 12rem;
+}
+
+.searchField input,
+.selectField select {
+    width: 100%;
+    padding: 0.42rem 0.65rem;
+    background: var(--color-bg-deep);
+    border: var(--border-subtle);
+    border-radius: var(--radius-md);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    font-size: 0.85rem;
+    outline: none;
+}
+
+.searchField input:focus,
+.selectField select:focus {
+    border-color: var(--color-gold-dim);
+}
+
+.selectField {
+    flex: 0 1 10.5rem;
+    min-width: 9.5rem;
+}
+
+.checkField {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.15rem;
+    color: var(--color-text-muted);
+    font-size: 0.82rem;
+    cursor: pointer;
+    user-select: none;
+}
+
+.checkField input {
+    accent-color: var(--color-gold);
+}
+
+.resetBtn {
+    padding: 0.42rem 0.75rem;
+    background: transparent;
+    border: 1px solid rgba(212, 168, 75, 0.35);
+    border-radius: var(--radius-md);
+    color: var(--color-gold);
+    font-family: var(--font-body);
+    font-size: 0.82rem;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.resetBtn:hover {
+    border-color: var(--color-gold-bright);
+    color: var(--color-gold-bright);
+}
+
+.metaRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.35rem 0.75rem;
+}
+
+.resultCount {
+    color: var(--color-text);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.hint {
+    color: var(--color-text-muted);
+    font-size: 0.72rem;
+}
+
+@media (max-width: 720px) {
+    .selectField {
+        flex: 1 1 calc(50% - 0.35rem);
+        min-width: 8.5rem;
+    }
+}

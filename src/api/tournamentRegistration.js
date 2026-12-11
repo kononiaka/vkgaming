@@ -4,6 +4,14 @@ import { fetchLeaderboard, lookForUserId } from './api';
 import { getTournamentData } from '../components/tournaments/tournament_api';
 import { isRegistrationOpen } from '../utils/tournamentAttendance';
 import { resolveCountryCode } from '../utils/country';
+import {
+    PARTICIPANT_STATUS,
+    buildParticipantRegistrationFields,
+    countConfirmedBracketParticipants,
+    getEffectiveParticipantStatus,
+    isNamedTournamentParticipant,
+    tournamentRequiresHostConfirmation
+} from '../utils/tournamentParticipantStatus';
 
 export const canLeaveTournament = (tournament) => {
     const status = tournament?.status;
@@ -13,7 +21,7 @@ export const canLeaveTournament = (tournament) => {
     return isRegistrationOpen(status);
 };
 
-const buildPlayerPayload = async (nickname) => {
+const buildPlayerPayload = async (nickname, tournament, registrationOptions = {}) => {
     const normalizedNickname = String(nickname || '').trim();
     if (!normalizedNickname) {
         throw new Error('Nickname is required.');
@@ -42,7 +50,8 @@ const buildPlayerPayload = async (nickname) => {
             placeInLeaderboard: await fetchLeaderboard(data),
             registeredUid: getFirebaseUid() || null,
             siteUserId: userId,
-            countryCode: resolveCountryCode(data)
+            countryCode: resolveCountryCode(data),
+            ...buildParticipantRegistrationFields(tournament, registrationOptions)
         },
         userId
     };
@@ -92,15 +101,15 @@ export const addCreatorToTournament = async (tournamentId, nickname) => {
         return { alreadyRegistered: true };
     }
 
-    const registeredCount = Object.values(players).filter(
-        (player) => player?.name && player.name.trim() !== '' && player.name.trim() !== 'TBD'
-    ).length;
+    const maxPlayers = Number(tournament.maxPlayers);
+    const confirmedCount = countConfirmedBracketParticipants(players);
+    const usesWaitlist = tournamentRequiresHostConfirmation(tournament);
 
-    if (registeredCount >= Number(tournament.maxPlayers)) {
+    if (Number.isFinite(maxPlayers) && confirmedCount >= maxPlayers && !usesWaitlist) {
         throw new Error('Tournament is already full.');
     }
 
-    const { payload } = await buildPlayerPayload(nickname);
+    const { payload } = await buildPlayerPayload(nickname, tournament, { privilegedRegistration: true });
 
     const response = await authFetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/players/.json`, {
         method: 'POST',
@@ -145,6 +154,90 @@ export const leaveTournament = async (tournamentId, nickname) => {
     }
 
     return { ok: true };
+};
+
+const assertHostCanManageRoster = (tournament) => {
+    if (!canLeaveTournament(tournament)) {
+        throw new Error('The roster can no longer be changed at this tournament stage.');
+    }
+};
+
+export const setParticipantSlotStatus = async (tournamentId, playerKey, status) => {
+    if (status !== PARTICIPANT_STATUS.CONFIRMED && status !== PARTICIPANT_STATUS.PENDING) {
+        throw new Error('Invalid participant status.');
+    }
+
+    const tournament = await getTournamentData(tournamentId);
+    if (!tournament) {
+        throw new Error('Tournament not found.');
+    }
+
+    assertHostCanManageRoster(tournament);
+
+    const players = tournament.players && typeof tournament.players === 'object' ? tournament.players : {};
+    const player = players[playerKey];
+    if (!player || !isNamedTournamentParticipant(player)) {
+        throw new Error('Player not found in this tournament.');
+    }
+
+    if (status === PARTICIPANT_STATUS.CONFIRMED) {
+        const maxPlayers = Number(tournament.maxPlayers);
+        const confirmedCount = countConfirmedBracketParticipants(players);
+        if (Number.isFinite(maxPlayers) && confirmedCount >= maxPlayers) {
+            throw new Error('All confirmed bracket slots are already filled.');
+        }
+    }
+
+    const response = await authFetch(
+        `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/players/${playerKey}/status.json`,
+        {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(status)
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error('Could not update player slot status.');
+    }
+
+    return { ok: true };
+};
+
+export const clearPendingParticipants = async (tournamentId) => {
+    const tournament = await getTournamentData(tournamentId);
+    if (!tournament) {
+        throw new Error('Tournament not found.');
+    }
+
+    assertHostCanManageRoster(tournament);
+
+    const players = tournament.players && typeof tournament.players === 'object' ? tournament.players : {};
+    const pendingKeys = Object.entries(players)
+        .filter(
+            ([, player]) =>
+                isNamedTournamentParticipant(player) &&
+                getEffectiveParticipantStatus(player) === PARTICIPANT_STATUS.PENDING
+        )
+        .map(([key]) => key);
+
+    if (pendingKeys.length === 0) {
+        return { ok: true, removed: 0 };
+    }
+
+    await Promise.all(
+        pendingKeys.map((playerKey) =>
+            authFetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/players/${playerKey}.json`, {
+                method: 'DELETE'
+            }).then((response) => {
+                if (!response.ok) {
+                    throw new Error('Could not clear unconfirmed players.');
+                }
+            })
+        )
+    );
+
+    return { ok: true, removed: pendingKeys.length };
 };
 
 export const kickPlayerFromTournament = async (tournamentId, playerKey) => {

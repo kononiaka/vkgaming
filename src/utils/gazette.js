@@ -183,6 +183,72 @@ const formatGoldAmount = (value) => {
     return Number.isFinite(amount) ? amount.toLocaleString('en-US') : '';
 };
 
+export const gazetteSectionLabel = (story) => {
+    switch (story) {
+        case 'underdog':
+            return 'Upset report';
+        case 'champion':
+            return 'Champion dispatch';
+        case 'donation':
+            return 'Purse wire';
+        case 'result':
+            return 'Match chronicle';
+        case 'finals':
+            return 'Tournament dispatch';
+        default:
+            return 'Cup dispatch';
+    }
+};
+
+export const gazetteEditionLabel = () => 'Vol. I · Chronicle edition';
+
+export const gazetteHeadlineKicker = (story, event) => {
+    if (story === 'underdog') {
+        return 'Upset';
+    }
+    if (story === 'champion' && event?.underdog) {
+        return 'Champion upset';
+    }
+    if (story === 'champion') {
+        return 'Crowned';
+    }
+    if (story === 'donation') {
+        return 'Purse bulletin';
+    }
+    if (story === 'result') {
+        const [winnerMaps, loserMaps] = parseGazetteScoreParts(event?.scoreline);
+        if (loserMaps === 0 && winnerMaps > 1) {
+            return 'Clean sweep';
+        }
+        if (winnerMaps === 2 && loserMaps === 1) {
+            return 'Three-map duel';
+        }
+    }
+    return '';
+};
+
+const parseGazetteScoreParts = (scoreline) => {
+    const oriented = orientGazetteScoreline(scoreline);
+    const [leftRaw, rightRaw] = String(oriented).split(/[–-]/);
+    const winnerMaps = Number(String(leftRaw || '').trim());
+    const loserMaps = Number(String(rightRaw || '').trim());
+    if (!Number.isFinite(winnerMaps) || !Number.isFinite(loserMaps)) {
+        return [0, 0];
+    }
+    return [winnerMaps, loserMaps];
+};
+
+const matchFlavorPhrase = (scoreline) => {
+    const [winnerMaps, loserMaps] = parseGazetteScoreParts(scoreline);
+    if (loserMaps === 0 && winnerMaps > 0) {
+        return ', sweeping the series without reply';
+    }
+    if (winnerMaps === 2 && loserMaps === 1) {
+        return ' after a tight 2–1 decider';
+    }
+    return '';
+};
+
 const formatRestartCounts = (count111, count112) => {
     const first = Number(count111) || 0;
     const second = Number(count112) || 0;
@@ -274,26 +340,33 @@ const summarizeMatchDetails = (pair, winnerSide) => {
         winnerIs1 ? deciding.restart2_112 ?? pair.restart2_112 : deciding.restart1_112 ?? pair.restart1_112
     );
 
-    const clauses = [];
-    if (scoreline) {
-        clauses.push(`The series closed ${scoreline}`);
+    const sentences = [];
+    const [winnerMaps, loserMaps] = parseGazetteScoreParts(scoreline);
+    if (scoreline && Number.isFinite(winnerMaps) && Number.isFinite(loserMaps)) {
+        if (loserMaps === 0 && winnerMaps > 0) {
+            sentences.push(`The ${scoreline} sweep left no room for argument`);
+        } else if (winnerMaps === 2 && loserMaps === 1) {
+            sentences.push(`The 2–1 result was decided map by map`);
+        } else {
+            sentences.push(`The series closed ${scoreline}`);
+        }
     }
     if (isRealName(winnerCastle) && isRealName(loserCastle)) {
-        clauses.push(
-            winnerColor ? `${winnerCastle} as ${winnerColor} against ${loserCastle}` : `${winnerCastle} against ${loserCastle}`
-        );
+        const winnerTag = winnerColor ? ` (${winnerColor})` : '';
+        const loserTag = loserColor ? ` (${loserColor})` : '';
+        sentences.push(`${winnerCastle}${winnerTag} held the line against ${loserCastle}${loserTag}`);
     }
     if (showGold && winnerGold !== '' && loserGold !== '') {
-        clauses.push(`gold ${winnerGold} to ${loserGold}`);
+        sentences.push(`Gold on the books read ${winnerGold} to ${loserGold}`);
     } else if (showGold && winnerGold !== '') {
-        clauses.push(`gold ${winnerGold}`);
+        sentences.push(`Gold on the deciding map read ${winnerGold}`);
     }
     if (winnerRestarts && loserRestarts) {
-        clauses.push(`restarts ${winnerRestarts} vs ${loserRestarts}`);
+        sentences.push(`Restarts ran ${winnerRestarts} against ${loserRestarts}`);
     } else if (winnerRestarts) {
-        clauses.push(`restarts ${winnerRestarts}`);
+        sentences.push(`The victor spent ${winnerRestarts} in restarts`);
     } else if (loserRestarts) {
-        clauses.push(`opponent restarts ${loserRestarts}`);
+        sentences.push(`The beaten side needed ${loserRestarts} in restarts`);
     }
 
     return {
@@ -306,7 +379,7 @@ const summarizeMatchDetails = (pair, winnerSide) => {
         loserGold,
         winnerRestarts,
         loserRestarts,
-        matchDetails: clauses.length ? ` ${clauses.join('; ')}.` : ''
+        matchDetails: sentences.length ? ` ${sentences.join('. ')}.` : ''
     };
 };
 
@@ -591,7 +664,8 @@ const tokenValues = (facts) => {
         loserGold: event.loserGold || '',
         winnerRestarts: event.winnerRestarts || '',
         loserRestarts: event.loserRestarts || '',
-        matchDetails: event.matchDetails || ''
+        matchDetails: event.matchDetails || '',
+        matchFlavor: matchFlavorPhrase(event.scoreline || '')
     };
 };
 
@@ -655,7 +729,7 @@ export const composeGazetteIssue = (facts, now = new Date()) => {
     if (story === 'underdog') {
         return {
             headline: '{underdog} upsets {favorite}',
-            body: '{underdog} beat the favorite {favorite} in {cupName}.{matchDetails} The form book did not see it coming.',
+            body: '{underdog} beat the favorite {favorite} in {cupName}{matchFlavor}.{matchDetails} The form book did not see it coming.',
             artKey: 'castle',
             dateLabel,
             href: cup.href,
@@ -702,9 +776,16 @@ export const composeGazetteIssue = (facts, now = new Date()) => {
     }
 
     if (story === 'result') {
+        const [winnerMaps, loserMaps] = parseGazetteScoreParts(facts.event?.scoreline);
+        const headline =
+            loserMaps === 0 && winnerMaps > 1
+                ? '{winnerName} sweeps {loserName}'
+                : winnerMaps === 2 && loserMaps === 1
+                  ? '{winnerName} outlasts {loserName}'
+                  : '{winnerName} defeats {loserName}';
         return {
-            headline: '{winnerName} defeats {loserName}',
-            body: '{winnerName} defeated {loserName} in {cupName}.{matchDetails} The Gazette records the result.',
+            headline,
+            body: '{winnerName} defeated {loserName} in {cupName}{matchFlavor}.{matchDetails} The Gazette records the result.',
             artKey: 'castle',
             dateLabel,
             href: cup.href,

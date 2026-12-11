@@ -20,9 +20,13 @@ import StarsComponent from '../Stars/Stars';
 import { getCastleImage } from '../../utils/castleImages';
 import {
     describeGazetteEvent,
+    findGazetteEvent,
     isGazetteTickerCopy,
     isSameGazetteIssue,
     orientGazetteScoreline,
+    gazetteEditionLabel,
+    gazetteHeadlineKicker,
+    gazetteSectionLabel,
     frontPageGazetteIssue,
     gazetteEventDateLabel,
     previewGazetteIssue,
@@ -43,12 +47,12 @@ const ART_SRC = {
 const colorWash = (color, side) => {
     const from = side === 'left' ? 'to right' : 'to left';
     if (color === 'red') {
-        return `linear-gradient(${from}, rgba(139, 0, 0, 0.28), rgba(139, 0, 0, 0.04))`;
+        return `linear-gradient(${from}, rgba(139, 0, 0, 0.1), transparent 55%)`;
     }
     if (color === 'blue') {
-        return `linear-gradient(${from}, rgba(0, 0, 139, 0.28), rgba(0, 0, 139, 0.04))`;
+        return `linear-gradient(${from}, rgba(0, 0, 139, 0.1), transparent 55%)`;
     }
-    return `linear-gradient(${from}, rgba(26, 18, 12, 0.2), transparent)`;
+    return 'none';
 };
 
 const castleBackground = (castleSrc, color, side) => {
@@ -128,9 +132,8 @@ const GazettePlayer = ({ name, stars, color, avatar, align }) => {
             ) : null}
         </div>
     );
-
-    return (
-        <div className={`${classes.matchPlayer} ${align === 'end' ? classes.matchPlayerEnd : ''}`}>
+    const pill = (
+        <div className={`${classes.matchPill} ${align === 'end' ? classes.matchPillEnd : ''}`}>
             {align === 'start' ? (
                 <>
                     {portrait}
@@ -144,6 +147,12 @@ const GazettePlayer = ({ name, stars, color, avatar, align }) => {
                     {portrait}
                 </>
             )}
+        </div>
+    );
+
+    return (
+        <div className={`${classes.matchPlayer} ${align === 'end' ? classes.matchPlayerEnd : ''}`}>
+            {pill}
         </div>
     );
 };
@@ -163,6 +172,9 @@ const GazetteArt = ({ issue, fallbackSrc }) => {
         const [scoreLeft, scoreRight] = String(orientGazetteScoreline(issue.scoreline) || '').split(/[–-]/);
         return (
             <div className={classes.matchArt} role="img" aria-label={label}>
+                <div className={classes.matchCaptionBar} aria-hidden="true">
+                    Match illustration
+                </div>
                 <div
                     className={classes.matchBgLeft}
                     style={{
@@ -181,6 +193,8 @@ const GazetteArt = ({ issue, fallbackSrc }) => {
                     }}
                     aria-hidden="true"
                 />
+                <div className={classes.matchVignetteTop} aria-hidden="true" />
+                <div className={classes.matchVignetteBottom} aria-hidden="true" />
                 <div className={classes.matchDivider} aria-hidden="true" />
                 <div
                     className={`${classes.matchScoreBar} ${
@@ -211,11 +225,11 @@ const GazetteArt = ({ issue, fallbackSrc }) => {
                 </div>
                 {issue.winnerCastle || issue.loserCastle ? (
                     <div className={classes.matchTownRow}>
-                        <span>
+                        <span className={classes.matchTownBadge}>
                             {issue.winnerCastle}
                             {issue.winnerColor ? ` · ${issue.winnerColor}` : ''}
                         </span>
-                        <span>
+                        <span className={classes.matchTownBadge}>
                             {issue.loserCastle}
                             {issue.loserColor ? ` · ${issue.loserColor}` : ''}
                         </span>
@@ -505,7 +519,10 @@ const Gazette = ({ variant = 'home' }) => {
         }
         return (
             <section className={classes.wrap} id="gazette" aria-label="Konoplay Gazette">
-                <p className={classes.newsAlert} role="status">
+                <p className={`${classes.newsAlert} ${classes.deskCallout}`} role="status">
+                    <span className={classes.pressStamp} aria-hidden="true">
+                        Press room
+                    </span>
                     New news can be generated.{' '}
                     <Link className={classes.deskLink} to="/gazette">
                         Open the Gazette desk →
@@ -516,6 +533,11 @@ const Gazette = ({ variant = 'home' }) => {
     }
 
     const artSrc = ART_SRC[viewing?.artKey] || konoplayCrest;
+    const sectionLabel = gazetteSectionLabel(viewing?.story);
+    const headlineKicker =
+        viewing && !editingPaper
+            ? gazetteHeadlineKicker(viewing.story, findGazetteEvent(facts, viewing.eventId))
+            : '';
     const newsMessage = viewingArchive
         ? 'This is a past issue. Choose On the stands to see what’s published, or pick a topic below to return to the desk.'
         : isPage && isAdmin && selectedEventId && !draftMatchesTopic && topicPreview?.story && topicPreview.story !== 'idle'
@@ -533,9 +555,14 @@ const Gazette = ({ variant = 'home' }) => {
             <div className={classes.frame}>
                 <article className={classes.paper}>
                     <header className={classes.masthead}>
-                        <span>News …</span>
-                        <span className={classes.mastheadTitle}>Konoplay Gazette</span>
-                        <span>{viewing?.dateLabel || '—'}</span>
+                        <span className={classes.mastheadSection}>{sectionLabel}</span>
+                        <div className={classes.mastheadCenter}>
+                            <span className={classes.mastheadEdition}>{gazetteEditionLabel()}</span>
+                            <span className={classes.mastheadTitle}>Konoplay Gazette</span>
+                        </div>
+                        <time className={classes.mastheadDate} dateTime={viewing?.dateLabel || undefined}>
+                            {viewing?.dateLabel || '—'}
+                        </time>
                     </header>
                     {viewing ? (
                         <>
@@ -550,7 +577,12 @@ const Gazette = ({ variant = 'home' }) => {
                                     />
                                 </label>
                             ) : (
-                                <h2 className={classes.headline}>{viewing.headline}</h2>
+                                <>
+                                    {headlineKicker ? (
+                                        <p className={classes.headlineKicker}>{headlineKicker}</p>
+                                    ) : null}
+                                    <h2 className={classes.headline}>{viewing.headline}</h2>
+                                </>
                             )}
                             <GazetteArt issue={viewing} fallbackSrc={artSrc} />
                             {editingPaper ? (
@@ -582,18 +614,25 @@ const Gazette = ({ variant = 'home' }) => {
                     )}
                 </article>
             </div>
-            {!isPage && (frontPage || publicIssue) ? (
-                <p className={classes.archiveHomeLink}>
-                    <Link to="/gazette">Read past issues in the Gazette →</Link>
-                </p>
-            ) : null}
-            {!isPage && isAdmin && newsCount ? (
-                <p className={classes.newsAlert} role="status">
-                    New news can be generated.{' '}
-                    <Link className={classes.deskLink} to="/gazette">
-                        Open the Gazette desk →
-                    </Link>
-                </p>
+            {!isPage && ((frontPage || publicIssue) || (isAdmin && newsCount)) ? (
+                <div className={classes.footerStrip}>
+                    {!isPage && (frontPage || publicIssue) ? (
+                        <p className={classes.archiveHomeLink}>
+                            <Link to="/gazette">Read past issues in the Gazette →</Link>
+                        </p>
+                    ) : null}
+                    {!isPage && isAdmin && newsCount ? (
+                        <p className={`${classes.newsAlert} ${classes.deskCallout}`} role="status">
+                            <span className={classes.pressStamp} aria-hidden="true">
+                                Press room
+                            </span>
+                            New news can be generated.{' '}
+                            <Link className={classes.deskLink} to="/gazette">
+                                Open the Gazette desk →
+                            </Link>
+                        </p>
+                    ) : null}
+                </div>
             ) : null}
             {isPage && issues.length > 0 ? (
                 <aside className={classes.archive} aria-label="Past Gazette issues">

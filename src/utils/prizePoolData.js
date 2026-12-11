@@ -191,26 +191,40 @@ export const resolveTournamentSupporterRows = (tournament, matcherinoLive = null
 };
 
 export const buildPrizePoolEntryFromSources = (tournament, id, matcherinoLive = null) => {
-    const goalUsd = getTournamentFundingGoalUsd(tournament);
+    const matcherinoLinked = Boolean(matcherinoLive?.ok);
+    const goalUsd =
+        matcherinoLinked && Number(matcherinoLive.goalUsd) > 0
+            ? Number(matcherinoLive.goalUsd)
+            : getTournamentFundingGoalUsd(tournament);
     const collected = getTournamentPrizePoolBalanceUsd(tournament, matcherinoLive);
     const status = tournament?.status;
     const supporterRows = resolveTournamentSupporterRows(tournament, matcherinoLive, { limit: 8 });
     const recentFunding = formatSupporterRowsForUi(supporterRows, { limit: 8 });
+    const progressPct =
+        matcherinoLinked && goalUsd > 0
+            ? Math.min(100, Math.round((collected / goalUsd) * 100))
+            : getFundingProgress(collected, goalUsd);
+    const collectedLabel =
+        matcherinoLinked && goalUsd > 0
+            ? `${formatFundingUsd(collected)} of ${formatFundingUsd(goalUsd)}`
+            : `Collected ${formatFundingUsd(collected)}`;
 
     return {
         id,
         name: tournament.name || 'Live tournament',
         collected,
         goalUsd,
-        collectedLabel: formatFundingUsd(collected),
+        collectedLabel,
         goalLabel: formatFundingUsd(goalUsd),
-        progressPct: getFundingProgress(collected, goalUsd),
+        progressPct,
         status,
         statusLabel: status === 'Started!' ? 'In progress' : 'Registration open',
         tournamentLink: getTournamentPrizePoolLink({ ...tournament, id }),
         matcherinoUrl: getTournamentMatcherinoUrl(tournament),
+        matcherinoEventTitle: matcherinoLinked ? matcherinoLive.title || null : null,
+        matcherinoBannerUrl: matcherinoLinked ? matcherinoLive.bannerUrl || null : null,
         recentFunding,
-        prizePoolSource: matcherinoLive?.ok ? 'matcherino' : 'manual'
+        prizePoolSource: matcherinoLinked ? 'matcherino' : 'manual'
     };
 };
 
@@ -218,6 +232,23 @@ export const enrichPrizePoolEntriesWithMatcherino = async (entries, tournamentsB
     if (!entries.length) {
         return entries;
     }
+
+    const liveByMatcherinoUrl = new Map();
+
+    const loadMatcherinoLive = (matcherinoUrl) => {
+        if (!matcherinoUrl) {
+            return Promise.resolve(null);
+        }
+        if (!liveByMatcherinoUrl.has(matcherinoUrl)) {
+            liveByMatcherinoUrl.set(
+                matcherinoUrl,
+                fetchMatcherinoBountyByUrl(matcherinoUrl, options)
+                    .then((live) => (live.ok ? live : null))
+                    .catch(() => null)
+            );
+        }
+        return liveByMatcherinoUrl.get(matcherinoUrl);
+    };
 
     return Promise.all(
         entries.map(async (entry) => {
@@ -231,8 +262,8 @@ export const enrichPrizePoolEntriesWithMatcherino = async (entries, tournamentsB
                 return buildPrizePoolEntryFromSources(tournament, entry.id, null);
             }
 
-            const live = await fetchMatcherinoBountyByUrl(matcherinoUrl, options);
-            return buildPrizePoolEntryFromSources(tournament, entry.id, live.ok ? live : null);
+            const live = await loadMatcherinoLive(matcherinoUrl);
+            return buildPrizePoolEntryFromSources(tournament, entry.id, live);
         })
     );
 };

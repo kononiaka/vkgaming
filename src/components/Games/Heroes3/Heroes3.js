@@ -4,7 +4,16 @@ import { useContext, useEffect, useMemo, useState } from 'react';
 import AuthContext from '../../../store/auth-context';
 import { useAddGame } from '../../../store/add-game-context';
 import MatchLogDetailsModal from './MatchLogDetailsModal';
-import { findBracketMatchForGame, normalizeMatchLogGame } from '../../../utils/matchLogDetails';
+import MatchLogRow from './MatchLogRow';
+import {
+    collectMatchLogCastleNames,
+    collectMatchLogTemplateStrings,
+    findBracketMatchForGame,
+    matchLogIncludesCastle,
+    matchLogIncludesTemplate,
+    normalizeMatchLogGame
+} from '../../../utils/matchLogDetails';
+import { CASTLE_CANONICAL } from '../../../utils/tournamentMetaStats';
 import classes from './Heroes3.module.css';
 
 const Heroes3Games = () => {
@@ -17,29 +26,13 @@ const Heroes3Games = () => {
     const [sortBy, setSortBy] = useState('date-desc');
     const [searchPlayer, setSearchPlayer] = useState('');
     const [searchTournament, setSearchTournament] = useState('');
+    const [filterCastle, setFilterCastle] = useState('');
+    const [filterTemplate, setFilterTemplate] = useState('');
     const [tournamentSuggestions, setTournamentSuggestions] = useState([]);
+    const [templateSuggestions, setTemplateSuggestions] = useState([]);
     const [activeTournamentIndex, setActiveTournamentIndex] = useState(-1);
+    const [activeTemplateIndex, setActiveTemplateIndex] = useState(-1);
     const [isLoaded, setIsLoaded] = useState(false);
-
-    const formatGameType = (gameType) => {
-        const normalized = String(gameType ?? '')
-            .toLowerCase()
-            .trim();
-
-        if (normalized === '5' || normalized === 'bo5' || normalized === 'bo-5') {
-            return 'bo-5';
-        }
-
-        if (normalized === '1' || normalized === 'bo1' || normalized === 'bo-1') {
-            return 'bo-1';
-        }
-
-        if (normalized === '3' || normalized === 'bo3' || normalized === 'bo-3') {
-            return 'bo-3';
-        }
-
-        return gameType;
-    };
 
     useEffect(() => {
         const fetchGamesList = async () => {
@@ -82,6 +75,14 @@ const Heroes3Games = () => {
         return [...new Set(names)].sort((a, b) => a.localeCompare(b));
     }, [tournamentGames]);
 
+    const uniqueTemplateNames = useMemo(() => {
+        const values = new Set();
+        tournamentGames.forEach((game) => {
+            collectMatchLogTemplateStrings(game).forEach((value) => values.add(value));
+        });
+        return [...values].sort((a, b) => a.localeCompare(b));
+    }, [tournamentGames]);
+
     const updateTournamentSuggestions = (value) => {
         const query = value.trim().toLowerCase();
         const matches = query
@@ -89,6 +90,15 @@ const Heroes3Games = () => {
             : uniqueTournamentNames;
         setTournamentSuggestions(matches.slice(0, 12));
         setActiveTournamentIndex(-1);
+    };
+
+    const updateTemplateSuggestions = (value) => {
+        const query = value.trim().toLowerCase();
+        const matches = query
+            ? uniqueTemplateNames.filter((name) => name.toLowerCase().includes(query))
+            : uniqueTemplateNames;
+        setTemplateSuggestions(matches.slice(0, 12));
+        setActiveTemplateIndex(-1);
     };
 
     const handleTournamentChange = (value) => {
@@ -102,6 +112,17 @@ const Heroes3Games = () => {
         setActiveTournamentIndex(-1);
     };
 
+    const handleTemplateChange = (value) => {
+        setFilterTemplate(value);
+        updateTemplateSuggestions(value);
+    };
+
+    const selectTemplate = (name) => {
+        setFilterTemplate(name);
+        setTemplateSuggestions([]);
+        setActiveTemplateIndex(-1);
+    };
+
     const filteredGames = tournamentGames.filter((game) => {
         const tournamentQuery = searchTournament.trim().toLowerCase();
         if (tournamentQuery && !game.tournamentName.toLowerCase().includes(tournamentQuery)) {
@@ -109,14 +130,23 @@ const Heroes3Games = () => {
         }
 
         const playerQuery = searchPlayer.trim().toLowerCase();
-        if (!playerQuery) {
-            return true;
+        if (
+            playerQuery &&
+            !(game.opponent1 || '').toLowerCase().includes(playerQuery) &&
+            !(game.opponent2 || '').toLowerCase().includes(playerQuery)
+        ) {
+            return false;
         }
 
-        return (
-            (game.opponent1 || '').toLowerCase().includes(playerQuery) ||
-            (game.opponent2 || '').toLowerCase().includes(playerQuery)
-        );
+        if (!matchLogIncludesCastle(game, filterCastle)) {
+            return false;
+        }
+
+        if (!matchLogIncludesTemplate(game, filterTemplate)) {
+            return false;
+        }
+
+        return true;
     });
 
     const sortedGames = [...filteredGames].sort((a, b) => {
@@ -132,6 +162,14 @@ const Heroes3Games = () => {
         () => (selectedGame ? findBracketMatchForGame(tournamentsData, selectedGame) : null),
         [selectedGame, tournamentsData]
     );
+
+    const castleOptions = useMemo(() => {
+        const fromData = new Set();
+        tournamentGames.forEach((game) => {
+            collectMatchLogCastleNames(game).forEach((name) => fromData.add(name));
+        });
+        return [...new Set([...CASTLE_CANONICAL, ...fromData])].sort((a, b) => a.localeCompare(b));
+    }, [tournamentGames]);
 
     return (
         <div className={`${classes.gamesContainer} data-page`}>
@@ -245,6 +283,91 @@ const Heroes3Games = () => {
                             />
                         </div>
                         <div className={classes.sortBox}>
+                            <label className={classes.controlLabel} htmlFor="games-filter-castle">
+                                Faction
+                            </label>
+                            <select
+                                id="games-filter-castle"
+                                className={classes.sortSelect}
+                                value={filterCastle}
+                                onChange={(e) => setFilterCastle(e.target.value)}
+                            >
+                                <option value="">All factions</option>
+                                {castleOptions.map((name) => (
+                                    <option key={name} value={name}>
+                                        {name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div className={classes.searchBox}>
+                            <label className={classes.controlLabel} htmlFor="games-filter-template">
+                                Template
+                            </label>
+                            <div className={classes.combobox}>
+                                <input
+                                    id="games-filter-template"
+                                    type="text"
+                                    className={classes.searchInput}
+                                    placeholder="Map template..."
+                                    value={filterTemplate}
+                                    onChange={(e) => handleTemplateChange(e.target.value)}
+                                    onFocus={() => updateTemplateSuggestions(filterTemplate)}
+                                    onBlur={() => {
+                                        setTimeout(() => setTemplateSuggestions([]), 150);
+                                    }}
+                                    onKeyDown={(e) => {
+                                        if (!templateSuggestions.length) {
+                                            return;
+                                        }
+                                        if (e.key === 'ArrowDown') {
+                                            e.preventDefault();
+                                            setActiveTemplateIndex((prev) =>
+                                                prev < templateSuggestions.length - 1 ? prev + 1 : 0
+                                            );
+                                        } else if (e.key === 'ArrowUp') {
+                                            e.preventDefault();
+                                            setActiveTemplateIndex((prev) =>
+                                                prev > 0 ? prev - 1 : templateSuggestions.length - 1
+                                            );
+                                        } else if (e.key === 'Enter' && activeTemplateIndex >= 0) {
+                                            e.preventDefault();
+                                            selectTemplate(templateSuggestions[activeTemplateIndex]);
+                                        } else if (e.key === 'Escape') {
+                                            setTemplateSuggestions([]);
+                                            setActiveTemplateIndex(-1);
+                                        }
+                                    }}
+                                    autoComplete="off"
+                                />
+                                {templateSuggestions.length > 0 && (
+                                    <ul className={classes.suggestionsList} role="listbox">
+                                        {templateSuggestions.map((name, index) => (
+                                            <li
+                                                key={name}
+                                                role="option"
+                                                aria-selected={index === activeTemplateIndex}
+                                            >
+                                                <button
+                                                    type="button"
+                                                    className={`${classes.suggestionItem} ${
+                                                        index === activeTemplateIndex ? classes.suggestionActive : ''
+                                                    }`}
+                                                    onMouseDown={(e) => {
+                                                        e.preventDefault();
+                                                        selectTemplate(name);
+                                                    }}
+                                                    onMouseEnter={() => setActiveTemplateIndex(index)}
+                                                >
+                                                    {name}
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        </div>
+                        <div className={classes.sortBox}>
                             <label className={classes.controlLabel} htmlFor="games-sort">
                                 Sort by
                             </label>
@@ -260,52 +383,20 @@ const Heroes3Games = () => {
                         </div>
                     </div>
                     {sortedGames.length === 0 && <p className={classes.noResults}>No matches match your filters.</p>}
-                    <div className={classes.gamesList}>
-                        {sortedGames.map((game) => (
-                            <button
-                                key={game.id}
-                                type="button"
-                                className={classes.gameCard}
-                                onClick={() => setSelectedGame(game)}
-                            >
-                                <div className={classes.gameHeader}>
-                                    <span className={classes.gameDate}>{game.date}</span>
-                                    {game.gameType && (
-                                        <span className={classes.gameType}>{formatGameType(game.gameType)}</span>
-                                    )}
-                                </div>
-                                {(game.tournamentName || game.stage) && (
-                                    <div className={classes.tournamentInfo}>
-                                        {game.tournamentName && (
-                                            <span className={classes.tournamentName}>{game.tournamentName}</span>
-                                        )}
-                                        {game.stage && <span className={classes.stage}>{game.stage}</span>}
-                                    </div>
-                                )}
-                                <div className={classes.matchup}>
-                                    <div
-                                        className={`${classes.player} ${game.winner === game.opponent1 ? classes.winnerPlayer : ''}`}
-                                    >
-                                        <div className={classes.playerName}>{game.opponent1}</div>
-                                        {game.opponent1Castle && (
-                                            <div className={classes.castle}>{game.opponent1Castle}</div>
-                                        )}
-                                    </div>
-                                    <div className={classes.vs}>VS</div>
-                                    <div
-                                        className={`${classes.player} ${game.winner === game.opponent2 ? classes.winnerPlayer : ''}`}
-                                    >
-                                        <div className={classes.playerName}>{game.opponent2}</div>
-                                        {game.opponent2Castle && (
-                                            <div className={classes.castle}>{game.opponent2Castle}</div>
-                                        )}
-                                    </div>
-                                </div>
-                                {game.score && <div className={classes.score}>Score: {game.score}</div>}
-                                {game.winner && <div className={classes.winner}>Winner: {game.winner}</div>}
-                                <div className={classes.openHint}>View match details</div>
-                            </button>
-                        ))}
+                    <div className={classes.matchLogTable}>
+                        <div className={classes.matchLogHeader} aria-hidden="true">
+                            <span>Date</span>
+                            <span>Tournament</span>
+                            <span>Player 1</span>
+                            <span>Score</span>
+                            <span>Player 2</span>
+                            <span />
+                        </div>
+                        <div className={classes.matchLogBody}>
+                            {sortedGames.map((game) => (
+                                <MatchLogRow key={game.id} game={game} onSelect={setSelectedGame} />
+                            ))}
+                        </div>
                     </div>
                     <MatchLogDetailsModal
                         game={selectedGame}

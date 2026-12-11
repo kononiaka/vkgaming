@@ -1,6 +1,8 @@
+import { parseMatcherinoBountyPayload } from '../utils/matcherino';
 import {
     buildDonatablePrizePoolEntries,
     buildPrizePoolEntry,
+    buildPrizePoolEntryFromSources,
     buildPrizePoolEntries,
     filterDonationTargetIds,
     getFundingProgress,
@@ -119,7 +121,7 @@ describe('prizePoolData', () => {
 
         expect(entries[0].collected).toBe(250);
 
-        expect(entries[0].collectedLabel).toBe('$250.0');
+        expect(entries[0].collectedLabel).toBe('Collected $250.0');
 
         // 250 vs expected pool from $1000 (95% = $950) → 26%
         expect(entries[0].progressPct).toBe(26);
@@ -128,7 +130,7 @@ describe('prizePoolData', () => {
 
         const leagueA = entries.find((entry) => entry.name === 'League A');
 
-        expect(leagueA.collectedLabel).toBe('$0.0');
+        expect(leagueA.collectedLabel).toBe('Collected $0.0');
 
         expect(leagueA.progressPct).toBe(0);
 
@@ -156,7 +158,7 @@ describe('prizePoolData', () => {
 
         expect(entry.collected).toBe(700);
 
-        expect(entry.collectedLabel).toBe('$700.0');
+        expect(entry.collectedLabel).toBe('Collected $700.0');
 
         expect(entry.recentFunding).toEqual([]);
 
@@ -222,6 +224,35 @@ describe('prizePoolData', () => {
             detail: expect.stringContaining('Bob')
         });
         expect(entry.recentFunding[0].whenLabel).toBeTruthy();
+    });
+
+    test('formats Matcherino prize pool sidebar labels from cent-based API amounts', () => {
+        const matcherinoLive = parseMatcherinoBountyPayload({
+            body: {
+                id: 229341,
+                title: 'Tournament 229341',
+                balance: 500,
+                goal: 1000,
+                status: 'live',
+                transactions: []
+            }
+        });
+
+        const entry = buildPrizePoolEntryFromSources(
+            {
+                name: 'Tournament 229341',
+                status: 'Registration Started',
+                isPublic: true,
+                matcherinoUrl: 'https://matcherino.com/tournaments/229341'
+            },
+            '229341',
+            matcherinoLive
+        );
+
+        expect(entry.collected).toBe(5);
+        expect(entry.goalUsd).toBe(10);
+        expect(entry.collectedLabel).toBe('$5.0 of $10.0');
+        expect(entry.progressPct).toBe(50);
     });
 
     test('falls back to manual prizePoolAmount and supporters when no matcherino live data', () => {

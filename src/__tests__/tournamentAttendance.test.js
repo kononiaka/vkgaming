@@ -18,9 +18,11 @@ describe('tournamentAttendance', () => {
         expect(getAttendanceFeeUsd({})).toBe(0);
     });
 
-    test('does not gate registration on Stripe attendance payment', () => {
-        expect(requiresAttendancePayment({ attendanceFeeUsd: 5 })).toBe(false);
-        expect(requiresAttendancePayment({ attendanceFeeUsd: 5 }, { isAdminManagedAdd: true })).toBe(false);
+    test('never requires on-site attendance payment (legacy fields ignored)', () => {
+        const tournament = { attendanceFeeUsd: 5 };
+        expect(requiresAttendancePayment(tournament)).toBe(false);
+        expect(requiresAttendancePayment(tournament, { isAdminManagedAdd: true })).toBe(false);
+        expect(requiresAttendancePayment({ attendanceFeeUsd: 0 })).toBe(false);
     });
 
     test('formats attendance fee label', () => {

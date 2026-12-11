@@ -6,6 +6,7 @@ import { extractTwitchLogin } from './twitchUtils';
 import { normalizeSocialUrl } from './publicLinks';
 import { getActiveCommentatorLogins } from './tournamentCommentators';
 import { buildMatchStageLabel, resolveLeagueRound } from './matchFixtureLabels';
+import { pickMapTemplateFromGame } from './liveArenaPresentation';
 
 const parseNumericValue = (value) => {
     if (typeof value === 'string' && value.includes(',')) {
@@ -200,6 +201,8 @@ const enrichPair = (pair, context) => {
             castle1: game?.castle1 || null,
             castle2: game?.castle2 || null,
             gameNumber: game ? (game.gameId || 0) + 1 : ps1 + ps2 + 1,
+            gameStatus: activeGame?.gameStatus || null,
+            mapTemplate: pickMapTemplateFromGame(activeGame),
             team1TwitchLogin,
             team2TwitchLogin,
             team1YoutubeUrl,

@@ -177,6 +177,41 @@ const formatRestartCounts = (count111, count112) => {
     return parts.join(', ');
 };
 
+const orientGazetteScoreline = (scoreline) => {
+    const [leftRaw, rightRaw] = String(scoreline || '').split(/[–-]/);
+    if (rightRaw == null) {
+        return String(scoreline || '').trim();
+    }
+    const left = Number(String(leftRaw).trim());
+    const right = Number(String(rightRaw).trim());
+    if (!Number.isFinite(left) || !Number.isFinite(right)) {
+        return String(scoreline || '').trim();
+    }
+    return left >= right ? `${left}–${right}` : `${right}–${left}`;
+};
+
+const parseGazetteScoreParts = (scoreline) => {
+    const oriented = orientGazetteScoreline(scoreline);
+    const [leftRaw, rightRaw] = String(oriented).split(/[–-]/);
+    const winnerMaps = Number(String(leftRaw || '').trim());
+    const loserMaps = Number(String(rightRaw || '').trim());
+    if (!Number.isFinite(winnerMaps) || !Number.isFinite(loserMaps)) {
+        return [0, 0];
+    }
+    return [winnerMaps, loserMaps];
+};
+
+const matchFlavorPhrase = (scoreline) => {
+    const [winnerMaps, loserMaps] = parseGazetteScoreParts(scoreline);
+    if (loserMaps === 0 && winnerMaps > 0) {
+        return ', sweeping the series without reply';
+    }
+    if (winnerMaps === 2 && loserMaps === 1) {
+        return ' after a tight 2–1 decider';
+    }
+    return '';
+};
+
 const summarizeMatchDetails = (pair, winnerSide) => {
     const games = Array.isArray(pair?.games) ? pair.games : [];
     const finished = games.filter((game) => isRealName(game.gameWinner || game.winner));
@@ -230,26 +265,33 @@ const summarizeMatchDetails = (pair, winnerSide) => {
         winnerIs1 ? deciding.restart2_112 ?? pair.restart2_112 : deciding.restart1_112 ?? pair.restart1_112
     );
 
-    const clauses = [];
-    if (scoreline) {
-        clauses.push(`The series closed ${scoreline}`);
+    const sentences = [];
+    const [winnerMaps, loserMaps] = parseGazetteScoreParts(scoreline);
+    if (scoreline && Number.isFinite(winnerMaps) && Number.isFinite(loserMaps)) {
+        if (loserMaps === 0 && winnerMaps > 0) {
+            sentences.push(`The ${scoreline} sweep left no room for argument`);
+        } else if (winnerMaps === 2 && loserMaps === 1) {
+            sentences.push(`The 2–1 final was closer than the standings suggest`);
+        } else {
+            sentences.push(`The series closed ${scoreline}`);
+        }
     }
     if (isRealName(winnerCastle) && isRealName(loserCastle)) {
-        clauses.push(
-            winnerColor ? `${winnerCastle} as ${winnerColor} against ${loserCastle}` : `${winnerCastle} against ${loserCastle}`
-        );
+        const winnerTag = winnerColor ? ` (${winnerColor})` : '';
+        const loserTag = loserColor ? ` (${loserColor})` : '';
+        sentences.push(`${winnerCastle}${winnerTag} held the line against ${loserCastle}${loserTag}`);
     }
     if (showGold && winnerGold !== '' && loserGold !== '') {
-        clauses.push(`gold ${winnerGold} to ${loserGold}`);
+        sentences.push(`Gold on the books read ${winnerGold} to ${loserGold}`);
     } else if (showGold && winnerGold !== '') {
-        clauses.push(`gold ${winnerGold}`);
+        sentences.push(`Gold on the deciding map read ${winnerGold}`);
     }
     if (winnerRestarts && loserRestarts) {
-        clauses.push(`restarts ${winnerRestarts} vs ${loserRestarts}`);
+        sentences.push(`Restarts ran ${winnerRestarts} against ${loserRestarts}`);
     } else if (winnerRestarts) {
-        clauses.push(`restarts ${winnerRestarts}`);
+        sentences.push(`The victor spent ${winnerRestarts} in restarts`);
     } else if (loserRestarts) {
-        clauses.push(`opponent restarts ${loserRestarts}`);
+        sentences.push(`The beaten side needed ${loserRestarts} in restarts`);
     }
 
     return {
@@ -262,7 +304,7 @@ const summarizeMatchDetails = (pair, winnerSide) => {
         loserGold,
         winnerRestarts,
         loserRestarts,
-        matchDetails: clauses.length ? ` ${clauses.join('; ')}.` : ''
+        matchDetails: sentences.length ? ` ${sentences.join('. ')}.` : ''
     };
 };
 
@@ -449,7 +491,8 @@ const tokenValues = (facts) => {
         loserGold: event.loserGold || '',
         winnerRestarts: event.winnerRestarts || '',
         loserRestarts: event.loserRestarts || '',
-        matchDetails: event.matchDetails || ''
+        matchDetails: event.matchDetails || '',
+        matchFlavor: matchFlavorPhrase(event.scoreline || '')
     };
 };
 
@@ -511,7 +554,7 @@ const composeGazetteIssue = (facts, now = new Date()) => {
     if (story === 'underdog') {
         return {
             headline: '{underdog} upsets {favorite}',
-            body: '{underdog} beat the favorite {favorite} in {cupName}.{matchDetails} The form book did not see it coming.',
+            body: '{underdog} beat the favorite {favorite} in {cupName}{matchFlavor}.{matchDetails} The form book did not see it coming.',
             artKey: 'castle',
             dateLabel,
             href: cup.href,
@@ -667,7 +710,7 @@ const rewriteWithOpenAI = async (facts, template) => {
                 {
                     role: 'system',
                     content:
-                        'You write one Konoplay Gazette issue in the dry voice of a 1994 business-sim newspaper. Print only a notable event: an upset, a large donation, a champion, or finals being set. Never write a maps-played or prize-ticker story. Return JSON with keys headline, body, artKey. artKey must be one of crest, castle, gold, finals, registration. Use placeholders {cupName} {underdog} {favorite} {donor} {giftAmount} {prizeSentence} {finalsTeam1} {finalsTeam2} {finalsWinner} {finalsOpponent} {matchDetails} {winnerCastle} {loserCastle} {winnerColor} {winnerGold} {loserGold} {winnerRestarts} {scoreline} for names, towns, gold, restarts, and amounts that can change. Do not invent players, scores, castles, colors, gold, restarts, or prize amounts. If {matchDetails} is empty, omit map details. Headline max 80 characters. Body 2-4 short sentences.'
+                        'You write one Konoplay Gazette issue in the dry voice of a 1994 business-sim newspaper. Print only a notable event: an upset, a large donation, a champion, or finals being set. Never write a maps-played or prize-ticker story. Return JSON with keys headline, body, artKey. artKey must be one of crest, castle, gold, finals, registration. Use placeholders {cupName} {underdog} {favorite} {donor} {giftAmount} {prizeSentence} {finalsTeam1} {finalsTeam2} {finalsWinner} {finalsOpponent} {matchDetails} {matchFlavor} {winnerCastle} {loserCastle} {winnerColor} {winnerGold} {loserGold} {winnerRestarts} {scoreline} for names, towns, gold, restarts, and amounts that can change. Do not invent players, scores, castles, colors, gold, restarts, or prize amounts. If {matchDetails} is empty, omit map details. Headline max 80 characters. Body 2-4 short sentences.'
                 },
                 {
                     role: 'user',

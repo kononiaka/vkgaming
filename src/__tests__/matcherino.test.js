@@ -1,159 +1,210 @@
-import { buildPrizePoolEntry, enrichPrizePoolEntriesWithMatcherino } from '../utils/prizePoolData';
 import {
+    MATCHERINO_BOUNTY_API,
+    MATCHERINO_BOUNTY_FIND_URL_API,
     clearMatcherinoBountyCache,
     extractMatcherinoBountyId,
-    getTournamentMatcherinoUrl,
-    mapMatcherinoTransactionsToSupporters,
-    matcherinoCentsToUsd,
+    fetchMatcherinoBountyById,
+    fetchMatcherinoBountyByUrl,
+    fetchMatcherinoEventDetailsByUrl,
+    formatMatcherinoUsd,
     normalizeMatcherinoUrl,
     parseMatcherinoBountyPayload,
-    validateMatcherinoPrizePoolSeed
+    resolveMatcherinoApiUrl,
+    sanitizeMatcherinoPlainText,
+    shouldUseMatcherinoDevProxy
 } from '../utils/matcherino';
 
-describe('matcherino', () => {
-    beforeEach(() => {
-        clearMatcherinoBountyCache();
-    });
-
-    test('normalizes valid matcherino tournament URLs', () => {
-        expect(normalizeMatcherinoUrl('https://matcherino.com/t/tournament/12345')).toBe(
-            'https://matcherino.com/t/tournament/12345'
+describe('matcherino URL parsing', () => {
+    test('extracts bounty id from tournaments path and strips admin suffix in normalize', () => {
+        expect(
+            extractMatcherinoBountyId('https://matcherino.com/tournaments/229341/admin/general')
+        ).toBe('229341');
+        expect(normalizeMatcherinoUrl('https://matcherino.com/tournaments/229341/admin/general')).toBe(
+            'https://matcherino.com/tournaments/229341'
         );
-        expect(normalizeMatcherinoUrl('matcherino.com/t/tournament/99')).toBe('https://matcherino.com/t/tournament/99');
-        expect(normalizeMatcherinoUrl('')).toBeNull();
-        expect(normalizeMatcherinoUrl('https://example.com/cup')).toBeNull();
     });
 
-    test('extracts bounty ids from matcherino URLs', () => {
-        expect(extractMatcherinoBountyId('https://matcherino.com/t/tournament/12345')).toBe('12345');
-        expect(extractMatcherinoBountyId('https://matcherino.com/bounty/99')).toBe('99');
-        expect(extractMatcherinoBountyId('https://matcherino.com/marketplace/reward/1?sourceId=42')).toBe('42');
-        expect(extractMatcherinoBountyId('155738')).toBe('155738');
-        expect(extractMatcherinoBountyId('https://example.com/x')).toBeNull();
+    test('extracts bounty id from /t/slug/id links', () => {
+        expect(extractMatcherinoBountyId('https://matcherino.com/t/spring-cup/12345')).toBe('12345');
     });
 
-    test('converts matcherino cents to USD', () => {
-        expect(matcherinoCentsToUsd(16477)).toBe(164.77);
-        expect(matcherinoCentsToUsd(1000)).toBe(10);
+    test('rejects non-matcherino hosts', () => {
+        expect(normalizeMatcherinoUrl('https://example.com/tournaments/1')).toBeNull();
+        expect(extractMatcherinoBountyId('https://example.com/tournaments/1')).toBeNull();
     });
 
-    test('maps public supporter fields from matcherino transactions', () => {
-        const supporters = mapMatcherinoTransactionsToSupporters([
-            {
-                id: 1,
-                displayName: 'Alice',
-                amount: 500,
-                comment: 'gl hf',
-                createdAt: '2026-01-01T12:00:00.000Z'
-            },
-            { id: 2, userName: 'bob', amount: 0, comment: '' }
-        ]);
+    test('resolveMatcherinoApiUrl uses dev proxy only on localhost development', () => {
+        expect(shouldUseMatcherinoDevProxy()).toBe(false);
+        expect(resolveMatcherinoApiUrl(MATCHERINO_BOUNTY_API)).toBe(MATCHERINO_BOUNTY_API);
+    });
+});
 
-        expect(supporters).toHaveLength(1);
-        expect(supporters[0]).toMatchObject({
-            nickname: 'Alice',
-            amountUsd: 5,
-            message: 'gl hf'
-        });
+describe('matcherino payload parsing', () => {
+    test('returns invalid_payload for empty bodies', () => {
+        expect(parseMatcherinoBountyPayload(null)).toEqual({ ok: false, reason: 'invalid_payload' });
+        expect(parseMatcherinoBountyPayload({ body: null })).toEqual({ ok: false, reason: 'invalid_payload' });
     });
 
-    test('parses matcherino bounty payload balance and supporters', () => {
+    test('parses event metadata and sanitizes description', () => {
         const parsed = parseMatcherinoBountyPayload({
-            status: 200,
             body: {
-                id: 99,
-                balance: 2500,
-                transactions: [{ id: 7, displayName: 'Patron', amount: 1000, comment: '' }]
+                id: 42,
+                title: ' Spring Cup ',
+                description: '<b>Rules</b> apply\n\n**Be nice**',
+                balance: 1550,
+                totalBalance: 1550,
+                status: 'created',
+                startAt: '2026-01-01T12:00:00Z',
+                meta: { goal: 10000, hideCrowdfunding: false },
+                creator: { displayName: 'Host', avatar: 'https://cdn.matcherino.com/custom/a.png' },
+                transactions: [
+                    { id: 1, amount: 1000, displayName: 'Patron', createdAt: '2026-01-02T00:00:00Z' }
+                ],
+                rewards: [{ id: 9, title: 'Unlock stream', threshold: 5000, unlocked: false }]
             }
         });
 
         expect(parsed.ok).toBe(true);
-        expect(parsed.balanceUsd).toBe(25);
+        expect(parsed.bountyId).toBe('42');
+        expect(parsed.balanceUsd).toBe(15.5);
+        expect(parsed.goalUsd).toBe(100);
+        expect(parsed.title).toBe('Spring Cup');
+        expect(parsed.description).toContain('Rules');
+        expect(parsed.description).not.toContain('<b>');
+        expect(parsed.statusLabel).toBe('Scheduled');
+        expect(parsed.organizerName).toBe('Host');
+        expect(parsed.supporters).toHaveLength(1);
         expect(parsed.supporters[0].amountUsd).toBe(10);
+        expect(parsed.stretchGoals[0].thresholdUsd).toBe(50);
     });
 
-    test('validateMatcherinoPrizePoolSeed blocks under $10 and skips when API fails', async () => {
-        const below = await validateMatcherinoPrizePoolSeed('https://matcherino.com/t/tournament/1', {
-            fetchFn: async () => ({
-                ok: true,
-                json: async () => ({
-                    body: { id: 1, balance: 500, transactions: [] }
-                })
-            })
-        });
-        expect(below.status).toBe('below_minimum');
-        expect(below.balanceUsd).toBe(5);
-
-        const ok = await validateMatcherinoPrizePoolSeed('https://matcherino.com/t/tournament/2', {
-            fetchFn: async () => ({
-                ok: true,
-                json: async () => ({
-                    body: { id: 2, balance: 1500, transactions: [] }
-                })
-            })
-        });
-        expect(ok.status).toBe('ok');
-
-        const skipped = await validateMatcherinoPrizePoolSeed('https://matcherino.com/t/tournament/3', {
-            fetchFn: async () => {
-                throw new Error('blocked');
+    test('converts goal and balance from Matcherino cents exactly once', () => {
+        const parsed = parseMatcherinoBountyPayload({
+            body: {
+                id: 229341,
+                title: 'Tournament 229341',
+                balance: 500,
+                goal: 1000,
+                status: 'live',
+                transactions: []
             }
         });
-        expect(skipped.status).toBe('skipped');
+
+        expect(parsed.ok).toBe(true);
+        expect(parsed.balanceUsd).toBe(5);
+        expect(parsed.goalUsd).toBe(10);
     });
 
-    test('enrichPrizePoolEntriesWithMatcherino updates collected and supporters', async () => {
-        const tournament = {
-            name: 'Cup',
-            status: 'Registration',
-            isPublic: true,
-            fundingGoalUsd: 100,
-            matcherinoUrl: 'https://matcherino.com/t/tournament/55'
-        };
-        const base = buildPrizePoolEntry(tournament, 'cup1');
+    test('converts meta.goal from cents (not raw dollars)', () => {
+        const parsed = parseMatcherinoBountyPayload({
+            body: {
+                id: 1,
+                title: 'Meta goal cup',
+                balance: 0,
+                status: 'created',
+                meta: { goal: 1000 },
+                transactions: []
+            }
+        });
 
-        const enriched = await enrichPrizePoolEntriesWithMatcherino([base], { cup1: tournament }, {
-            fetchFn: async () => ({
-                ok: true,
-                json: async () => ({
-                    body: {
-                        id: 55,
-                        balance: 5000,
-                        transactions: [
-                            {
-                                id: 11,
-                                displayName: 'Donor',
-                                amount: 2500,
-                                comment: 'for the cup',
-                                createdAt: '2026-02-01T10:00:00.000Z'
-                            }
-                        ]
-                    }
-                })
+        expect(parsed.goalUsd).toBe(10);
+    });
+});
+
+describe('matcherino fetch helpers', () => {
+    beforeEach(() => {
+        clearMatcherinoBountyCache();
+    });
+
+    test('fetchMatcherinoBountyById handles http errors', async () => {
+        const fetchFn = jest.fn().mockResolvedValue({ ok: false, status: 404 });
+        const result = await fetchMatcherinoBountyById('99', { fetchFn });
+        expect(result).toEqual({ ok: false, reason: 'http_error', status: 404 });
+        expect(fetchFn).toHaveBeenCalledWith(`${MATCHERINO_BOUNTY_API}?id=99`);
+    });
+
+    test('fetchMatcherinoBountyById handles unpublished payloads', async () => {
+        const fetchFn = jest.fn().mockResolvedValue({
+            ok: true,
+            json: async () => ({ status: 404, body: null })
+        });
+        const result = await fetchMatcherinoBountyById('11', { fetchFn });
+        expect(result).toEqual({ ok: false, reason: 'not_found', status: 404 });
+    });
+
+    test('fetchMatcherinoBountyByUrl falls back to find-by-url when id missing', async () => {
+        const pageUrl = 'https://matcherino.com/t/only-slug';
+        const fetchFn = jest.fn().mockResolvedValue({
+            ok: true,
+            json: async () => ({
+                status: 200,
+                body: {
+                    id: 77,
+                    title: 'Slug event',
+                    balance: 0,
+                    status: 'live',
+                    transactions: []
+                }
             })
         });
 
-        expect(enriched[0].collected).toBe(50);
-        expect(enriched[0].prizePoolSource).toBe('matcherino');
-        expect(enriched[0].recentFunding[0]).toMatchObject({
-            detail: 'Donor',
-            message: 'for the cup'
-        });
+        const result = await fetchMatcherinoBountyByUrl(pageUrl, { fetchFn, ttlMs: 60000 });
+        expect(result.ok).toBe(true);
+        expect(result.bountyId).toBe('77');
+        expect(fetchFn).toHaveBeenCalledWith(
+            `${MATCHERINO_BOUNTY_FIND_URL_API}?url=${encodeURIComponent(pageUrl)}`
+        );
     });
 
-    test('buildPrizePoolEntry exposes matcherinoUrl when set on tournament', () => {
-        const entry = buildPrizePoolEntry(
-            {
-                name: 'Cup',
-                status: 'Started!',
-                isPublic: true,
-                communityFundingUsd: 10,
-                matcherinoUrl: 'https://matcherino.com/t/tournament/1'
-            },
-            'cup1'
-        );
-        expect(getTournamentMatcherinoUrl({ matcherinoUrl: entry.matcherinoUrl })).toBe(
-            'https://matcherino.com/t/tournament/1'
-        );
+    test('fetchMatcherinoEventDetailsByUrl merges transaction list when bounty payload has none', async () => {
+        const findById = jest.fn().mockResolvedValue({
+            ok: true,
+            json: async () => ({
+                status: 200,
+                body: {
+                    id: 5,
+                    title: 'Funded',
+                    balance: 2000,
+                    status: 'live',
+                    transactions: null
+                }
+            })
+        });
+
+        const transactionsList = jest.fn().mockResolvedValue({
+            ok: true,
+            json: async () => ({
+                body: [{ id: 2, amount: 1500, displayName: 'Donor', createdAt: '2026-01-03T00:00:00Z' }]
+            })
+        });
+
+        const fetchFn = jest.fn((url) => {
+            if (url.startsWith(MATCHERINO_BOUNTY_API)) {
+                return findById(url);
+            }
+            if (url.includes('/transactions/list')) {
+                return transactionsList(url);
+            }
+            return Promise.resolve({ ok: false, status: 404 });
+        });
+
+        const result = await fetchMatcherinoEventDetailsByUrl('https://matcherino.com/tournaments/5', {
+            fetchFn
+        });
+
+        expect(result.ok).toBe(true);
+        expect(result.supporters).toHaveLength(1);
+        expect(result.supporters[0].nickname).toBe('Donor');
+    });
+});
+
+describe('matcherino formatting helpers', () => {
+    test('sanitizeMatcherinoPlainText strips markup', () => {
+        expect(sanitizeMatcherinoPlainText('<script>x</script>Hello')).toBe('x Hello');
+    });
+
+    test('formatMatcherinoUsd renders currency', () => {
+        expect(formatMatcherinoUsd(12)).toBe('$12');
+        expect(formatMatcherinoUsd(12.5)).toBe('$12.50');
     });
 });

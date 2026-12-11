@@ -21,6 +21,7 @@ import { getMatchCenterLink } from '../../utils/matchCenterRoute';
 import { getTournamentMatchLink } from '../../utils/tournamentBracketNavigation';
 
 import { pickMatchStreamLogin } from '../../utils/twitchUtils';
+import { buildLiveMapContextLines } from '../../utils/liveArenaPresentation';
 
 import TwitchEmbed from './TwitchEmbed';
 
@@ -256,6 +257,11 @@ const LiveArenaPage = () => {
           )
         : null;
 
+    const featuredEnriched = featuredMatch ? enrichMatchWithPrediction(featuredMatch, gamesHistory) : null;
+    const featuredContextLines = buildLiveMapContextLines(featuredEnriched);
+    const featuredBracketLink = featuredEnriched ? getBracketLink(featuredEnriched) : null;
+    const featuredMatchCenterLink = featuredEnriched ? getMatchCenterLink(featuredEnriched) : null;
+
     return (
         <section className={classes.page}>
             <header className={classes.header}>
@@ -288,6 +294,33 @@ const LiveArenaPage = () => {
                                     When a registered player goes live on Twitch during a cup match, their stream
                                     appears here. Link your Twitch account via sign-in to enable Watch buttons.
                                 </p>
+
+                                {featuredEnriched ? (
+                                    <div className={classes.embedPlaceholderAside}>
+                                        <p className={classes.embedPlaceholderAsideLabel}>
+                                            {featuredEnriched.team1} vs {featuredEnriched.team2}
+                                        </p>
+                                        {featuredContextLines.length > 0 ? (
+                                            <ul className={classes.embedPlaceholderContextList}>
+                                                {featuredContextLines.map((line) => (
+                                                    <li key={line}>{line}</li>
+                                                ))}
+                                            </ul>
+                                        ) : null}
+                                        <div className={classes.embedPlaceholderLinks}>
+                                            {featuredBracketLink ? (
+                                                <Link to={featuredBracketLink} className={classes.embedQuickLink}>
+                                                    Cup bracket
+                                                </Link>
+                                            ) : null}
+                                            {featuredMatchCenterLink ? (
+                                                <Link to={featuredMatchCenterLink} className={classes.embedQuickLink}>
+                                                    Match details
+                                                </Link>
+                                            ) : null}
+                                        </div>
+                                    </div>
+                                ) : null}
                             </div>
                         )}
 
@@ -298,11 +331,27 @@ const LiveArenaPage = () => {
                         <h2 className={classes.sectionTitle}>Live maps</h2>
 
                         {otherLiveGames.length === 0 ? (
-                            <p className={classes.empty}>
-                                {liveGames.length === 0
-                                    ? 'No live games in progress right now.'
-                                    : 'Featured match shown above.'}
-                            </p>
+                            liveGames.length === 0 ? (
+                                <p className={classes.empty}>No live games in progress right now.</p>
+                            ) : (
+                                <div className={classes.featuredMapPanel}>
+                                    <p className={classes.featuredMapPanelTitle}>Featured series</p>
+                                    {featuredContextLines.length > 0 ? (
+                                        <ul className={classes.featuredMapContextList}>
+                                            {featuredContextLines.map((line) => (
+                                                <li key={line}>{line}</li>
+                                            ))}
+                                        </ul>
+                                    ) : (
+                                        <p className={classes.empty}>Live match is shown in the spotlight above.</p>
+                                    )}
+                                    {featuredBracketLink ? (
+                                        <Link to={featuredBracketLink} className={classes.emptyActionLink}>
+                                            Open cup bracket
+                                        </Link>
+                                    ) : null}
+                                </div>
+                            )
                         ) : (
                             <div className={classes.matchCardGrid}>
                                 {otherLiveGames.map((match) =>
@@ -320,7 +369,17 @@ const LiveArenaPage = () => {
                         <h2 className={classes.sectionTitle}>Upcoming fixtures</h2>
 
                         {upcomingMatches.length === 0 ? (
-                            <p className={classes.empty}>No scheduled bracket matches in active cups.</p>
+                            <div className={classes.emptyStateBlock}>
+                                <p className={classes.empty}>No scheduled bracket matches in active cups.</p>
+                                <Link to="/tournaments/homm3?status=started" className={classes.emptyActionLink}>
+                                    Browse active tournaments
+                                </Link>
+                                {featuredBracketLink ? (
+                                    <Link to={featuredBracketLink} className={classes.emptyActionLink}>
+                                        Open featured cup bracket
+                                    </Link>
+                                ) : null}
+                            </div>
                         ) : (
                             <div className={classes.matchCardGrid}>
                                 {upcomingMatches.map((match) =>

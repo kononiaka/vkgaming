@@ -3,6 +3,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ALL_CASTLES } from '../../../Players/Players';
 import { fetchHotaFactions, fetchHotaSummary, HOTA_FACTIONS } from '../../../../api/hotaMeta';
+import {
+    KONOPLAY_SAMPLE_NOTE_THRESHOLD,
+    normalizeKonoplayCastleRows,
+    summarizeKonoplayCupTotals
+} from '../../../../utils/tournamentMetaStats';
 import classes from './Heroes3Stats.module.css';
 
 const getCastleImage = (name) => {
@@ -30,12 +35,10 @@ const Heroes3Stats = () => {
                     name: id,
                     win: castle.win,
                     lose: castle.lose,
-                    total: castle.total,
-                    rate: castle.total !== 0 ? (castle.win / castle.total) * 100 : 0
+                    total: castle.total
                 }));
 
-                list.sort((a, b) => b.rate - a.rate);
-                setCastles(list);
+                setCastles(normalizeKonoplayCastleRows(list));
             } catch (error) {
                 console.error(error);
             }
@@ -100,11 +103,7 @@ const Heroes3Stats = () => {
             try {
                 const [summary, factions] = await Promise.all([fetchHotaSummary(), fetchHotaFactions()]);
                 setHotaSummary(summary);
-                setHotaFactions(
-                    factions
-                        .filter((faction) => faction?.faction_name)
-                        .sort((a, b) => (b.winrate || 0) - (a.winrate || 0))
-                );
+                setHotaFactions(factions);
             } catch (error) {
                 console.error('HotA Meta fetch failed:', error);
                 setHotaError('HotA Meta data is unavailable right now.');
@@ -116,12 +115,7 @@ const Heroes3Stats = () => {
         loadHotaMeta();
     }, []);
 
-    const totals = useMemo(() => {
-        const games = castles.reduce((sum, castle) => sum + (castle.total || 0), 0);
-        const wins = castles.reduce((sum, castle) => sum + (castle.win || 0), 0);
-        const losses = castles.reduce((sum, castle) => sum + (castle.lose || 0), 0);
-        return { games, wins, losses };
-    }, [castles]);
+    const totals = useMemo(() => summarizeKonoplayCupTotals(castles), [castles]);
 
     const loadBounds = useMemo(() => {
         const gameTotals = castles
@@ -152,7 +146,9 @@ const Heroes3Stats = () => {
             const castleTotal = castle?.total ?? '-';
             const castleWin = castle?.win ?? '-';
             const castleLose = castle?.lose ?? '-';
-            const winRate = castle?.total > 0 ? ((castle.win / castle.total) * 100).toFixed(1) : '0.0';
+            const winRate = castle?.total > 0 ? castle.rate.toFixed(1) : '0.0';
+            const showSmallSample =
+                castle?.total > 0 && castle.total < KONOPLAY_SAMPLE_NOTE_THRESHOLD;
             const castleLoadClass = getCastleLoadClass(castle?.total);
             const hasInProgressGame = inProgressCastles.has(castleName);
             const castleImage = getCastleImage(castleName);
@@ -177,6 +173,11 @@ const Heroes3Stats = () => {
                     <td className={`${classes.numCol} ${classes.loseCol}`}>{castleLose}</td>
                     <td className={classes.rateCol}>
                         <span className={classes.rateValue}>{winRate}%</span>
+                        {showSmallSample && (
+                            <span className={classes.sampleNote} title="Win rate from few cup maps — treat as indicative, not proof of balance">
+                                {castleTotal} map{castleTotal === 1 ? '' : 's'}
+                            </span>
+                        )}
                         <div className={classes.rateBar}>
                             <div
                                 className={classes.rateBarFill}
@@ -223,10 +224,12 @@ const Heroes3Stats = () => {
                     <>
                         {hotaSummary && (
                             <div className={classes.summaryGrid}>
-                                <div className={classes.summaryCard}>
-                                    <span className={classes.summaryLabel}>Factions</span>
-                                    <span className={classes.summaryValue}>{hotaFactions.length}</span>
-                                </div>
+                                {hotaFactions.length > 0 && (
+                                    <div className={classes.summaryCard}>
+                                        <span className={classes.summaryLabel}>Factions</span>
+                                        <span className={classes.summaryValue}>{hotaFactions.length}</span>
+                                    </div>
+                                )}
                                 <div className={classes.summaryCard}>
                                     <span className={classes.summaryLabel}>Ranked matches</span>
                                     <span className={classes.summaryValue}>
@@ -242,63 +245,82 @@ const Heroes3Stats = () => {
                             </div>
                         )}
 
-                        <div className={classes.tableWrapper}>
-                            <table className={classes.dataTable}>
-                                <thead>
-                                    <tr>
-                                        <th className={classes.rankCol}>Rank</th>
-                                        <th>Faction</th>
-                                        <th className={classes.numCol}>Ranked games</th>
-                                        <th className={classes.numCol}>Pick rate</th>
-                                        <th>Win rate</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {hotaFactions.map((faction, index) => {
-                                        const mapping = HOTA_FACTIONS.find((entry) => entry.id === faction.faction_id);
-                                        const konoplayName = mapping?.konoplayName || faction.faction_name;
-                                        const hotaRate = faction.winrate?.toFixed(1) ?? '0.0';
-                                        const castleImage = getCastleImage(konoplayName);
+                        {hotaFactions.length === 0 ? (
+                            <p className={classes.noData}>Faction breakdown unavailable from HotA Meta right now.</p>
+                        ) : (
+                            <div className={classes.tableWrapper}>
+                                <table className={classes.dataTable}>
+                                    <thead>
+                                        <tr>
+                                            <th className={classes.rankCol}>Rank</th>
+                                            <th>Faction</th>
+                                            <th className={classes.numCol}>Ranked games</th>
+                                            <th className={classes.numCol}>Pick rate</th>
+                                            <th>Win rate</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {hotaFactions.map((faction, index) => {
+                                            const mapping = HOTA_FACTIONS.find(
+                                                (entry) => entry.id === faction.faction_id
+                                            );
+                                            const konoplayName = mapping?.konoplayName || faction.faction_name;
+                                            const displayName = mapping?.name || faction.faction_name;
+                                            const hotaRate = faction.winrate?.toFixed(1) ?? '0.0';
+                                            const castleImage = getCastleImage(konoplayName);
 
-                                        return (
-                                            <tr key={faction.faction_id} className={index < 3 ? classes.topRank : ''}>
-                                                <td className={classes.rankCol}>{index + 1}</td>
-                                                <td className={classes.castleCol}>
-                                                    <div className={classes.castleCell}>
-                                                        {castleImage && (
-                                                            <img
-                                                                src={castleImage}
-                                                                alt={faction.faction_name}
-                                                                className={classes.castleThumb}
-                                                            />
-                                                        )}
-                                                        <span className={classes.castleName}>
-                                                            {faction.faction_name}
-                                                            {konoplayName !== faction.faction_name && (
-                                                                <span className={classes.alias}> ({konoplayName})</span>
+                                            return (
+                                                <tr
+                                                    key={faction.faction_id}
+                                                    className={index < 3 ? classes.topRank : ''}
+                                                >
+                                                    <td className={classes.rankCol}>{index + 1}</td>
+                                                    <td className={classes.castleCol}>
+                                                        <div className={classes.castleCell}>
+                                                            {castleImage && (
+                                                                <img
+                                                                    src={castleImage}
+                                                                    alt={displayName}
+                                                                    className={classes.castleThumb}
+                                                                />
                                                             )}
-                                                        </span>
-                                                    </div>
-                                                </td>
-                                                <td className={classes.numCol}>{faction.games?.toLocaleString()}</td>
-                                                <td className={classes.numCol}>{faction.pick_rate?.toFixed(1)}%</td>
-                                                <td className={classes.rateCol}>
-                                                    <span className={classes.rateValue}>{hotaRate}%</span>
-                                                    <div className={classes.rateBar}>
-                                                        <div
-                                                            className={classes.rateBarFill}
-                                                            style={{
-                                                                width: `${Math.min(Number(hotaRate), 100)}%`
-                                                            }}
-                                                        />
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
+                                                            <span className={classes.castleName}>
+                                                                {displayName}
+                                                                {konoplayName !== displayName && (
+                                                                    <span className={classes.alias}>
+                                                                        {' '}
+                                                                        ({konoplayName})
+                                                                    </span>
+                                                                )}
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                    <td className={classes.numCol}>
+                                                        {faction.games?.toLocaleString()}
+                                                    </td>
+                                                    <td className={classes.numCol}>
+                                                        {faction.pick_rate != null
+                                                            ? `${faction.pick_rate.toFixed(1)}%`
+                                                            : '—'}
+                                                    </td>
+                                                    <td className={classes.rateCol}>
+                                                        <span className={classes.rateValue}>{hotaRate}%</span>
+                                                        <div className={classes.rateBar}>
+                                                            <div
+                                                                className={classes.rateBarFill}
+                                                                style={{
+                                                                    width: `${Math.min(Number(hotaRate), 100)}%`
+                                                                }}
+                                                            />
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
                     </>
                 )}
             </section>
@@ -306,7 +328,18 @@ const Heroes3Stats = () => {
             <section className={classes.section}>
                 <h2 className={classes.sectionTitle}>Konoplay cups</h2>
                 <p className={classes.sectionNote}>
-                    Supplemental — win rates from tournaments and reported games on this site only.
+                    Supplemental — win rates from tournaments and reported games on this site only. Each row is one
+                    castle; every finished map adds one win and one loss across two towns. Bulwark is merged into
+                    Kronverk.
+                    {!totals.totalsConsistent && isLoaded && totals.castleAppearances > 0 && (
+                        <>
+                            {' '}
+                            <span className={classes.sampleNote}>
+                                Cup totals look uneven ({totals.wins} wins vs {totals.losses} losses) — some maps may
+                                be missing or unreported.
+                            </span>
+                        </>
+                    )}
                 </p>
 
                 <div className={classes.toolbar}>
@@ -316,8 +349,8 @@ const Heroes3Stats = () => {
                             <span className={classes.summaryValue}>{castles.length}</span>
                         </div>
                         <div className={classes.summaryCard}>
-                            <span className={classes.summaryLabel}>Cup games</span>
-                            <span className={classes.summaryValue}>{totals.games}</span>
+                            <span className={classes.summaryLabel}>Map games</span>
+                            <span className={classes.summaryValue}>{totals.mapGames}</span>
                         </div>
                         <div className={classes.summaryCard}>
                             <span className={classes.summaryLabel}>Wins</span>
@@ -342,10 +375,6 @@ const Heroes3Stats = () => {
                             <span className={`${classes.legendDot} ${classes.legendDotLow}`} />
                             Least played
                         </span>
-                        <span className={classes.legendItem}>
-                            <span className={classes.legendLive} />
-                            Live match
-                        </span>
                     </div>
                 </div>
 
@@ -358,7 +387,7 @@ const Heroes3Stats = () => {
                                 <tr>
                                     <th className={classes.rankCol}>Rank</th>
                                     <th>Castle</th>
-                                    <th className={classes.numCol}>Total</th>
+                                    <th className={classes.numCol}>Maps</th>
                                     <th className={classes.numCol}>Wins</th>
                                     <th className={classes.numCol}>Losses</th>
                                     <th>Win rate</th>

@@ -19,7 +19,7 @@ describe('playerTournaments', () => {
                 type: 'league',
                 date: '2026-05-01',
                 isPublic: true,
-                communityFundingUsd: 750,
+                matcherinoUrl: 'https://matcherino.com/t/spring-cup/12345',
                 players: {
                     p1: { name: 'Alice', siteUserId: 'user-1' }
                 }
@@ -49,7 +49,7 @@ describe('playerTournaments', () => {
             name: 'Spring Cup',
             statusLabel: 'In progress',
             typeLabel: 'League',
-            prizePoolLabel: '$750.0 prize pool',
+            prizePoolLabel: 'Matcherino prize pool',
             link: getTournamentProfileLink('cup1', 'Started!')
         });
 

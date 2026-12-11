@@ -1,5 +1,5 @@
 .gamesContainer {
-    max-width: 1100px;
+    max-width: 1200px;
     margin: 0 auto;
     padding: 1.75rem 1.5rem 2.5rem;
     background: var(--color-bg-panel);
@@ -80,7 +80,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
-    gap: 1rem 1.5rem;
+    gap: 1rem 1.25rem;
     margin-bottom: 1.25rem;
     padding-bottom: 1rem;
     border-bottom: var(--border-subtle);
@@ -96,7 +96,7 @@
 
 .combobox {
     position: relative;
-    min-width: 220px;
+    min-width: 200px;
 }
 
 .combobox .searchInput {
@@ -167,7 +167,7 @@
 }
 
 .searchInput {
-    min-width: 220px;
+    min-width: 200px;
 }
 
 .searchInput::placeholder {
@@ -180,7 +180,7 @@
 }
 
 .sortSelect {
-    min-width: 200px;
+    min-width: 160px;
     cursor: pointer;
 }
 
@@ -189,176 +189,438 @@
     color: var(--color-text);
 }
 
-.gamesList {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    gap: 1rem;
-    max-height: 70vh;
-    overflow-y: auto;
-    padding-right: 4px;
+.matchLogTable {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    max-height: 72vh;
 }
 
-.gamesList::-webkit-scrollbar {
+.matchLogHeader {
+    display: none;
+}
+
+.matchLogBody {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+    overflow-y: auto;
+    padding-right: 4px;
+    min-height: min-content;
+}
+
+.matchLogBody::-webkit-scrollbar {
     width: 8px;
 }
 
-.gamesList::-webkit-scrollbar-track {
+.matchLogBody::-webkit-scrollbar-track {
     background: rgba(0, 0, 0, 0.2);
     border-radius: var(--radius-sm);
 }
 
-.gamesList::-webkit-scrollbar-thumb {
+.matchLogBody::-webkit-scrollbar-thumb {
     background: var(--color-gold-dim);
     border-radius: var(--radius-sm);
 }
 
-.gameCard {
-    display: block;
-    width: 100%;
-    text-align: left;
-    cursor: pointer;
+.matchEntry {
+    flex: 0 0 auto;
+    min-height: min-content;
     background: var(--color-bg-deep);
     border: var(--border-subtle);
-    border-left: 2px solid var(--color-gold-dim);
     border-radius: var(--radius-md);
-    padding: 1rem 1.1rem;
-    color: inherit;
-    font: inherit;
+    overflow: hidden;
     transition:
         border-color 0.15s ease,
-        background 0.15s ease,
-        transform 0.15s ease;
+        background 0.15s ease;
 }
 
-.gameCard:hover {
-    border-left-color: var(--color-gold);
+.matchEntry:hover {
+    border-color: rgba(201, 162, 39, 0.35);
+}
+
+.matchEntryExpanded {
+    border-color: rgba(201, 162, 39, 0.45);
     background: var(--color-bg-elevated);
-    transform: translateY(-1px);
 }
 
-.openHint {
-    margin-top: 0.75rem;
+.matchRow {
+    display: grid;
+    grid-template-columns: minmax(7.5rem, auto) minmax(0, 1.35fr) minmax(0, 1fr) auto minmax(0, 1fr) 1.25rem;
+    align-items: center;
+    gap: 0.65rem 0.85rem;
+    width: 100%;
+    min-height: min-content;
+    text-align: left;
+    padding: 0.55rem 0.75rem;
+    color: var(--color-text);
+    font: inherit;
+}
+
+.matchExpanded {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0 0.65rem 0.65rem;
+    border-top: var(--border-subtle);
+    margin-top: -1px;
+}
+
+.mapPanel {
+    background: rgba(0, 0, 0, 0.18);
+    border: var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 0.55rem 0.65rem 0.65rem;
+}
+
+.mapPanelHead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem 0.75rem;
+    margin-bottom: 0.55rem;
     font-size: 0.74rem;
+    color: var(--color-text-muted);
+}
+
+.mapPanelTitle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.mapTemplate {
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     color: var(--color-teal);
 }
 
-.gameHeader {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.65rem;
-    padding-bottom: 0.65rem;
-    border-bottom: var(--border-subtle);
-}
-
-.gameDate {
-    font-size: 0.8rem;
-    color: var(--color-text-muted);
-    font-variant-numeric: tabular-nums;
-}
-
-.gameType {
-    font-size: 0.7rem;
-    font-weight: 600;
-    color: var(--color-gold-dim);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: 0.2rem 0.5rem;
-    border: 1px solid rgba(201, 162, 39, 0.3);
-    border-radius: var(--radius-sm);
-}
-
-.tournamentInfo {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.75rem;
-    font-size: 0.85rem;
-}
-
-.tournamentName {
-    color: var(--color-gold);
-    font-weight: 600;
-}
-
-.stage {
-    font-size: 0.75rem;
-    color: var(--color-text-muted);
+.mapLabel {
     text-transform: uppercase;
     letter-spacing: 0.04em;
+    color: var(--color-text-dim);
 }
 
-.matchup {
-    display: flex;
-    justify-content: space-between;
-    align-items: stretch;
+.mapPanelWinner {
+    color: var(--color-gold-dim);
+    font-weight: 600;
+}
+
+.mapVersus {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
     gap: 0.5rem;
-    margin: 0.75rem 0;
 }
 
-.player {
-    flex: 1;
-    text-align: center;
-    padding: 0.65rem;
-    background: rgba(0, 0, 0, 0.2);
-    border: var(--border-subtle);
-    border-radius: var(--radius-md);
-}
-
-.winnerPlayer {
-    border-color: rgba(201, 162, 39, 0.45);
+.mapVsBadge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 999px;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--color-gold-bright);
+    border: 1px solid rgba(201, 162, 39, 0.45);
     background: rgba(201, 162, 39, 0.08);
 }
 
-.playerName {
-    font-size: 0.95rem;
-    font-weight: 600;
-    color: var(--color-text);
-    margin-bottom: 0.35rem;
+.mapSide {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    min-width: 0;
 }
 
-.winnerPlayer .playerName {
+.mapSideRight {
+    align-items: flex-end;
+    text-align: right;
+}
+
+.mapSideStats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+}
+
+.mapSideRight .mapSideStats {
+    justify-content: flex-end;
+}
+
+.statChipGold,
+.statChipRestart {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    border-radius: var(--radius-sm);
+    padding: 0.12rem 0.4rem;
+    white-space: nowrap;
+}
+
+.statChipGold {
+    color: #9fd4ff;
+    background: rgba(0, 120, 200, 0.14);
+    border: 1px solid rgba(100, 180, 255, 0.25);
+}
+
+.statChipRestart {
+    color: var(--color-gold-bright);
+    background: rgba(201, 162, 39, 0.12);
+    border: 1px solid rgba(201, 162, 39, 0.28);
+}
+
+.statIcon {
+    font-size: 0.78rem;
+    line-height: 1;
+    opacity: 0.9;
+}
+
+.mapSideName {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--color-text);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mapSideWinner {
     color: var(--color-gold-bright);
 }
 
-.castle {
-    font-size: 0.8rem;
-    color: var(--color-text-muted);
-    margin-top: 0.25rem;
+.matchDetailsBtn {
+    align-self: center;
+    margin-top: 0.15rem;
+    padding: 0.4rem 0.85rem;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(77, 196, 196, 0.35);
+    background: rgba(77, 196, 196, 0.08);
+    color: var(--color-teal);
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    cursor: pointer;
 }
 
-.vs {
+.matchDetailsBtn:hover {
+    background: rgba(77, 196, 196, 0.16);
+    border-color: rgba(77, 196, 196, 0.55);
+}
+
+.rowExpand {
+    border: none;
+    background: transparent;
+    font-size: 1.1rem;
+    color: var(--color-teal);
+    text-align: right;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0.15rem;
+}
+
+.rowExpand:hover {
+    color: var(--color-gold-bright);
+}
+
+.rowDate {
+    font-size: 0.78rem;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.rowContext {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.rowTournament {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--color-gold);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rowBadges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    align-items: center;
+}
+
+.rowBadge {
+    font-size: 0.64rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-gold-dim);
+    border: 1px solid rgba(201, 162, 39, 0.35);
+    border-radius: var(--radius-sm);
+    padding: 0.1rem 0.35rem;
+}
+
+.rowBadgeMuted {
+    font-size: 0.64rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-dim);
+}
+
+.rowTag {
+    font-size: 0.64rem;
+    color: var(--color-text-muted);
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: var(--radius-sm);
+    padding: 0.08rem 0.35rem;
+    white-space: nowrap;
+}
+
+.rowPlayer {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.rowPlayerMain {
     display: flex;
     align-items: center;
-    font-size: 0.65rem;
-    font-weight: 700;
-    color: var(--color-text-dim);
-    letter-spacing: 0.08em;
-    padding: 0 0.25rem;
+    gap: 0.25rem;
+    min-width: 0;
 }
 
-.score {
-    text-align: center;
-    font-size: 0.85rem;
-    color: var(--color-text-muted);
-    margin: 0.5rem 0 0.35rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.winner {
-    text-align: center;
-    font-size: 0.8rem;
+.rowPlayerName {
+    font-size: 0.86rem;
     font-weight: 600;
-    color: var(--color-gold-dim);
-    padding-top: 0.35rem;
-    border-top: var(--border-subtle);
-    margin-top: 0.35rem;
+    color: var(--color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rowPlayerWinner .rowPlayerName {
+    color: var(--color-gold-bright);
+}
+
+.winMark {
+    flex-shrink: 0;
+    font-size: 0.7rem;
+    color: var(--color-gold);
+    line-height: 1;
+}
+
+.rowPlayerMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.sideColor {
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-dim);
+}
+
+.castleBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 100%;
+}
+
+.castleIcon {
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 2px;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.castleLabel {
+    font-size: 0.72rem;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rowScore {
+    font-size: 0.9rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text);
+    text-align: center;
+    white-space: nowrap;
+    padding: 0 0.15rem;
+}
+
+@media (min-width: 900px) {
+    .matchLogHeader {
+        display: grid;
+        grid-template-columns: minmax(7.5rem, auto) minmax(0, 1.35fr) minmax(0, 1fr) auto minmax(0, 1fr) 1.25rem;
+        gap: 0.65rem 0.85rem;
+        padding: 0 0.75rem 0.25rem;
+        font-size: 0.65rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--color-text-dim);
+    }
+}
+
+@media (max-width: 899px) {
+    .matchRow {
+        grid-template-columns: 1fr auto;
+        grid-template-areas:
+            'context context'
+            'player1 score'
+            'player2 chevron'
+            'date date';
+    }
+
+    .rowDate {
+        grid-area: date;
+    }
+
+    .rowContext {
+        grid-area: context;
+    }
+
+    .rowPlayerOne {
+        grid-area: player1;
+    }
+
+    .rowScore {
+        grid-area: score;
+        align-self: center;
+    }
+
+    .rowPlayerTwo {
+        grid-area: player2;
+    }
+
+    .rowExpand {
+        grid-area: chevron;
+        align-self: center;
+    }
 }
 
 @media (max-width: 768px) {
@@ -366,21 +628,13 @@
         padding: 1rem;
     }
 
-    .gamesList {
-        grid-template-columns: 1fr;
-    }
-
-    .matchup {
-        flex-direction: column;
-    }
-
-    .vs {
-        justify-content: center;
-        padding: 0.15rem 0;
-    }
-
     .searchInput,
     .sortSelect {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .combobox {
         width: 100%;
         min-width: 0;
     }

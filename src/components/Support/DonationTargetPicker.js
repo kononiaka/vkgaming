@@ -92,10 +92,7 @@ const DonationTargetPicker = ({ selectedIds, onSelectionChange, isLogged = false
         >            <div className={classes.panelHeader}>
                 <div>
                     <h2 className={classes.title}>Choose cups to support</h2>
-                    <p className={classes.subtitle}>
-                        Legacy widget — konoplay no longer routes tips into cup prize pools. Use Matcherino per cup or
-                        creator links on Support.
-                    </p>
+                    <p className={classes.subtitle}>90% of your donation is split equally among the selected cups.</p>
                 </div>
                 {entries.length > 0 ? (
                     <div className={classes.bulkActions}>
@@ -113,7 +110,8 @@ const DonationTargetPicker = ({ selectedIds, onSelectionChange, isLogged = false
                 <p className={classes.loading}>Loading tournaments…</p>
             ) : entries.length === 0 ? (
                 <p className={classes.empty}>
-                    No cups listed. Fund prize pools on Matcherino and link bounties from the tournament page.
+                    No open cups are listed for site donations right now. Optional cup prize pools are crowdfunded on
+                    Matcherino when hosts link a bounty page.
                 </p>
             ) : (
                 <div className={classes.list}>

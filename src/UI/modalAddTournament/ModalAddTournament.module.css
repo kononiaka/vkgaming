@@ -85,16 +85,18 @@
     color: var(--color-text-dim);
 }
 
-.matcherinoSteps {
-    margin: 0.35rem 0 0.55rem;
-    padding-left: 1.15rem;
+.fieldHintLink {
+    display: inline-block;
+    margin-top: 0.35rem;
     font-size: 0.78rem;
     line-height: 1.45;
-    color: var(--color-text-dim);
+    color: var(--color-gold-dim, #c9a227);
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
-.matcherinoSteps a {
-    color: var(--color-gold-dim);
+.fieldHintLink:hover {
+    color: var(--color-gold, #e8c96a);
 }
 
 .warningHint {

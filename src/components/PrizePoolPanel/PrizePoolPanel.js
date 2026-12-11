@@ -1,9 +1,9 @@
 import { useContext, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import MatcherinoContributeLink from '../Matcherino/MatcherinoContributeLink';
 import { fetchLiveTournamentPrizePools } from '../../utils/prizePoolData';
 import AddTournamentContext from '../../store/add-tournament-context';
 import classes from './PrizePoolPanel.module.css';
+import PrizePoolPanelItem from './PrizePoolPanelItem';
 
 const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = true, showNote = true }) => {
     const [entries, setEntries] = useState([]);
@@ -61,12 +61,8 @@ const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = t
                                 Add tournament
                             </button>
                         )}
-                        <Link
-                            to="/support"
-                            className={classes.supportBtn}
-                            title="Personal creator tips — not tournament prize pools"
-                        >
-                            Creator tips
+                        <Link to="/support" className={classes.supportBtn}>
+                            Support
                         </Link>
                     </div>
                 ) : null}
@@ -81,57 +77,15 @@ const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = t
             ) : (
                 <div className={classes.list}>
                     {entries.map((entry) => (
-                        <article key={entry.id} className={classes.item}>
-                            <div className={classes.itemHeader}>
-                                <h3 className={classes.itemName}>
-                                    <Link to={entry.tournamentLink} className={classes.itemLink}>
-                                        Prize pool {entry.name}
-                                    </Link>
-                                </h3>
-                                <span className={classes.statusBadge}>{entry.statusLabel}</span>
-                            </div>
-                            <div className={classes.progressTrack} aria-hidden="true">
-                                <div className={classes.progressFill} style={{ width: `${entry.progressPct}%` }} />
-                                <span className={classes.progressLabel}>Collected {entry.collectedLabel}</span>
-                            </div>
-                            {entry.matcherinoUrl ? (
-                                <MatcherinoContributeLink
-                                    href={entry.matcherinoUrl}
-                                    className={classes.matcherinoCta}
-                                />
-                            ) : null}
-                            {Array.isArray(entry.recentFunding) && entry.recentFunding.length > 0 ? (
-                                <div className={classes.supportersBlock}>
-                                    <h4 className={classes.supportersTitle}>Supporters</h4>
-                                    <ul
-                                        className={classes.recentFundingList}
-                                        aria-label={`Prize pool supporters for ${entry.name}`}
-                                    >
-                                        {entry.recentFunding.map((gift) => (
-                                            <li key={gift.id} className={classes.recentFundingItem}>
-                                                <span className={classes.recentFundingAmt}>{gift.amountLabel}</span>
-                                                <span className={classes.recentFundingMeta}>
-                                                    <span className={classes.recentFundingDetail}>{gift.detail}</span>
-                                                    {gift.message ? (
-                                                        <span className={classes.recentFundingMessage}>{gift.message}</span>
-                                                    ) : null}
-                                                    {gift.whenLabel ? (
-                                                        <span className={classes.recentFundingWhen}>{gift.whenLabel}</span>
-                                                    ) : null}
-                                                </span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            ) : null}
-                        </article>
+                        <PrizePoolPanelItem key={entry.id} entry={entry} />
                     ))}
                 </div>
             )}
 
             {showNote ? (
                 <p className={classes.note}>
-                    Community funding shown here is separate from personal creator tips on the Support page.
+                    Cup prize pools linked to Matcherino are funded and paid out on Matcherino. KonoPlay does not hold
+                    entry fees or prize money.
                 </p>
             ) : null}
         </section>
