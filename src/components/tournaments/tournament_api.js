@@ -1,5 +1,6 @@
 import { FIREBASE_DATABASE_URL } from '../../config/firebase';
 import { authFetch } from '../../api/authFetch';
+import { isConfirmedBracketParticipant } from '../../utils/tournamentParticipantStatus';
 export const shuffleArray = (
     _,
     playoffsGames,
@@ -9,7 +10,9 @@ export const shuffleArray = (
     maxPlayers
 ) => {
     //if preparedBracket is true - players won't be set as of now
-    let tournamentPlayers = playersObj ? Object.values(playersObj).map((player) => player) : null;
+    let tournamentPlayers = playersObj
+        ? Object.values(playersObj).filter(isConfirmedBracketParticipant)
+        : null;
 
     const shuffledArray = tournamentPlayers ? shufflePlayers(tournamentPlayers) : [];
     const remainingPlayers = !tournamentPlayers ? maxPlayers - shuffledArray.length : +tournamentPlayers;

@@ -7,7 +7,7 @@ export const getAttendanceFeeUsd = (tournament) => {
     return Number.isFinite(fee) && fee > 0 ? fee : 0;
 };
 
-export const requiresAttendancePayment = (tournament, { isAdminManagedAdd = false } = {}) =>
-    !isAdminManagedAdd && getAttendanceFeeUsd(tournament) > 0;
+/** Legacy attendance-fee fields are ignored — KonoPlay no longer collects registration payments. */
+export const requiresAttendancePayment = () => false;
 
 export const formatAttendanceFeeLabel = (feeUsd) => `$${Number(feeUsd).toLocaleString()} attendance fee`;

@@ -110,7 +110,8 @@ const DonationTargetPicker = ({ selectedIds, onSelectionChange, isLogged = false
                 <p className={classes.loading}>Loading tournaments…</p>
             ) : entries.length === 0 ? (
                 <p className={classes.empty}>
-                    No funded cups are accepting community donations right now. Hosts must seed a prize pool first.
+                    No open cups are listed for site donations right now. Optional cup prize pools are crowdfunded on
+                    Matcherino when hosts link a bounty page.
                 </p>
             ) : (
                 <div className={classes.list}>

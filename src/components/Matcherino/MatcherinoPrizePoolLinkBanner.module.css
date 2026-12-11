@@ -1,0 +1,36 @@
+.banner {
+    margin-top: 1rem;
+    padding: 0.85rem 1rem;
+    border-radius: 10px;
+    border: 1px solid rgba(201, 162, 39, 0.35);
+    background: rgba(201, 162, 39, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.note {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--color-text-muted, #b8c0cc);
+}
+
+.linkBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.55rem 0.9rem;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+    color: #1a1408;
+    background: linear-gradient(180deg, #e8c96a 0%, #c9a227 100%);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    transition: filter 0.15s ease;
+}
+
+.linkBtn:hover {
+    filter: brightness(1.06);
+}

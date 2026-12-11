@@ -23,7 +23,7 @@ const parseLatestNumeric = (value) => {
     return Number.isFinite(n) ? n : null;
 };
 
-const TournamentPlayerChip = ({ player, canKick = false, onKick, kicking = false }) => {
+const TournamentPlayerChip = ({ player, canKick = false, onKick, kicking = false, asListItem = true }) => {
     const [avatarUrl, setAvatarUrl] = useState(null);
     const [countryCode, setCountryCode] = useState(player?.countryCode || null);
     const [authProvider, setAuthProvider] = useState(null);
@@ -204,13 +204,15 @@ const TournamentPlayerChip = ({ player, canKick = false, onKick, kicking = false
         <div className={classes.profileLink}>{body}</div>
     );
 
+    const ChipTag = asListItem ? 'li' : 'div';
+
     return (
-        <li className={classes.chip}>
+        <ChipTag className={classes.chip}>
             <div className={classes.row}>
                 {profile}
                 {kickButton}
             </div>
-        </li>
+        </ChipTag>
     );
 };
 

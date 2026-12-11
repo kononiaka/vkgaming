@@ -1,0 +1,63 @@
+.shell {
+    max-width: 32rem;
+    padding: 1.25rem 1.35rem 1.35rem;
+    color: var(--color-text, #e8ecf1);
+}
+
+.header {
+    margin-bottom: 0.75rem;
+}
+
+.title {
+    margin: 0 0 0.35rem;
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+
+.lead {
+    margin: 0;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    color: var(--color-text-muted, #b8c0cc);
+}
+
+.waitlistNotice {
+    margin: 0 0 1rem;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    color: var(--color-text-muted, #b8c0cc);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+.cancelBtn,
+.confirmBtn {
+    border-radius: 8px;
+    padding: 0.5rem 1rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.cancelBtn {
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: transparent;
+    color: var(--color-text, #e8ecf1);
+}
+
+.confirmBtn {
+    border: none;
+    background: linear-gradient(180deg, #5a9e6a 0%, #3d7a4d 100%);
+    color: #fff;
+}
+
+.confirmBtn:disabled,
+.cancelBtn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}

@@ -130,7 +130,7 @@ describe('tournamentHub utils', () => {
         const items = buildTournamentHubSummary({
             date: '2030-06-04T16:00:00.000Z',
             maxPlayers: 16,
-            communityFundingUsd: 750,
+            matcherinoUrl: 'https://matcherino.com/t/spring-cup/12345',
             players: { a: { name: 'Alice' }, b: { name: 'Bob' } },
             commentators: {
                 u1: { name: 'Caster', isCommentating: true }
@@ -139,7 +139,7 @@ describe('tournamentHub utils', () => {
 
         expect(items.map((item) => item.label)).toEqual(['Date', 'Players', 'Prize pool', 'Stream']);
         expect(items.find((item) => item.label === 'Players').value).toBe('2 / 16');
-        expect(items.find((item) => item.label === 'Prize pool').value).toBe('$750.0');
+        expect(items.find((item) => item.label === 'Prize pool').value).toBe('Matcherino');
         expect(items.find((item) => item.label === 'Stream').value).toBe('On air');
     });
 

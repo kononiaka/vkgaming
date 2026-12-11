@@ -52,6 +52,11 @@ import {
     recalculateSitePlayerStars,
     refreshAndFreezeTournamentStars
 } from '../../../utils/playerStars';
+import { getConfirmedBracketParticipantsObject } from '../../../utils/tournamentParticipantStatus';
+import {
+    getBracketGenerationPlayerList,
+    validateBracketStartRoster
+} from '../../../utils/tournamentBracketRoster';
 import { formatStageLabelForDisplay } from '../../../utils/matchFixtureLabels';
 import { canManageTournamentSwiss } from '../../../utils/tournamentVisibility';
 import {
@@ -84,8 +89,7 @@ import { fetchHeadToHeadStats } from '../../../utils/headToHeadStats';
 import { authFetch } from '../../../api/authFetch';
 import classes from './tournamentsBracket.module.css';
 import { getCastleImage } from '../../../utils/castleImages';
-import TournamentPlayerChip from './TournamentPlayerChip';
-import chipClasses from './TournamentPlayerChip.module.css';
+import TournamentRosterList from './TournamentRosterList';
 
 const uniquePlayerNames = [];
 let isManualScore = false;
@@ -757,9 +761,7 @@ export const TournamentBracket = ({
                     if (playersData) {
                         playersObj = playersData;
                         fetchedTournamentPlayers = Object.values(playersData);
-                        const names = Object.values(playersData)
-                            .map((p) => p && p.name)
-                            .filter((name) => name && name.trim() !== 'TBD' && name.trim() !== 'BYE');
+                        const names = getBracketGenerationPlayerList(playersData).map((p) => p.name);
                         setRegisteredPlayerNames(names);
                     }
                 }
@@ -984,6 +986,12 @@ export const TournamentBracket = ({
                 return;
             }
 
+            const rosterCheck = validateBracketStartRoster(data, playersObj);
+            if (!rosterCheck.valid) {
+                alert(rosterCheck.message);
+                return;
+            }
+
             setStartTournament(true);
 
             // Automatically snapshot current leaderboard rankings before tournament starts
@@ -1008,9 +1016,7 @@ export const TournamentBracket = ({
                 setSpinningWheelMode(isChampionsLeagueType(data.type) ? 'champions-league' : 'kickoff');
                 setIsSpinningWheelOpen(true);
             } else if (isChampionsLeagueType(data.type)) {
-                const playerList = Object.values(playersObj || {}).filter(
-                    (player) => player && player.name && player.name.trim() !== '' && player.name.trim() !== 'TBD'
-                );
+                const playerList = getBracketGenerationPlayerList(playersObj);
                 const prepared = prepareChampionsLeagueGroupStage(playerList, data, { shuffle: true });
                 if (!prepared.validation.valid) {
                     alert(prepared.validation.message);
@@ -1201,9 +1207,7 @@ export const TournamentBracket = ({
                 }
 
                 const tournamentData = await tournamentResponseGET.json();
-                const playerList = Object.values(tournamentData.players || {}).filter(
-                    (player) => player && player.name && player.name.trim() !== '' && player.name.trim() !== 'TBD'
-                );
+                const playerList = getBracketGenerationPlayerList(tournamentData.players);
                 const prepared = prepareChampionsLeagueFromDrawGrid(bracket, tournamentData, playerList);
 
                 if (!prepared.validation.valid) {
@@ -1666,14 +1670,7 @@ export const TournamentBracket = ({
 
             const tournamentData = await tournamentResponse.json();
             const gameType = normalizeGameType(tournamentData.tournamentPlayoffGames || 'bo-1');
-            const playerList = Object.values(tournamentData.players || {}).filter(
-                (player) =>
-                    player &&
-                    player.name &&
-                    player.name.trim() !== '' &&
-                    player.name.trim() !== 'TBD' &&
-                    player.name.trim() !== 'BYE'
-            );
+            const playerList = getBracketGenerationPlayerList(tournamentData.players);
 
             const nextPairs = isCsSwiss
                 ? generateNextCsSwissRoundPairings(
@@ -1764,14 +1761,7 @@ export const TournamentBracket = ({
             const thirdPlaceType = normalizeGameType(
                 tournamentData.tournamentPlayoffGamesThirdPlace || playoffType
             );
-            const playerList = Object.values(tournamentData.players || {}).filter(
-                (player) =>
-                    player &&
-                    player.name &&
-                    player.name.trim() !== '' &&
-                    player.name.trim() !== 'TBD' &&
-                    player.name.trim() !== 'BYE'
-            );
+            const playerList = getBracketGenerationPlayerList(tournamentData.players);
             const generated = generateCsSwissPlayoffStages(swissPairs, playerList, {
                 playoffType,
                 finalType,
@@ -4014,7 +4004,7 @@ export const TournamentBracket = ({
                     }}
                 >
                     <SpinningWheel
-                        players={playersObj}
+                        players={getConfirmedBracketParticipantsObject(playersObj)}
                         onStartTournament={onStartTournament}
                         mode={spinningWheelMode}
                     />
@@ -5549,32 +5539,24 @@ function handleRadioChange(gameId, teamIndex, value, setPlayoffPairs, stageIndex
     });
 }
 
-export const renderPlayerList = (players, kickOptions = null) => {
+export const renderPlayerList = (players, options = null) => {
     const safePlayers = players && typeof players === 'object' ? players : {};
-    const entries = Object.entries(safePlayers)
-        .filter(([, player]) => player !== null && player.name !== undefined && player.name.trim() !== '')
-        .sort(([, a], [, b]) => (Number(b.stars) || 0) - (Number(a.stars) || 0) || a.name.localeCompare(b.name));
+    const kickOptions =
+        options?.rosterManagement != null || options?.maxPlayers != null ? options?.kickOptions ?? null : options;
 
-    entries.forEach(([, player]) => {
-        if (!uniquePlayerNames.includes(player.name) && player.name) {
+    Object.values(safePlayers).forEach((player) => {
+        if (player?.name && !uniquePlayerNames.includes(player.name)) {
             uniquePlayerNames.push(player.name);
         }
     });
 
     return (
-        <>
-            <h4>Players:</h4>
-            <ul className={chipClasses.list}>
-                {entries.map(([playerKey, player]) => (
-                    <TournamentPlayerChip
-                        key={playerKey}
-                        player={player}
-                        canKick={Boolean(kickOptions?.canKick)}
-                        onKick={kickOptions?.onKick ? () => kickOptions.onKick(playerKey, player.name) : undefined}
-                        kicking={kickOptions?.kickingPlayerKey === playerKey}
-                    />
-                ))}
-            </ul>
-        </>
+        <TournamentRosterList
+            players={safePlayers}
+            maxPlayers={options?.maxPlayers}
+            kickOptions={kickOptions}
+            rosterManagement={options?.rosterManagement}
+            matcherinoUrl={options?.matcherinoUrl}
+        />
     );
 };

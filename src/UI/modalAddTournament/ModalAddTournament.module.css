@@ -85,6 +85,20 @@
     color: var(--color-text-dim);
 }
 
+.fieldHintLink {
+    display: inline-block;
+    margin-top: 0.35rem;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: var(--color-gold-dim, #c9a227);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.fieldHintLink:hover {
+    color: var(--color-gold, #e8c96a);
+}
+
 .warningHint {
     padding: 0.55rem 0.65rem;
     color: #e6c06a;

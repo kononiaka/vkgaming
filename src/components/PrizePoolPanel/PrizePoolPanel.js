@@ -109,7 +109,12 @@ const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = t
                 </div>
             )}
 
-            {showNote ? <p className={classes.note}>90% of every donation goes to active cup prize pools.</p> : null}
+            {showNote ? (
+                <p className={classes.note}>
+                    Cup prize pools linked to Matcherino are funded and paid out on Matcherino. KonoPlay does not hold
+                    entry fees or prize money.
+                </p>
+            ) : null}
         </section>
     );
 };

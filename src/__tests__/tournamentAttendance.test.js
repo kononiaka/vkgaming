@@ -18,9 +18,9 @@ describe('tournamentAttendance', () => {
         expect(getAttendanceFeeUsd({})).toBe(0);
     });
 
-    test('requires payment only for self-registration when fee is set', () => {
+    test('never requires on-site attendance payment (legacy fields ignored)', () => {
         const tournament = { attendanceFeeUsd: 5 };
-        expect(requiresAttendancePayment(tournament)).toBe(true);
+        expect(requiresAttendancePayment(tournament)).toBe(false);
         expect(requiresAttendancePayment(tournament, { isAdminManagedAdd: true })).toBe(false);
         expect(requiresAttendancePayment({ attendanceFeeUsd: 0 })).toBe(false);
     });

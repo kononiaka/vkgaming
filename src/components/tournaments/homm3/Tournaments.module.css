@@ -551,6 +551,18 @@
     margin: 0;
 }
 
+.waitlistNotice {
+    flex: 1 1 100%;
+    margin: 0;
+    padding: 0.55rem 0.65rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(226, 193, 90, 0.35);
+    background: rgba(226, 193, 90, 0.08);
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    line-height: 1.45;
+}
+
 .registrationActions {
     display: flex;
     flex-wrap: wrap;
