@@ -161,6 +161,27 @@
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }
 
+.supportersBlock {
+    margin-top: 0.45rem;
+}
+
+.supportersTitle {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+
+.recentFundingMessage {
+    font-size: 0.64rem;
+    color: var(--color-text-dim);
+    line-height: 1.35;
+    word-break: break-word;
+}
+
 .recentFundingList {
     list-style: none;
     margin: 0;
@@ -236,4 +257,31 @@
 
 .compact .statusBadge {
     font-size: 0.58rem;
+}
+
+.matcherinoCta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    margin-top: 0.55rem;
+    min-height: var(--control-height-sm);
+    padding: 0.45rem 0.75rem;
+    border: 1px solid rgba(226, 193, 90, 0.55);
+    border-radius: 2px;
+    background: #12160f;
+    color: var(--color-text);
+    font-family: var(--font-nav);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    text-decoration: none;
+    text-align: center;
+    box-sizing: border-box;
+}
+
+.matcherinoCta:hover {
+    color: var(--color-gold-bright);
+    border-color: var(--color-gold-bright);
 }

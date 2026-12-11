@@ -200,6 +200,16 @@
     color: var(--color-text-dim);
     font-size: 0.75rem;
     letter-spacing: 0.02em;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    max-width: 52rem;
+    margin: 0 auto;
+}
+
+.footerLine {
+    display: block;
+    line-height: 1.45;
 }
 
 .siteFooter a {
@@ -209,6 +219,10 @@
 
 .siteFooter a:hover {
     color: var(--color-gold-dim);
+}
+
+.footerSep {
+    color: var(--color-text-dim);
 }
 
 @media (max-width: 768px) {

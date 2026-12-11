@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import MatcherinoPrizePoolLinkBanner from './MatcherinoPrizePoolLinkBanner';
-import { MATCHERINO_PLAYER_PAYOUT_ACCOUNT_NOTE } from './matcherinoComplianceCopy';
 import {
     fetchMatcherinoEventDetailsByUrl,
     formatMatcherinoUsd,
@@ -137,13 +136,9 @@ const MatcherinoEventDetailsCard = ({ matcherinoUrl, tournament = null, compact 
                             </p>
                             <p className={classes.disclaimer}>
                                 Crowdfunding and payouts are managed externally on Matcherino. KonoPlay does not hold
-                                or pay prize money. {MATCHERINO_PLAYER_PAYOUT_ACCOUNT_NOTE}
+                                or pay prize money.
                             </p>
                         </div>
-                    ) : null}
-
-                    {!showCrowdfunding ? (
-                        <p className={classes.disclaimer}>{MATCHERINO_PLAYER_PAYOUT_ACCOUNT_NOTE}</p>
                     ) : null}
 
                     {Array.isArray(details.stretchGoals) && details.stretchGoals.length > 0 ? (

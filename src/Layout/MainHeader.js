@@ -156,6 +156,7 @@ const MainHeader = () => {
                             to="/support"
                             className={navClass(['/support'])}
                             onClick={closeMenu}
+                            title="Personal creator tips (Buy Me a Coffee & Donation Alerts) — not tournament prize pools"
                             aria-current={pathMatches(path, ['/support']) ? 'page' : undefined}
                         >
                             Support

@@ -1,8 +1,8 @@
-import { FIREBASE_FUNCTIONS_BASE, FIREBASE_DATABASE_URL } from '../config/firebase';
+import { FIREBASE_DATABASE_URL } from '../config/firebase';
 import { authFetch, getFirebaseUid } from './authFetch';
 
-const STRIPE_FUNCTION_URL = `${FIREBASE_FUNCTIONS_BASE}/createStripeCheckout`;
-const CONFIRM_ATTENDANCE_URL = `${FIREBASE_FUNCTIONS_BASE}/confirmTournamentAttendance`;
+const ATTENDANCE_CHECKOUT_DISABLED =
+    'On-site registration fees are disabled. Konoplay does not process card payments on this site.';
 
 export const fetchAttendancePayment = async (tournamentId, firebaseUid = getFirebaseUid()) => {
     if (!tournamentId || !firebaseUid) {
@@ -35,26 +35,8 @@ export const waitForAttendancePayment = async (
     return false;
 };
 
-export const confirmAttendancePayment = async (sessionId) => {
-    const firebaseUid = getFirebaseUid();
-    if (!firebaseUid || !sessionId) {
-        throw new Error('Missing payment session.');
-    }
-
-    const response = await fetch(CONFIRM_ATTENDANCE_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            sessionId,
-            userId: firebaseUid
-        })
-    });
-    const data = await response.json();
-    if (!response.ok || !data.ok) {
-        throw new Error(data.error || 'Could not confirm attendance payment.');
-    }
-
-    return data;
+export const confirmAttendancePayment = async () => {
+    throw new Error(ATTENDANCE_CHECKOUT_DISABLED);
 };
 
 export const hasPaidAttendance = async (tournamentId, firebaseUid = getFirebaseUid()) => {
@@ -62,45 +44,6 @@ export const hasPaidAttendance = async (tournamentId, firebaseUid = getFirebaseU
     return Boolean(payment?.paidAt);
 };
 
-export const startAttendanceCheckout = async ({
-    tournamentId,
-    tournamentName,
-    feeUsd,
-    nickname,
-    origin = window.location.origin
-}) => {
-    const firebaseUid = getFirebaseUid();
-    if (!firebaseUid || !nickname) {
-        throw new Error('Log in to pay the attendance fee.');
-    }
-
-    const stripeWindow = window.open('', '_blank');
-    if (!stripeWindow) {
-        throw new Error('Allow pop-ups to open the payment page.');
-    }
-
-    try {
-        const response = await fetch(STRIPE_FUNCTION_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                purpose: 'tournament_attendance',
-                tournamentId,
-                tournamentName,
-                amount: feeUsd,
-                userId: firebaseUid,
-                nickname,
-                origin
-            })
-        });
-        const data = await response.json();
-        if (!response.ok || !data.url) {
-            stripeWindow.close();
-            throw new Error(data.error || 'Could not start checkout.');
-        }
-        stripeWindow.location.href = data.url;
-    } catch (error) {
-        stripeWindow.close();
-        throw error;
-    }
+export const startAttendanceCheckout = async () => {
+    throw new Error(ATTENDANCE_CHECKOUT_DISABLED);
 };
