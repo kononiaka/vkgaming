@@ -25,7 +25,18 @@ import { useAddTournament } from '../../../store/add-tournament-context';
 import { assignTournamentSeason, createSeason, fetchSeasons } from '../../../api/seasons';
 import { deleteTournament, getTournamentData } from '../../tournaments/tournament_api';
 import SeasonBar from './Seasons/SeasonBar';
+import TournamentListFilterBar from './TournamentListFilterBar';
 import { buildSeasonRows } from '../../../utils/seasonData';
+import {
+    applyTournamentListFiltersToSearchParams,
+    DEFAULT_TOURNAMENT_LIST_FILTERS,
+    filterTournaments,
+    hasActiveTournamentListFilters,
+    matchesTournamentStatusFilter,
+    parseSortByFromSearchParams,
+    parseTournamentListFiltersFromSearchParams,
+    sortTournamentsForList
+} from '../../../utils/tournamentListFilters';
 import SpinningWheel from '../../SpinningWheel/SpinningWheel';
 import StarsComponent from '../../Stars/Stars';
 import classes from './Tournaments.module.css';
@@ -92,8 +103,18 @@ import {
     prepareChampionsLeagueFromDrawGrid,
     prepareChampionsLeagueGroupStage
 } from './championsLeagueUtils';
+import { fetchHotaLeaderboard } from '../../../api/hotaMeta';
+import {
+    canSelfRegisterWithMinRating,
+    evaluateTournamentRatingEligibility,
+    formatMinRatingBadgeLabel,
+    getSelfRegistrationBlockMessage,
+    getTournamentMinRating,
+    HOTA_RATING_LEADERBOARD_LIMIT,
+    resolveLobbyNicknameForRating
+} from '../../../utils/tournamentMinRating';
 
-const ADMIN_ONLY_TOURNAMENT_FILTERS = new Set(['all', 'registrationFinished', 'finished', 'draft']);
+const ADMIN_ONLY_TOURNAMENT_FILTERS = new Set(['registrationFinished', 'live', 'draft']);
 
 const formatTournamentDateLabel = (rawDate) => {
     const date = new Date(rawDate);
@@ -290,14 +311,11 @@ const TournamentList = () => {
     const [showDetails, setShowDetails] = useState(false);
     // const [selectedTournament, setSelectedTournament] = useState(null);
     const [showPlayers, setShowPlayers] = useState(false); // State to toggle visibility
-    const [sortBy, setSortBy] = useState('date');
-    const [statusFilter, setStatusFilter] = useState(() => {
-        // Pre-initialise from URL so the fetch-based default respects it
-        const params = new URLSearchParams(window.location.search);
-        const param = params.get('status');
-        const allowed = ['all', 'registration', 'registrationFinished', 'started', 'live', 'finished', 'draft'];
-        return param && allowed.includes(param) ? param : null;
-    });
+    const [sortBy, setSortBy] = useState(() => parseSortByFromSearchParams(window.location.search));
+    const [listFilters, setListFilters] = useState(() =>
+        parseTournamentListFiltersFromSearchParams(window.location.search)
+    );
+    const [matcherinoBountyByUrl, setMatcherinoBountyByUrl] = useState({});
     const [showSpinningWheel, setShowSpinningWheel] = useState(false);
     const [spinningWheelMode, setSpinningWheelMode] = useState('kickoff');
     const [tournamentPlayers, setTournamentPlayers] = useState({});
@@ -314,14 +332,76 @@ const TournamentList = () => {
     const [matcherinoSupportersByTournamentId, setMatcherinoSupportersByTournamentId] = useState({});
     const [commentatorActionKey, setCommentatorActionKey] = useState(null);
     const [registrationModalTournament, setRegistrationModalTournament] = useState(null);
+    const [hotaRatingLeaderboard, setHotaRatingLeaderboard] = useState(null);
     const authCtx = useContext(AuthContext);
     let { userNickName, isLogged, isAdmin } = authCtx;
 
     useEffect(() => {
-        if (!isAdmin && statusFilter && ADMIN_ONLY_TOURNAMENT_FILTERS.has(statusFilter)) {
-            setStatusFilter('all');
+        if (!isAdmin && ADMIN_ONLY_TOURNAMENT_FILTERS.has(listFilters.statusFilter)) {
+            setListFilters((prev) => ({ ...prev, statusFilter: DEFAULT_TOURNAMENT_LIST_FILTERS.statusFilter }));
         }
-    }, [isAdmin, statusFilter]);
+    }, [isAdmin, listFilters.statusFilter]);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const loadMatcherinoBounties = async () => {
+            const urls = [
+                ...new Set(
+                    tournaments.map((tournament) => getTournamentMatcherinoUrl(tournament)).filter(Boolean)
+                )
+            ];
+            if (urls.length === 0) {
+                if (!cancelled) {
+                    setMatcherinoBountyByUrl({});
+                }
+                return;
+            }
+
+            const entries = await Promise.all(
+                urls.map(async (url) => {
+                    const live = await fetchMatcherinoBountyByUrl(url);
+                    return [url, live];
+                })
+            );
+
+            if (cancelled) {
+                return;
+            }
+
+            setMatcherinoBountyByUrl(Object.fromEntries(entries));
+        };
+
+        loadMatcherinoBounties();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [tournaments]);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const loadHotaRatingLeaderboard = async () => {
+            try {
+                const leaderboard = await fetchHotaLeaderboard({ limit: HOTA_RATING_LEADERBOARD_LIMIT });
+                if (!cancelled) {
+                    setHotaRatingLeaderboard(Array.isArray(leaderboard) ? leaderboard : []);
+                }
+            } catch (error) {
+                console.error('HotA Meta leaderboard fetch failed (min-rating cups):', error);
+                if (!cancelled) {
+                    setHotaRatingLeaderboard([]);
+                }
+            }
+        };
+
+        loadHotaRatingLeaderboard();
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     const toggleShowPlayers = (competitionId) => {
         setShowPlayers((prev) => {
@@ -401,17 +481,6 @@ const TournamentList = () => {
                     .filter(Boolean);
                 const withThirdPlace = await backfillMissingDoubleElimThirdPlace(tournamentList);
                 setTournaments(withThirdPlace);
-                // Set default filter: 'started' if any in-progress tournament exists, else 'finished'
-                setStatusFilter((prev) => {
-                    if (prev !== null) {
-                        if (!isAdmin && ADMIN_ONLY_TOURNAMENT_FILTERS.has(prev)) {
-                            return 'all';
-                        }
-                        return prev;
-                    }
-                    return 'all';
-                });
-                // (no post-fetch setup needed)
             } else {
                 console.error('Failed to fetch tournaments:', data);
             }
@@ -430,6 +499,31 @@ const TournamentList = () => {
             setSeasons([]);
             setSeasonsError(error.message || 'Could not load seasons.');
         }
+    };
+
+    const syncListQueryParams = (nextFilters, nextSortBy = sortBy) => {
+        const next = applyTournamentListFiltersToSearchParams(searchParams, nextFilters, { sortBy: nextSortBy });
+        const season = searchParams.get('season');
+        if (season) {
+            next.set('season', season);
+        } else {
+            next.delete('season');
+        }
+        setSearchParams(next);
+    };
+
+    const updateListFilters = (nextFilters) => {
+        setListFilters(nextFilters);
+        syncListQueryParams(nextFilters, sortBy);
+    };
+
+    const resetListFilters = () => {
+        updateListFilters({ ...DEFAULT_TOURNAMENT_LIST_FILTERS });
+    };
+
+    const handleSortChange = (nextSort) => {
+        setSortBy(nextSort);
+        syncListQueryParams(listFilters, nextSort);
     };
 
     const selectSeason = (seasonId) => {
@@ -578,11 +672,20 @@ const TournamentList = () => {
     }, []);
 
     useEffect(() => {
-        const statusParam = searchParams.get('status');
-        const allowed = ['all', 'registration', 'registrationFinished', 'started', 'live', 'finished', 'draft'];
-        if (statusParam && allowed.includes(statusParam)) {
-            setStatusFilter(statusParam);
-        }
+        const parsedFilters = parseTournamentListFiltersFromSearchParams(searchParams);
+        const parsedSort = parseSortByFromSearchParams(searchParams);
+        setListFilters((prev) => {
+            const same =
+                prev.searchQuery === parsedFilters.searchQuery &&
+                prev.statusFilter === parsedFilters.statusFilter &&
+                prev.openSlotsOnly === parsedFilters.openSlotsOnly &&
+                prev.entryFilter === parsedFilters.entryFilter &&
+                prev.prizeFilter === parsedFilters.prizeFilter &&
+                prev.ratingFilter === parsedFilters.ratingFilter &&
+                prev.formatFilter === parsedFilters.formatFilter;
+            return same ? prev : parsedFilters;
+        });
+        setSortBy((prev) => (prev === parsedSort ? prev : parsedSort));
     }, [searchParams]);
 
     // Auto-open tournament view if tournamentId is in URL
@@ -715,6 +818,45 @@ const TournamentList = () => {
 
             let tournamentData = await getTournamentData(tourId);
 
+            const lobbyNickname = resolveLobbyNicknameForRating(data, matchedNickname);
+            const isSelfRegistration =
+                !!authCtx.userNickName && matchedNickname.toLowerCase() === authCtx.userNickName.toLowerCase();
+
+            if (!options.isAdminManagedAdd && isSelfRegistration && getTournamentMinRating(tournamentData)) {
+                if (hotaRatingLeaderboard === null) {
+                    authCtx.setNotificationShown(
+                        true,
+                        'HotA Meta rating data is still loading. Please try again in a moment.',
+                        'warning',
+                        5
+                    );
+                    return;
+                }
+
+                const eligibility = evaluateTournamentRatingEligibility(
+                    tournamentData,
+                    lobbyNickname,
+                    hotaRatingLeaderboard
+                );
+
+                if (!canSelfRegisterWithMinRating(eligibility, tournamentData)) {
+                    authCtx.setNotificationShown(
+                        true,
+                        getSelfRegistrationBlockMessage(eligibility) ||
+                            'You do not meet the minimum rating requirement for this cup.',
+                        'error',
+                        8
+                    );
+                    return;
+                }
+
+                if (eligibility.kind === 'eligible') {
+                    userData.hotaRatingAtRegistration = eligibility.rating;
+                } else if (eligibility.kind === 'unranked') {
+                    userData.ratingUnverified = true;
+                }
+            }
+
             const registeredCount = Object.values(currentTournamentPlayers || {}).filter(
                 (player) => player?.name && player.name.trim() !== '' && player.name.trim() !== 'TBD'
             ).length;
@@ -761,15 +903,15 @@ const TournamentList = () => {
                 }
             });
 
-            const isSelfRegistration =
-                !!authCtx.userNickName && matchedNickname.toLowerCase() === authCtx.userNickName.toLowerCase();
-
             if (response.ok && isSelfRegistration && !options.isAdminManagedAdd) {
                 const onWaitlist = tournamentRequiresHostConfirmation(tournamentData);
+                const unverifiedRating = Boolean(userData.ratingUnverified);
                 authCtx.setNotificationShown(
                     true,
                     onWaitlist
-                        ? 'You joined the waitlist (pending host confirmation).'
+                        ? unverifiedRating
+                            ? 'You joined the waitlist as Unranked / Rating unverified (pending host confirmation).'
+                            : 'You joined the waitlist (pending host confirmation).'
                         : 'Registered for the tournament!',
                     onWaitlist ? 'warning' : 'success',
                     onWaitlist ? 8 : 5
@@ -1117,7 +1259,7 @@ const TournamentList = () => {
             return;
         }
 
-        if (getTournamentMatcherinoUrl(tournament)) {
+        if (getTournamentMatcherinoUrl(tournament) || getTournamentMinRating(tournament)) {
             setRegistrationModalTournament(tournament);
             return;
         }
@@ -1135,10 +1277,23 @@ const TournamentList = () => {
         setRegistrationModalTournament(null);
     };
 
+    const hotaRatingLookupReady = hotaRatingLeaderboard !== null;
+
+    const registrationModalRatingEligibility =
+        registrationModalTournament && userNickName && hotaRatingLookupReady
+            ? evaluateTournamentRatingEligibility(
+                  registrationModalTournament,
+                  userNickName,
+                  hotaRatingLeaderboard
+              )
+            : null;
+
     const registrationModalNode = registrationModalTournament ? (
         <TournamentRegistrationModal
             tournament={registrationModalTournament}
             registering={addingPlayerTournamentId === registrationModalTournament.id}
+            ratingEligibility={registrationModalRatingEligibility}
+            ratingLookupReady={hotaRatingLookupReady}
             onClose={() => setRegistrationModalTournament(null)}
             onConfirm={confirmRegistrationModal}
         />
@@ -2229,22 +2384,6 @@ const TournamentList = () => {
         }
     };
 
-    // Check if tournament has live games (castles selected but no winner)
-    const hasLiveGames = (tournament) => {
-        if (!tournament.bracket || !tournament.bracket.playoffPairs) {
-            return false;
-        }
-
-        return tournament.bracket.playoffPairs.some((stage) =>
-            stage.some((pair) => {
-                if (pair.games && Array.isArray(pair.games)) {
-                    return pair.games.some((game) => game.castle1 && game.castle2 && !game.castleWinner);
-                }
-                return false;
-            })
-        );
-    };
-
     const isVisibleTournamentForUser = (tournament) => {
         if (!isAdmin && !isPublicTournament(tournament)) {
             return false;
@@ -2259,49 +2398,27 @@ const TournamentList = () => {
         return true;
     };
 
-    const matchesStatusFilter = (tournament, filter) => {
-        if (filter === null) {
-            return false;
-        }
-        if (filter === 'all') {
-            return true;
-        }
-        if (filter === 'registration') {
-            if (tournament.status === 'Registration' || tournament.status === 'Registration Started') {
-                return true;
-            }
-            return (
-                tournament.status === 'Pending funding' && (isTournamentCreator(tournament, userNickName) || isAdmin)
-            );
-        }
-        if (filter === 'registrationFinished') {
-            return tournament.status === 'Registration finished!';
-        }
-        if (filter === 'started') {
-            return tournament.status === 'Started!';
-        }
-        if (filter === 'finished') {
-            return tournament.status.includes('Finished');
-        }
-        if (filter === 'live') {
-            return hasLiveGames(tournament);
-        }
-        if (filter === 'draft') {
-            return isAdmin && !isPublicTournament(tournament);
-        }
-        return true;
+    const listFilterContext = {
+        isAdmin,
+        userNickName,
+        isPublicTournament,
+        isTournamentCreator
     };
 
-    const filteredTournaments = tournaments.filter((tournament) => {
-        if (statusFilter === null || !isVisibleTournamentForUser(tournament)) {
-            return false;
-        }
-        return matchesStatusFilter(tournament, statusFilter);
-    });
+    const visibleTournaments = tournaments.filter((tournament) => isVisibleTournamentForUser(tournament));
+
+    const filteredTournaments = filterTournaments(
+        visibleTournaments,
+        listFilters,
+        matcherinoBountyByUrl,
+        listFilterContext
+    );
 
     const hasTournamentsForFilter = (filter) =>
         tournaments.some(
-            (tournament) => isVisibleTournamentForUser(tournament) && matchesStatusFilter(tournament, filter)
+            (tournament) =>
+                isVisibleTournamentForUser(tournament) &&
+                matchesTournamentStatusFilter(tournament, filter, listFilterContext)
         );
 
     const emptyStateCopy = {
@@ -2319,7 +2436,7 @@ const TournamentList = () => {
         { filter: 'registration', label: 'Check registration open' },
         { filter: 'registrationFinished', label: 'Check registration finished' },
         { filter: 'finished', label: 'Check finished tournaments' }
-    ].filter((action) => action.filter !== statusFilter && hasTournamentsForFilter(action.filter));
+    ].filter((action) => action.filter !== listFilters.statusFilter && hasTournamentsForFilter(action.filter));
 
     const activeTournament =
         tournamentId && tournaments.length > 0
@@ -2327,28 +2444,23 @@ const TournamentList = () => {
             : null;
     const isFullPageView = Boolean(activeTournament);
     const seasonFilter = searchParams.get('season') || '';
-    const sortedTournaments = [...filteredTournaments].sort((a, b) => {
-        const statusOrder = {
-            'Registration Started': 1,
-            Registration: 1,
-            'Started!': 2,
-            'Tournament Finished': 3
-        };
-        const statusDiff = (statusOrder[a.status] || 999) - (statusOrder[b.status] || 999);
-        if (statusDiff !== 0) {
-            return statusDiff;
-        }
-        return new Date(b.date) - new Date(a.date);
-    });
+    const sortedTournaments = sortTournamentsForList(filteredTournaments, sortBy, matcherinoBountyByUrl);
     const seasonRows = buildSeasonRows(sortedTournaments, seasons, seasonFilter);
-    const hasListedCups = seasonRows.some((row) => row.kind === 'cup');
+    const listedCupCount = seasonRows.filter((row) => row.kind === 'cup').length;
+    const hasListedCups = listedCupCount > 0;
+    const filtersActive = hasActiveTournamentListFilters(listFilters);
     const activeEmptyState = !hasListedCups
-        ? seasonFilter
+        ? filtersActive
             ? {
-                  title: 'No cups in this season for the current filter.',
-                  text: 'Show all cups, or pick another status filter.'
+                  title: 'No tournaments match the selected filters.',
+                  text: 'Try broadening your search or reset filters to see all cups.'
               }
-            : emptyStateCopy[statusFilter]
+            : seasonFilter
+              ? {
+                    title: 'No cups in this season for the current filter.',
+                    text: 'Show all cups, or pick another status filter.'
+                }
+              : emptyStateCopy[listFilters.statusFilter]
         : null;
     const activeSeasonName = activeTournament?.seasonId
         ? seasons.find((season) => season.id === activeTournament.seasonId)?.name || ''
@@ -2361,19 +2473,33 @@ const TournamentList = () => {
                     <li className={classes.noTournaments}>
                         <p className={classes.emptyStateTitle}>{activeEmptyState.title}</p>
                         <p className={classes.emptyStateText}>{activeEmptyState.text}</p>
-                        {emptyStateActions.length > 0 && (
+                        {filtersActive ? (
                             <div className={classes.emptyStateActions}>
-                                {emptyStateActions.map((action) => (
-                                    <button
-                                        key={action.filter}
-                                        type="button"
-                                        className={`${classes.btn} ${classes.btnPrimary}`}
-                                        onClick={() => setStatusFilter(action.filter)}
-                                    >
-                                        {action.label}
-                                    </button>
-                                ))}
+                                <button
+                                    type="button"
+                                    className={`${classes.btn} ${classes.btnPrimary}`}
+                                    onClick={resetListFilters}
+                                >
+                                    Reset filters
+                                </button>
                             </div>
+                        ) : (
+                            emptyStateActions.length > 0 && (
+                                <div className={classes.emptyStateActions}>
+                                    {emptyStateActions.map((action) => (
+                                        <button
+                                            key={action.filter}
+                                            type="button"
+                                            className={`${classes.btn} ${classes.btnPrimary}`}
+                                            onClick={() =>
+                                                updateListFilters({ ...listFilters, statusFilter: action.filter })
+                                            }
+                                        >
+                                            {action.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            )
                         )}
                     </li>
                 )}
@@ -2466,6 +2592,11 @@ const TournamentList = () => {
                                             ) : null}
                                             {tournament.type === 'cs-swiss' ? (
                                                 <span className={classes.formatTag}>CS Swiss</span>
+                                            ) : null}
+                                            {getTournamentMinRating(tournament) ? (
+                                                <span className={`${classes.formatTag} ${classes.minRatingTag}`}>
+                                                    {formatMinRatingBadgeLabel(getTournamentMinRating(tournament))}
+                                                </span>
                                             ) : null}
                                             {seasons.find((season) => season.id === tournament.seasonId)?.name ? (
                                                 <span className={classes.formatTag}>
@@ -3066,6 +3197,11 @@ const TournamentList = () => {
                         <h2 className={classes.tournamentFullPageTitle}>
                             {activeTournament.name}
                             {activeSeasonName ? <span className={classes.formatTag}>{activeSeasonName}</span> : null}
+                            {getTournamentMinRating(activeTournament) ? (
+                                <span className={`${classes.formatTag} ${classes.minRatingTag}`}>
+                                    {formatMinRatingBadgeLabel(getTournamentMinRating(activeTournament))}
+                                </span>
+                            ) : null}
                         </h2>
                         <span
                             className={`${classes.statusBadge} ${classes.tournamentBannerStatus} ${classes[getTournamentStatusClass(activeTournament.status)] || ''}`}
@@ -3124,21 +3260,8 @@ const TournamentList = () => {
                     )}
                     <select
                         className={classes.statusFilter}
-                        value={statusFilter}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                    >
-                        <option value="all">All tournaments</option>
-                        <option value="registration">Registration open</option>
-                        <option value="registrationFinished">Registration finished</option>
-                        <option value="started">In progress</option>
-                        <option value="live">Live games</option>
-                        <option value="finished">Finished</option>
-                        {isAdmin && <option value="draft">Private drafts</option>}
-                    </select>
-                    <select
-                        className={classes.statusFilter}
                         value={sortBy}
-                        onChange={(e) => setSortBy(e.target.value)}
+                        onChange={(e) => handleSortChange(e.target.value)}
                         aria-label="Sort tournaments"
                     >
                         <option value="date">Sort by date</option>
@@ -3147,6 +3270,13 @@ const TournamentList = () => {
                     </select>
                 </div>
             </div>
+            <TournamentListFilterBar
+                filters={listFilters}
+                onChange={updateListFilters}
+                onReset={resetListFilters}
+                resultCount={listedCupCount}
+                isAdmin={isAdmin}
+            />
             <SeasonBar
                 seasons={seasons}
                 tournaments={filteredTournaments}

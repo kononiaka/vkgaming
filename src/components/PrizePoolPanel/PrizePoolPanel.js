@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { fetchLiveTournamentPrizePools } from '../../utils/prizePoolData';
 import AddTournamentContext from '../../store/add-tournament-context';
 import classes from './PrizePoolPanel.module.css';
+import PrizePoolPanelItem from './PrizePoolPanelItem';
 
 const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = true, showNote = true }) => {
     const [entries, setEntries] = useState([]);
@@ -76,35 +77,7 @@ const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = t
             ) : (
                 <div className={classes.list}>
                     {entries.map((entry) => (
-                        <article key={entry.id} className={classes.item}>
-                            <div className={classes.itemHeader}>
-                                <h3 className={classes.itemName}>
-                                    <Link to={entry.tournamentLink} className={classes.itemLink}>
-                                        Prize pool {entry.name}
-                                    </Link>
-                                </h3>
-                                <span className={classes.statusBadge}>{entry.statusLabel}</span>
-                            </div>
-                            <div className={classes.progressTrack} aria-hidden="true">
-                                <div className={classes.progressFill} style={{ width: `${entry.progressPct}%` }} />
-                                <span className={classes.progressLabel}>Collected {entry.collectedLabel}</span>
-                            </div>
-                            {Array.isArray(entry.recentFunding) && entry.recentFunding.length > 0 ? (
-                                <ul className={classes.recentFundingList} aria-label={`Recent funding for ${entry.name}`}>
-                                    {entry.recentFunding.map((gift) => (
-                                        <li key={gift.id} className={classes.recentFundingItem}>
-                                            <span className={classes.recentFundingAmt}>{gift.amountLabel}</span>
-                                            <span className={classes.recentFundingMeta}>
-                                                <span className={classes.recentFundingDetail}>{gift.detail}</span>
-                                                {gift.whenLabel ? (
-                                                    <span className={classes.recentFundingWhen}>{gift.whenLabel}</span>
-                                                ) : null}
-                                            </span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            ) : null}
-                        </article>
+                        <PrizePoolPanelItem key={entry.id} entry={entry} />
                     ))}
                 </div>
             )}

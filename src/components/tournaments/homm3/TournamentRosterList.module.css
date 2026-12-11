@@ -112,3 +112,15 @@
     border-radius: 999px;
     padding: 0.2rem 0.45rem;
 }
+
+.ratingUnverified {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: #e8c88a;
+    border: 1px solid rgba(200, 160, 70, 0.45);
+    background: rgba(200, 160, 70, 0.12);
+    border-radius: 999px;
+    padding: 0.2rem 0.45rem;
+}

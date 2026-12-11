@@ -1,10 +1,33 @@
 const MATCHERINO_HOST_PATTERN = /(^|\.)matcherino\.com$/i;
+const MATCHERINO_API_ORIGIN = 'https://api.matcherino.com';
 
-export const MATCHERINO_BOUNTY_API = 'https://api.matcherino.com/__api/bounties/findById';
-export const MATCHERINO_BOUNTY_FIND_URL_API = 'https://api.matcherino.com/__api/bounties/find';
-export const MATCHERINO_TRANSACTIONS_LIST_API = 'https://api.matcherino.com/__api/transactions/list';
-export const MATCHERINO_PARTICIPANTS_LIST_API = 'https://api.matcherino.com/__api/participants/list';
+export const MATCHERINO_BOUNTY_API = `${MATCHERINO_API_ORIGIN}/__api/bounties/findById`;
+export const MATCHERINO_BOUNTY_FIND_URL_API = `${MATCHERINO_API_ORIGIN}/__api/bounties/find`;
+export const MATCHERINO_TRANSACTIONS_LIST_API = `${MATCHERINO_API_ORIGIN}/__api/transactions/list`;
+export const MATCHERINO_PARTICIPANTS_LIST_API = `${MATCHERINO_API_ORIGIN}/__api/participants/list`;
 export const MIN_MATCHERINO_SEED_USD = 10;
+
+/** Same-origin dev proxy (see src/setupProxy.js) — avoids CORS failures on localhost. */
+export const shouldUseMatcherinoDevProxy = () => {
+    if (process.env.REACT_APP_MATCHERINO_PROXY === 'false') {
+        return false;
+    }
+    if (typeof window === 'undefined') {
+        return false;
+    }
+    return (
+        process.env.NODE_ENV === 'development' &&
+        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    );
+};
+
+export const resolveMatcherinoApiUrl = (absoluteApiUrl) => {
+    const url = String(absoluteApiUrl || '').trim();
+    if (!shouldUseMatcherinoDevProxy() || !url.startsWith(MATCHERINO_API_ORIGIN)) {
+        return url;
+    }
+    return `/matcherino-proxy${url.slice(MATCHERINO_API_ORIGIN.length)}`;
+};
 
 const SESSION_CACHE_PREFIX = 'matcherino:bounty:';
 
@@ -108,17 +131,17 @@ export const pickMatcherinoBannerUrl = (body) => {
 export const parseMatcherinoCrowdfundingGoalUsd = (body) => {
     const metaGoal = Number(body?.meta?.goal);
     if (Number.isFinite(metaGoal) && metaGoal > 0) {
-        return metaGoal;
+        return matcherinoCentsToUsd(metaGoal);
     }
 
     const donationGoal = Number(body?.donation?.goal);
     if (Number.isFinite(donationGoal) && donationGoal > 0) {
-        return donationGoal >= 500 ? matcherinoCentsToUsd(donationGoal) : donationGoal;
+        return matcherinoCentsToUsd(donationGoal);
     }
 
     const bodyGoal = Number(body?.goal);
     if (Number.isFinite(bodyGoal) && bodyGoal > 0) {
-        return bodyGoal >= 500 ? matcherinoCentsToUsd(bodyGoal) : bodyGoal;
+        return matcherinoCentsToUsd(bodyGoal);
     }
 
     return 0;
@@ -140,7 +163,7 @@ export const parseMatcherinoStretchGoals = (body) => {
             let thresholdUsd = Number(reward?.threshold ?? reward?.goal ?? reward?.amount);
             if (!Number.isFinite(thresholdUsd) || thresholdUsd <= 0) {
                 thresholdUsd = 0;
-            } else if (thresholdUsd >= 500) {
+            } else {
                 thresholdUsd = matcherinoCentsToUsd(thresholdUsd);
             }
 
@@ -398,7 +421,7 @@ export const fetchMatcherinoBountyById = async (bountyId, { fetchFn = fetch, ttl
     }
 
     try {
-        const response = await fetchFn(`${MATCHERINO_BOUNTY_API}?id=${encodeURIComponent(id)}`);
+        const response = await fetchFn(`${resolveMatcherinoApiUrl(MATCHERINO_BOUNTY_API)}?id=${encodeURIComponent(id)}`);
         const parsed = await parseMatcherinoApiResponse(response);
         if (parsed.ok) {
             writeCachedBounty(id, parsed, ttlMs);
@@ -425,7 +448,9 @@ export const fetchMatcherinoBountyByPageUrl = async (
     }
 
     try {
-        const response = await fetchFn(`${MATCHERINO_BOUNTY_FIND_URL_API}?url=${encodeURIComponent(normalized)}`);
+        const response = await fetchFn(
+            `${resolveMatcherinoApiUrl(MATCHERINO_BOUNTY_FIND_URL_API)}?url=${encodeURIComponent(normalized)}`
+        );
         const parsed = await parseMatcherinoApiResponse(response);
         if (parsed.ok) {
             writeCachedBounty(parsed.bountyId || cacheKey, parsed, ttlMs);
@@ -446,7 +471,9 @@ export const fetchMatcherinoTransactionsByBountyId = async (bountyId, { fetchFn 
     }
 
     try {
-        const response = await fetchFn(`${MATCHERINO_TRANSACTIONS_LIST_API}?bountyId=${encodeURIComponent(id)}`);
+        const response = await fetchFn(
+            `${resolveMatcherinoApiUrl(MATCHERINO_TRANSACTIONS_LIST_API)}?bountyId=${encodeURIComponent(id)}`
+        );
         if (!response.ok) {
             return [];
         }
@@ -465,7 +492,9 @@ export const fetchMatcherinoParticipantsByBountyId = async (bountyId, { fetchFn 
     }
 
     try {
-        const response = await fetchFn(`${MATCHERINO_PARTICIPANTS_LIST_API}?bountyId=${encodeURIComponent(id)}`);
+        const response = await fetchFn(
+            `${resolveMatcherinoApiUrl(MATCHERINO_PARTICIPANTS_LIST_API)}?bountyId=${encodeURIComponent(id)}`
+        );
         if (!response.ok) {
             return [];
         }

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import {
     buildMatchLogMapRows,
     formatMatchLogDate,
+    formatMatchLogGameType,
     resolveMatchLogRecordingLinks
 } from '../../../utils/matchLogDetails';
 import { getTournamentProfileLink } from '../../../utils/playerTournaments';
@@ -58,7 +59,7 @@ const MatchLogDetailsModal = ({ game, bracketContext = null, usersData = {}, onC
                             {game.gameType ? (
                                 <div>
                                     <dt>Series</dt>
-                                    <dd>{game.gameType}</dd>
+                                    <dd>{formatMatchLogGameType(game.gameType) || game.gameType}</dd>
                                 </div>
                             ) : null}
                             {game.score ? (
@@ -104,8 +105,13 @@ const MatchLogDetailsModal = ({ game, bracketContext = null, usersData = {}, onC
                                             Gold: {mapRow.gold1 ?? 0} / {mapRow.gold2 ?? 0}
                                         </p>
                                     )}
-                                    {mapRow.restarts ? (
-                                        <p className={classes.mapMeta}>Restarts: {mapRow.restarts}</p>
+                                    {mapRow.restart1 || mapRow.restart2 ? (
+                                        <p className={classes.mapMeta}>
+                                            Restarts:{' '}
+                                            {[mapRow.restart1 && `P1 ${mapRow.restart1}`, mapRow.restart2 && `P2 ${mapRow.restart2}`]
+                                                .filter(Boolean)
+                                                .join(' · ')}
+                                        </p>
                                     ) : null}
                                 </article>
                             ))}

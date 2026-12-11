@@ -5,6 +5,7 @@ import StarsComponent from '../Stars/Stars';
 import { useHeadToHeadStats } from '../../hooks/useHeadToHeadStats';
 import konoplayCrest from '../../image/konoplay-crest.png';
 import { buildMatchBannerLabel } from '../../utils/matchFixtureLabels';
+import { buildFeaturedBannerMeta } from '../../utils/liveArenaPresentation';
 import { getTwitchWatchUrl } from '../../utils/twitchUtils';
 import { formatMatchSchedule } from '../tournaments/homm3/matchScheduleUtils';
 import classes from './MatchAnnouncementCard.module.css';
@@ -155,6 +156,7 @@ const MatchAnnouncementCard = ({
     }).toUpperCase();
 
     const dateLabel = bannerLabel;
+    const featuredBannerMeta = buildFeaturedBannerMeta({ tournamentType, stageLabel });
     const timeLabel = variant === 'live' ? `${score1} : ${score2}` : formatAnnounceTime(tournamentDate);
     const showPrediction = team1Prediction != null && team2Prediction != null;
     const showHotaPrediction = team1HotaPrediction != null && team2HotaPrediction != null;
@@ -226,6 +228,15 @@ const MatchAnnouncementCard = ({
             </div>
         ) : null;
 
+    const tournamentBadgeContent = featured ? (
+        <div className={classes.bannerStack}>
+            <span className={classes.bannerTournament}>{tournamentName}</span>
+            {featuredBannerMeta ? <span className={classes.bannerMeta}>{featuredBannerMeta.toUpperCase()}</span> : null}
+        </div>
+    ) : (
+        dateLabel
+    );
+
     const watchControl = matchCenterUrl ? (
         <Link to={matchCenterUrl} className={`${classes.watchBtn} ${streamLive ? classes.watchBtnLive : ''}`}>
             {streamLive ? 'Watch live' : 'Watch'}
@@ -276,7 +287,7 @@ const MatchAnnouncementCard = ({
                     <div className={classes.connector} aria-hidden="true" />
 
                     <div className={`${classes.dateBadge} ${classes.tournamentBadge} ${classes.tournamentBadgeTop}`}>
-                        {dateLabel}
+                        {tournamentBadgeContent}
                     </div>
 
                     <div className={classes.matchArena}>
@@ -306,7 +317,7 @@ const MatchAnnouncementCard = ({
                     </div>
 
                     <div className={`${classes.dateBadge} ${classes.tournamentBadge} ${classes.tournamentBadgeBottom}`}>
-                        {dateLabel}
+                        {tournamentBadgeContent}
                     </div>
                 </div>
             </Link>

@@ -408,6 +408,12 @@
     vertical-align: middle;
 }
 
+.minRatingTag {
+    color: #9ec8f0;
+    border-color: rgba(120, 170, 220, 0.4);
+    background: rgba(90, 140, 200, 0.1);
+}
+
 .averageStarsTag {
     display: inline-flex;
     align-items: center;

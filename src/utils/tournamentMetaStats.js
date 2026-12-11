@@ -1,7 +1,7 @@
 import { FIREBASE_DATABASE_URL } from '../config/firebase';
 import { HOTA_FACTIONS } from '../api/hotaMeta';
 
-const CASTLE_CANONICAL = [
+export const CASTLE_CANONICAL = [
     'Castle',
     'Rampart',
     'Tower',
@@ -159,6 +159,59 @@ export const mergeTournamentGames = (...lists) => {
 };
 
 export const META_MIN_SAMPLE = 5;
+
+/** Below this map count, cup win rates are shown with a small-sample hint in the UI. */
+export const KONOPLAY_SAMPLE_NOTE_THRESHOLD = 40;
+
+/** Merge Firebase castle stat rows by canonical konoplay name (e.g. Bulwark → Kronverk). */
+export const normalizeKonoplayCastleRows = (entries = []) => {
+    const byName = new Map();
+    const list = Array.isArray(entries) ? entries : [];
+
+    list.forEach((entry) => {
+        if (!entry) {
+            return;
+        }
+        const name = normalizeCastleName(entry.name ?? entry.id);
+        if (!name) {
+            return;
+        }
+        const prev = byName.get(name) || { id: name, name, win: 0, lose: 0, total: 0 };
+        prev.win += Number(entry.win) || 0;
+        prev.lose += Number(entry.lose) || 0;
+        prev.total += Number(entry.total) || 0;
+        byName.set(name, prev);
+    });
+
+    return [...byName.values()]
+        .map((row) => ({
+            ...row,
+            rate: row.total > 0 ? (row.win / row.total) * 100 : 0,
+            sampleReliable: row.total >= META_MIN_SAMPLE,
+            smallSample: row.total > 0 && row.total < KONOPLAY_SAMPLE_NOTE_THRESHOLD
+        }))
+        .sort((a, b) => b.rate - a.rate || b.total - a.total || a.name.localeCompare(b.name));
+};
+
+/** Summarize cup totals; map games = one win + one loss per finished map. */
+export const summarizeKonoplayCupTotals = (rows = []) => {
+    const list = Array.isArray(rows) ? rows : [];
+    const wins = list.reduce((sum, row) => sum + (Number(row.win) || 0), 0);
+    const losses = list.reduce((sum, row) => sum + (Number(row.lose) || 0), 0);
+    const castleAppearances = list.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
+    const mapGames = wins;
+    const totalsConsistent =
+        wins === losses && castleAppearances > 0 && wins + losses === castleAppearances;
+
+    return {
+        castles: list.length,
+        mapGames,
+        wins,
+        losses,
+        castleAppearances,
+        totalsConsistent
+    };
+};
 
 export const aggregateCastleStats = (games = []) => {
     const byCastle = {};

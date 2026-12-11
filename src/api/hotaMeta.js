@@ -16,6 +16,9 @@ const callHotaFunction = async (name, data = {}) => {
     return payload.result;
 };
 
+/** Leaderboard fetch size used for site-wide HotA Meta rating lookups (e.g. min-rating cups). */
+export const HOTA_RATING_LEADERBOARD_LIMIT = 500;
+
 export const HOTA_FACTIONS = [
     { id: 0, name: 'Castle', konoplayName: 'Castle' },
     { id: 1, name: 'Rampart', konoplayName: 'Rampart' },
@@ -41,9 +44,66 @@ export const fetchHotaSummary = async () => {
     return summary;
 };
 
+/** Turn proxy payloads (array, sparse id-index, or metadata rows) into ranked stat rows. */
+export const normalizeHotaFactionRows = (raw) => {
+    let list = raw;
+    if (list == null) {
+        return [];
+    }
+    if (!Array.isArray(list) && typeof list === 'object') {
+        list = Object.values(list).filter(Boolean);
+    }
+    if (!Array.isArray(list)) {
+        return [];
+    }
+
+    return list
+        .map((row) => {
+            if (!row || typeof row !== 'object') {
+                return null;
+            }
+            const faction_id = row.faction_id ?? row.id;
+            const mapping = HOTA_FACTIONS.find((entry) => entry.id === faction_id);
+            const faction_name = row.faction_name ?? row.name ?? mapping?.name;
+            if (faction_id == null && !faction_name) {
+                return null;
+            }
+            const games = row.games;
+            if (games == null || !Number.isFinite(Number(games))) {
+                return null;
+            }
+            return {
+                faction_id,
+                faction_name,
+                games: Number(games),
+                wins: row.wins != null ? Number(row.wins) : undefined,
+                winrate: Number(row.winrate),
+                pick_rate: row.pick_rate != null ? Number(row.pick_rate) : undefined
+            };
+        })
+        .filter(Boolean)
+        .sort((a, b) => (b.winrate || 0) - (a.winrate || 0) || (b.games || 0) - (a.games || 0));
+};
+
 export const fetchHotaFactions = async () => {
     const { factions } = await callHotaFunction('hotaFactions');
-    return factions || [];
+    let rows = normalizeHotaFactionRows(factions);
+    if (rows.length > 0) {
+        return rows;
+    }
+
+    // Upstream /factions list is metadata-only; stats live at /factions/stats. If the
+    // deployed proxy is still on the old path, read ranked stats directly (CORS-friendly).
+    try {
+        const res = await fetch('https://hotameta.com/api/factions/stats');
+        if (res.ok) {
+            const payload = await res.json();
+            rows = normalizeHotaFactionRows(payload.factions);
+        }
+    } catch {
+        // Prefer empty state in the UI over throwing
+    }
+    return rows;
 };
 
 export const fetchHotaPlayer = async (playerId) => {
@@ -78,13 +138,22 @@ export const fetchHotaWinProb = async (player1, player2) => {
     }
 };
 
-export const findHotaLeaderboardRank = (nickname, leaderboard) => {
+export const findHotaLeaderboardEntry = (nickname, leaderboard) => {
     const query = nickname?.trim().toLowerCase();
     if (!query || !Array.isArray(leaderboard)) {
         return null;
     }
 
-    const index = leaderboard.findIndex((entry) => entry.username?.toLowerCase() === query);
+    return leaderboard.find((entry) => entry.username?.toLowerCase() === query) || null;
+};
+
+export const findHotaLeaderboardRank = (nickname, leaderboard) => {
+    const entry = findHotaLeaderboardEntry(nickname, leaderboard);
+    if (!entry) {
+        return null;
+    }
+
+    const index = leaderboard.findIndex((row) => row === entry);
     return index >= 0 ? index + 1 : null;
 };
 

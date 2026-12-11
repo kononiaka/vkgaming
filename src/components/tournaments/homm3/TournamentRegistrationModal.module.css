@@ -28,6 +28,34 @@
     color: var(--color-text-muted, #b8c0cc);
 }
 
+.ratingRequirement,
+.ratingMatch,
+.ratingWarning {
+    margin: 0 0 0.65rem;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    color: var(--color-text-muted, #b8c0cc);
+}
+
+.ratingMatch {
+    color: #9fd4a8;
+}
+
+.ratingWarning {
+    color: #e8c88a;
+}
+
+.ratingBlock {
+    margin: 0 0 0.75rem;
+    padding: 0.55rem 0.65rem;
+    border-radius: 8px;
+    font-size: 0.84rem;
+    line-height: 1.45;
+    color: #f0bcbc;
+    background: rgba(168, 72, 72, 0.15);
+    border: 1px solid rgba(168, 72, 72, 0.35);
+}
+
 .matcherinoPayoutNote {
     margin: 1rem 0 0;
     font-size: 0.82rem;

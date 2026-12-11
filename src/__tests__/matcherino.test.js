@@ -9,7 +9,9 @@ import {
     formatMatcherinoUsd,
     normalizeMatcherinoUrl,
     parseMatcherinoBountyPayload,
-    sanitizeMatcherinoPlainText
+    resolveMatcherinoApiUrl,
+    sanitizeMatcherinoPlainText,
+    shouldUseMatcherinoDevProxy
 } from '../utils/matcherino';
 
 describe('matcherino URL parsing', () => {
@@ -30,6 +32,11 @@ describe('matcherino URL parsing', () => {
         expect(normalizeMatcherinoUrl('https://example.com/tournaments/1')).toBeNull();
         expect(extractMatcherinoBountyId('https://example.com/tournaments/1')).toBeNull();
     });
+
+    test('resolveMatcherinoApiUrl uses dev proxy only on localhost development', () => {
+        expect(shouldUseMatcherinoDevProxy()).toBe(false);
+        expect(resolveMatcherinoApiUrl(MATCHERINO_BOUNTY_API)).toBe(MATCHERINO_BOUNTY_API);
+    });
 });
 
 describe('matcherino payload parsing', () => {
@@ -48,7 +55,7 @@ describe('matcherino payload parsing', () => {
                 totalBalance: 1550,
                 status: 'created',
                 startAt: '2026-01-01T12:00:00Z',
-                meta: { goal: 100, hideCrowdfunding: false },
+                meta: { goal: 10000, hideCrowdfunding: false },
                 creator: { displayName: 'Host', avatar: 'https://cdn.matcherino.com/custom/a.png' },
                 transactions: [
                     { id: 1, amount: 1000, displayName: 'Patron', createdAt: '2026-01-02T00:00:00Z' }
@@ -69,6 +76,38 @@ describe('matcherino payload parsing', () => {
         expect(parsed.supporters).toHaveLength(1);
         expect(parsed.supporters[0].amountUsd).toBe(10);
         expect(parsed.stretchGoals[0].thresholdUsd).toBe(50);
+    });
+
+    test('converts goal and balance from Matcherino cents exactly once', () => {
+        const parsed = parseMatcherinoBountyPayload({
+            body: {
+                id: 229341,
+                title: 'Tournament 229341',
+                balance: 500,
+                goal: 1000,
+                status: 'live',
+                transactions: []
+            }
+        });
+
+        expect(parsed.ok).toBe(true);
+        expect(parsed.balanceUsd).toBe(5);
+        expect(parsed.goalUsd).toBe(10);
+    });
+
+    test('converts meta.goal from cents (not raw dollars)', () => {
+        const parsed = parseMatcherinoBountyPayload({
+            body: {
+                id: 1,
+                title: 'Meta goal cup',
+                balance: 0,
+                status: 'created',
+                meta: { goal: 1000 },
+                transactions: []
+            }
+        });
+
+        expect(parsed.goalUsd).toBe(10);
     });
 });
 

@@ -340,8 +340,22 @@
 }
 
 .noData {
+    margin: 0;
+    padding: 0.85rem 1rem;
     color: var(--color-text-dim);
     font-size: 0.9rem;
+    background: rgba(0, 0, 0, 0.12);
+    border: var(--border-subtle);
+    border-radius: var(--radius-md);
+}
+
+.sampleNote {
+    display: block;
+    margin-top: 0.2rem;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--color-text-dim);
+    line-height: 1.35;
 }
 
 .liveDot {

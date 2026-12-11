@@ -36,6 +36,7 @@ import {
 } from '../../components/tournaments/homm3/championsLeagueUtils';
 import { fromDatetimeLocalValue } from '../../components/tournaments/homm3/matchScheduleUtils';
 import TournamentFormatPreview from './TournamentFormatPreview';
+import { normalizeTournamentMinRating } from '../../utils/tournamentMinRating';
 
 const MIN_TOURNAMENT_PLAYERS = 2;
 
@@ -60,6 +61,7 @@ const Bracket = (props) => {
     const [loserBracket, setLoserBracket] = useState(false);
     const [strictCastlePick, setStrictCastlePick] = useState(false);
     const [matcherinoUrl, setMatcherinoUrl] = useState('');
+    const [minRating, setMinRating] = useState('');
     const authCtx = useContext(AuthContext);
     const isLeague = tournamentType === 'league';
     const isSwiss = tournamentType === 'swiss';
@@ -108,6 +110,10 @@ const Bracket = (props) => {
                 : isChampionsLeagueSize(parsedMaxPlayers)));
     const loserBracketSizeInvalid =
         loserBracket && maxPlayers !== '' && Number.isFinite(parsedMaxPlayers) && !isDoubleElimSize(parsedMaxPlayers);
+    const parsedMinRatingInput = minRating.trim() === '' ? null : Number(minRating);
+    const minRatingInvalid =
+        minRating.trim() !== '' &&
+        (!Number.isFinite(parsedMinRatingInput) || parsedMinRatingInput < 0);
     const canCreateTournament =
         isMaxPlayersValid &&
         tournamentName.trim() !== '' &&
@@ -115,7 +121,8 @@ const Bracket = (props) => {
         !loserBracketSizeInvalid &&
         !csSwissSizeInvalid &&
         !kickOffSizeInvalid &&
-        !championsLeagueSizeInvalid;
+        !championsLeagueSizeInvalid &&
+        !minRatingInvalid;
 
     const tournamentTypeOptions = [
         { value: 'kick-off', label: 'Kick-off' },
@@ -299,6 +306,17 @@ const Bracket = (props) => {
             return;
         }
 
+        const normalizedMinRating = normalizeTournamentMinRating(minRating);
+        if (minRating.trim() !== '' && normalizedMinRating === null) {
+            authCtx.setNotificationShown(
+                true,
+                'Minimum rating must be a positive number, or leave the field blank.',
+                'warning',
+                5
+            );
+            return;
+        }
+
         const pendingTournament = await findPendingFundingTournamentForHost();
         if (pendingTournament) {
             authCtx.setNotificationShown(
@@ -355,6 +373,10 @@ const Bracket = (props) => {
                 '3rd place': 'TBD'
             }
         };
+
+        if (normalizedMinRating) {
+            objTournament.minRating = normalizedMinRating;
+        }
 
         if (isKickOff && randomBracketRef.current.checked) {
             objTournament.bracket = {};
@@ -777,6 +799,29 @@ const Bracket = (props) => {
                                         Loser bracket requires max players: {DOUBLE_ELIM_SIZES.join(', ')}.
                                     </p>
                                 )}
+                            </div>
+                            <div className={classes.field}>
+                                <label className={classes.label} htmlFor="tournamentMinRating">
+                                    Minimum rating (ELO)
+                                </label>
+                                <input
+                                    id="tournamentMinRating"
+                                    className={`${classes.input} ${minRatingInvalid ? classes.inputError : ''}`}
+                                    type="number"
+                                    min="0"
+                                    step="10"
+                                    value={minRating}
+                                    onChange={(event) => setMinRating(event.target.value)}
+                                    placeholder="Optional, e.g. 500"
+                                />
+                                <p className={classes.fieldHint}>
+                                    Optional. Uses HotA Meta ranked ratings (case-insensitive nickname match). Players
+                                    below the threshold cannot self-register; unranked nicknames may join the waitlist
+                                    on Matcherino cups for host review.
+                                </p>
+                                {minRatingInvalid ? (
+                                    <p className={classes.fieldError}>Enter a non-negative number or leave blank.</p>
+                                ) : null}
                             </div>
                             <div className={classes.field}>
                                 <span className={classes.label}>Castle picks</span>

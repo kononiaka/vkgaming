@@ -88,6 +88,69 @@
     margin-bottom: 1rem;
 }
 
+.featured .tournamentBadge {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.35;
+    padding-left: 0.85rem;
+    padding-right: 0.85rem;
+}
+
+.bannerStack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.22rem;
+    width: 100%;
+}
+
+.bannerTournament {
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    line-height: 1.35;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.bannerMeta {
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.35;
+    opacity: 0.92;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.featured .matchArena {
+    grid-template-columns: minmax(0, 1fr) minmax(118px, 140px) minmax(0, 1fr);
+    gap: 0.55rem;
+}
+
+.featured .centerStack {
+    width: 100%;
+    max-width: 140px;
+}
+
+.featured .predictionStack,
+.featured .predictionEmbed {
+    max-width: 100%;
+}
+
+.featured .predictionEmbed {
+    gap: 0.35rem;
+    padding-left: 0.55rem;
+    padding-right: 0.55rem;
+}
+
+.featured .frame {
+    padding-left: 0.85rem;
+    padding-right: 0.85rem;
+}
+
 .plainBackdrop {
     position: absolute;
 

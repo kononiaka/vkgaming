@@ -33,6 +33,11 @@ const TournamentRosterList = ({
             const match = findMatcherinoContributionForPlayer(player?.name, matcherinoSupporters);
             return (
                 <div className={classes.rowActions}>
+                    {player?.ratingUnverified ? (
+                        <span className={classes.ratingUnverified} title="Not found in HotA Meta top leaderboard at signup">
+                            Unranked / Rating unverified
+                        </span>
+                    ) : null}
                     {match ? (
                         <span
                             className={classes.matcherinoMatch}

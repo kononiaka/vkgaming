@@ -233,7 +233,7 @@ describe('gazette utils', () => {
         expect(unpublishedGazetteEvents(facts, facts.events[0].eventId)).toHaveLength(1);
         expect(previewGazetteIssue(facts, facts.events[0].eventId).headline).toBe('Alice upsets Bob');
         expect(previewGazetteIssue(facts, facts.events[0].eventId).body).toContain(
-            'The series closed 1–0; Castle as red against Rampart; gold 1,200 to -400; restarts 1×1.11.'
+            'The 1–0 sweep left no room for argument. Castle (red) held the line against Rampart (blue). Gold on the books read 1,200 to -400. The victor spent 1×1.11 in restarts.'
         );
         expect(previewGazetteIssue(facts, facts.events[0].eventId).winnerCastle).toBe('Castle');
         expect(previewGazetteIssue(facts, facts.events[0].eventId).loserCastle).toBe('Rampart');
@@ -356,7 +356,7 @@ describe('gazette utils', () => {
             }
         });
         expect(previewGazetteIssue(facts, facts.event.eventId).body).toBe(
-            'Alice beat the favorite Bob in Heroes Cup. The series closed 1–0. The form book did not see it coming.'
+            'Alice beat the favorite Bob in Heroes Cup, sweeping the series without reply. The 1–0 sweep left no room for argument. The form book did not see it coming.'
         );
     });
 
@@ -405,7 +405,7 @@ describe('gazette utils', () => {
         expect(issue.winnerName).toBe('Condor_Awful (demo)');
         expect(issue.loserName).toBe('Chester (demo)');
         expect(issue.scoreline).toBe('1–0');
-        expect(issue.body).toContain('The series closed 1–0');
+        expect(issue.body).toContain('The 1–0 sweep left no room for argument');
         expect(issue.winnerColor).toBe('blue');
         expect(issue.loserColor).toBe('red');
         expect(orientGazetteScoreline('0–1')).toBe('1–0');
