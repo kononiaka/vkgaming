@@ -18,6 +18,31 @@
                 },
                 "telegramFollowedPlayers": {
                     ".write": "auth != null && auth.uid === $uid"
+                },
+                "isAdmin": {
+                    ".write": "auth != null && root.child('meta').child('admins').child(auth.uid).val() === true"
+                },
+                "entitlements": {
+                    ".read": "auth != null && (auth.uid === $uid || root.child('meta').child('admins').child(auth.uid).val() === true)",
+                    ".write": false,
+                    "passes": {
+                        ".write": false,
+                        "standard_10": {
+                            ".write": "auth != null && auth.uid === $uid && data.exists() && newData.isNumber() && newData.val() === data.val() - 1 && newData.val() >= 0"
+                        },
+                        "all_access_20": {
+                            ".write": "auth != null && auth.uid === $uid && data.exists() && newData.isNumber() && newData.val() === data.val() - 1 && newData.val() >= 0"
+                        }
+                    },
+                    "subscription": {
+                        ".write": false
+                    },
+                    "ledger": {
+                        ".write": false,
+                        "$eventId": {
+                            ".write": false
+                        }
+                    }
                 }
             }
         },
@@ -92,9 +117,9 @@
                     "seasonId": {
                         ".write": "auth != null && (root.child('meta').child('admins').child(auth.uid).val() === true || root.child('tournaments').child('heroes3').child($tournamentId).child('createdByUid').val() === auth.uid) && (!newData.exists() || root.child('seasons').child('heroes3').child(newData.val()).exists())"
                     },
-                    ".write": "auth != null && (root.child('meta').child('admins').child(auth.uid).val() === true || (!data.exists() && newData.child('createdByUid').val() === auth.uid) || (data.exists() && !newData.exists() && data.child('createdByUid').val() === auth.uid))"
+                    ".write": "auth != null && (root.child('meta').child('admins').child(auth.uid).val() === true || (data.exists() && !newData.exists() && data.child('createdByUid').val() === auth.uid))"
                 },
-                ".write": "auth != null && (root.child('meta').child('admins').child(auth.uid).val() === true || (!data.exists() && newData.child('createdByUid').val() === auth.uid))"
+                ".write": "auth != null && root.child('meta').child('admins').child(auth.uid).val() === true"
             }
         },
         "games": {

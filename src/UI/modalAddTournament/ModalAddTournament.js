@@ -1,6 +1,23 @@
 import { FIREBASE_DATABASE_URL } from '../../config/firebase';
 import { authFetch } from '../../api/authFetch';
-import React, { useContext, useRef, useState } from 'react';
+import {
+    consumeEntitlementForTournament,
+    fetchUserEntitlements,
+    getTournamentCreationEntitlementState,
+    tournamentConfigToEntitlementConfig
+} from '../../api/hostEntitlements';
+import {
+    canSelectKickOffMaxPlayers,
+    canSelectTournamentTypeBaseline,
+    getBaselineTierForTournamentType,
+    getPassBalances,
+    getRequiredTierForTournamentConfig,
+    hasActiveProSubscription,
+    hasHostTierAccess,
+    HOST_PLAN_BADGE_LABELS,
+    HOST_PLAN_TIER_IDS
+} from '../../config/hostPlans';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import Modal from '../Modal/Modal';
 import classes from './ModalAddTournament.module.css';
 import {
@@ -37,8 +54,33 @@ import {
 import { fromDatetimeLocalValue } from '../../components/tournaments/homm3/matchScheduleUtils';
 import TournamentFormatPreview from './TournamentFormatPreview';
 import { normalizeTournamentMinRating } from '../../utils/tournamentMinRating';
+import { useHostPlanModal } from '../../context/host-plan-modal-context';
+import {
+    createHomm3TournamentViaFunction,
+    shouldUseServerTournamentCreate
+} from '../../api/createHomm3Tournament';
+import { PLATFORM_CUP_MODES, PLATFORM_CUP_MODE_LABELS } from '../../utils/platformCup';
 
 const MIN_TOURNAMENT_PLAYERS = 2;
+
+const PlanBadge = ({ tier, className = '' }) => {
+    if (!tier || !HOST_PLAN_BADGE_LABELS[tier]) {
+        return null;
+    }
+
+    const tierClass =
+        tier === HOST_PLAN_TIER_IDS.STANDARD_10
+            ? classes.planBadge_standard
+            : tier === HOST_PLAN_TIER_IDS.ALL_ACCESS_20
+              ? classes.planBadge_allAccess
+              : tier === HOST_PLAN_TIER_IDS.PRO_49
+                ? classes.planBadge_pro
+                : '';
+
+    return (
+        <span className={`${classes.planBadge} ${tierClass} ${className}`.trim()}>{HOST_PLAN_BADGE_LABELS[tier]}</span>
+    );
+};
 
 const getDefaultTournamentDate = () => {
     const now = new Date();
@@ -62,7 +104,13 @@ const Bracket = (props) => {
     const [strictCastlePick, setStrictCastlePick] = useState(false);
     const [matcherinoUrl, setMatcherinoUrl] = useState('');
     const [minRating, setMinRating] = useState('');
+    const [platformCupMode, setPlatformCupMode] = useState('');
     const authCtx = useContext(AuthContext);
+    const { openHostPlanModal } = useHostPlanModal();
+    const isSiteAdmin = authCtx.isAdmin === true;
+    const [hostEntitlements, setHostEntitlements] = useState(null);
+    const [entitlementsLoading, setEntitlementsLoading] = useState(true);
+    const firebaseUid = getFirebaseUid();
     const isLeague = tournamentType === 'league';
     const isSwiss = tournamentType === 'swiss';
     const isCsSwiss = tournamentType === 'cs-swiss';
@@ -114,23 +162,26 @@ const Bracket = (props) => {
     const minRatingInvalid =
         minRating.trim() !== '' &&
         (!Number.isFinite(parsedMinRatingInput) || parsedMinRatingInput < 0);
-    const canCreateTournament =
-        isMaxPlayersValid &&
-        tournamentName.trim() !== '' &&
-        !matcherinoUrlInvalid &&
-        !loserBracketSizeInvalid &&
-        !csSwissSizeInvalid &&
-        !kickOffSizeInvalid &&
-        !championsLeagueSizeInvalid &&
-        !minRatingInvalid;
 
     const tournamentTypeOptions = [
-        { value: 'kick-off', label: 'Kick-off' },
-        { value: 'league', label: 'League (Round-Robin)' },
-        { value: 'swiss', label: 'Swiss System' },
-        { value: 'cs-swiss', label: 'CS Swiss to Playoffs' },
-        { value: 'champions-league', label: 'Champions League (Groups + Knockout)' },
-        { value: CHAMPIONS_LEAGUE_TWO_GROUP_TYPE, label: 'Champions League (Two Group Stages)' }
+        { value: 'kick-off', label: 'Kick-off', baselineTier: getBaselineTierForTournamentType('kick-off') },
+        { value: 'league', label: 'League (Round-Robin)', baselineTier: getBaselineTierForTournamentType('league') },
+        { value: 'swiss', label: 'Swiss System', baselineTier: getBaselineTierForTournamentType('swiss') },
+        {
+            value: 'cs-swiss',
+            label: 'CS Swiss to Playoffs',
+            baselineTier: getBaselineTierForTournamentType('cs-swiss')
+        },
+        {
+            value: 'champions-league',
+            label: 'Champions League (Groups + Knockout)',
+            baselineTier: getBaselineTierForTournamentType('champions-league')
+        },
+        {
+            value: CHAMPIONS_LEAGUE_TWO_GROUP_TYPE,
+            label: 'Champions League (Two Group Stages)',
+            baselineTier: getBaselineTierForTournamentType(CHAMPIONS_LEAGUE_TWO_GROUP_TYPE)
+        }
     ];
     const championsLeaguePlayerOptions = (
         isChampionsLeagueTwoGroup ? CHAMPIONS_LEAGUE_TWO_GROUP_SIZES : CHAMPIONS_LEAGUE_SIZES
@@ -160,6 +211,161 @@ const Bracket = (props) => {
           : Number.isFinite(parsedMaxPlayers) && parsedMaxPlayers >= minPlayersRequired
             ? parsedMaxPlayers
             : null;
+
+    const entitlementConfig = useMemo(
+        () =>
+            tournamentConfigToEntitlementConfig({
+                maxPlayers: previewMaxPlayers ?? parsedMaxPlayers,
+                type: tournamentType,
+                matcherinoUrl: trimmedMatcherinoUrl,
+                loserBracket: isKickOff && loserBracket,
+                strictCastlePick,
+                minRating
+            }),
+        [
+            previewMaxPlayers,
+            parsedMaxPlayers,
+            tournamentType,
+            trimmedMatcherinoUrl,
+            isKickOff,
+            loserBracket,
+            strictCastlePick,
+            minRating
+        ]
+    );
+
+    const requiredPlanTier = useMemo(
+        () => getRequiredTierForTournamentConfig(entitlementConfig),
+        [entitlementConfig]
+    );
+
+    const creationEntitlement = useMemo(
+        () =>
+            getTournamentCreationEntitlementState(
+                hostEntitlements,
+                entitlementConfig,
+                authCtx.isAdmin === true
+            ),
+        [hostEntitlements, entitlementConfig, authCtx.isAdmin]
+    );
+
+    const passBalances = useMemo(() => getPassBalances(hostEntitlements), [hostEntitlements]);
+    const hasPro = useMemo(() => hasActiveProSubscription(hostEntitlements), [hostEntitlements]);
+
+    const reloadEntitlements = useCallback(async () => {
+        if (!firebaseUid) {
+            setHostEntitlements(null);
+            setEntitlementsLoading(false);
+            return;
+        }
+
+        setEntitlementsLoading(true);
+        try {
+            const data = await fetchUserEntitlements(firebaseUid);
+            setHostEntitlements(data);
+        } catch (error) {
+            console.error('Failed to load host entitlements:', error);
+            setHostEntitlements(null);
+        } finally {
+            setEntitlementsLoading(false);
+        }
+    }, [firebaseUid]);
+
+    useEffect(() => {
+        reloadEntitlements();
+    }, [reloadEntitlements]);
+
+    const formValidationOk =
+        isMaxPlayersValid &&
+        tournamentName.trim() !== '' &&
+        !matcherinoUrlInvalid &&
+        !loserBracketSizeInvalid &&
+        !csSwissSizeInvalid &&
+        !kickOffSizeInvalid &&
+        !championsLeagueSizeInvalid &&
+        !minRatingInvalid;
+
+    const canCreateTournament =
+        formValidationOk && !entitlementsLoading && (isSiteAdmin || creationEntitlement.allowed);
+
+    const advancedSettingsTier = useMemo(
+        () =>
+            getRequiredTierForTournamentConfig(
+                tournamentConfigToEntitlementConfig({
+                    maxPlayers: 8,
+                    type: 'kick-off',
+                    strictCastlePick: true
+                })
+            ),
+        []
+    );
+
+    const hostPlanUiLocks = useMemo(() => {
+        const canUseAllAccess = hasHostTierAccess(
+            hostEntitlements,
+            HOST_PLAN_TIER_IDS.ALL_ACCESS_20,
+            isSiteAdmin
+        );
+        const canUseAdvancedSettings = hasHostTierAccess(hostEntitlements, advancedSettingsTier, isSiteAdmin);
+
+        const isTypeOptionLocked = (type) =>
+            !isSiteAdmin && !canSelectTournamentTypeBaseline(hostEntitlements, type, false);
+
+        const isKickOffPlayerCountLocked = (size) =>
+            !isSiteAdmin && !canSelectKickOffMaxPlayers(hostEntitlements, size, false);
+
+        return {
+            canUseAllAccess,
+            canUseAdvancedSettings,
+            isTypeOptionLocked,
+            isKickOffPlayerCountLocked
+        };
+    }, [hostEntitlements, isSiteAdmin, advancedSettingsTier]);
+
+    const matcherinoFeatureTier = HOST_PLAN_TIER_IDS.ALL_ACCESS_20;
+    const loserBracketFeatureTier = HOST_PLAN_TIER_IDS.ALL_ACCESS_20;
+
+    const handleOpenUpgrade = () => {
+        const options = { requiredTier: requiredPlanTier, config: entitlementConfig };
+        if (typeof props.onOpenUpgradeModal === 'function') {
+            props.onOpenUpgradeModal(options);
+            return;
+        }
+        openHostPlanModal(options);
+    };
+
+    useEffect(() => {
+        if (isSiteAdmin || entitlementsLoading) {
+            return;
+        }
+
+        if (hostPlanUiLocks.isTypeOptionLocked(tournamentType)) {
+            setTournamentType('kick-off');
+            setMaxPlayers(String(KICK_OFF_SIZES[0]));
+        }
+    }, [isSiteAdmin, entitlementsLoading, hostPlanUiLocks, tournamentType]);
+
+    useEffect(() => {
+        if (isSiteAdmin || entitlementsLoading) {
+            return;
+        }
+        if (loserBracket && !hostPlanUiLocks.canUseAllAccess) {
+            setLoserBracket(false);
+        }
+        if (strictCastlePick && !hostPlanUiLocks.canUseAdvancedSettings) {
+            setStrictCastlePick(false);
+        }
+        if (trimmedMatcherinoUrl && !hostPlanUiLocks.canUseAllAccess) {
+            setMatcherinoUrl('');
+        }
+    }, [
+        isSiteAdmin,
+        entitlementsLoading,
+        hostPlanUiLocks,
+        loserBracket,
+        strictCastlePick,
+        trimmedMatcherinoUrl
+    ]);
 
     const handleTournamentTypeChange = (event) => {
         const nextType = event.target.value;
@@ -199,7 +405,6 @@ const Bracket = (props) => {
     const randomBracketRef = useRef(null);
 
     const findPendingFundingTournamentForHost = async () => {
-        const firebaseUid = getFirebaseUid();
         const response = await authFetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3.json`);
         if (!response.ok) {
             return null;
@@ -328,6 +533,31 @@ const Bracket = (props) => {
             return;
         }
 
+        const saveEntitlementConfig = tournamentConfigToEntitlementConfig({
+            maxPlayers: maxPlayersCount,
+            type: tournamentType,
+            matcherinoUrl: normalizedMatcherinoUrl || '',
+            loserBracket: isKickOff && loserBracket,
+            strictCastlePick,
+            minRating: normalizedMinRating
+        });
+
+        const creationGate = getTournamentCreationEntitlementState(
+            hostEntitlements,
+            saveEntitlementConfig,
+            authCtx.isAdmin === true
+        );
+
+        if (!authCtx.isAdmin && !creationGate.allowed) {
+            authCtx.setNotificationShown(
+                true,
+                creationGate.reason || 'A tournament management pass is required for this setup.',
+                'warning',
+                7
+            );
+            return;
+        }
+
         const objTournament = {
             name,
             type: tournamentType,
@@ -371,8 +601,17 @@ const Bracket = (props) => {
                 '1st place': 'TBD',
                 '2nd place': 'TBD',
                 '3rd place': 'TBD'
-            }
+            },
+            hostPlanTier: creationGate.hostPlanTier
         };
+
+        const normalizedPlatformCupMode = platformCupMode.trim();
+        if (
+            normalizedPlatformCupMode &&
+            Object.values(PLATFORM_CUP_MODES).includes(normalizedPlatformCupMode)
+        ) {
+            objTournament.platformCupMode = normalizedPlatformCupMode;
+        }
 
         if (normalizedMinRating) {
             objTournament.minRating = normalizedMinRating;
@@ -406,20 +645,59 @@ const Bracket = (props) => {
         setIsSaving(true);
 
         try {
-            const response = await authFetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3.json`, {
-                method: 'POST',
-                body: JSON.stringify(objTournament),
-                headers: {
-                    'Content-Type': 'application/json'
+            let tournamentId = null;
+
+            if (shouldUseServerTournamentCreate()) {
+                const created = await createHomm3TournamentViaFunction(objTournament);
+                tournamentId = created?.tournamentId;
+                if (!tournamentId) {
+                    throw new Error('Tournament create response missing id.');
                 }
-            });
+                await reloadEntitlements();
+            } else {
+                const response = await authFetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3.json`, {
+                    method: 'POST',
+                    body: JSON.stringify(objTournament),
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
 
-            if (!response.ok) {
-                throw new Error('Tournament save failed');
+                if (!response.ok) {
+                    throw new Error('Tournament save failed');
+                }
+
+                const created = await response.json();
+                tournamentId = created.name;
+
+                const entitlementResult = await consumeEntitlementForTournament(
+                    firebaseUid,
+                    saveEntitlementConfig,
+                    authCtx.isAdmin === true
+                );
+
+                if (!entitlementResult.ok) {
+                    if (tournamentId) {
+                        try {
+                            await authFetch(
+                                `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${encodeURIComponent(tournamentId)}.json`,
+                                { method: 'DELETE' }
+                            );
+                        } catch (rollbackError) {
+                            console.error('Could not roll back tournament after pass debit failure:', rollbackError);
+                        }
+                    }
+                    authCtx.setNotificationShown(
+                        true,
+                        entitlementResult.reason ||
+                            'Could not apply tournament management entitlements. The tournament was not created.',
+                        'error',
+                        8
+                    );
+                    await reloadEntitlements();
+                    return;
+                }
             }
-
-            const created = await response.json();
-            const tournamentId = created.name;
 
             if (!isPublicTournament && tournamentId && authCtx.userNickName) {
                 try {
@@ -457,7 +735,18 @@ const Bracket = (props) => {
         <Modal onClick={props.onClose} addTournament={props.addTournament}>
             <div className={classes.shell} onClick={(event) => event.stopPropagation()}>
                 <header className={classes.header}>
-                    <h2 className={classes.title}>Add tournament</h2>
+                    <div className={classes.headerRow}>
+                        <h2 className={classes.title}>Add tournament</h2>
+                        {!authCtx.isAdmin ? (
+                            <button
+                                type="button"
+                                className={classes.hostPlansBtn}
+                                onClick={() => openHostPlanModal({ requiredTier: requiredPlanTier })}
+                            >
+                                Host plans / passes
+                            </button>
+                        ) : null}
+                    </div>
                     <p className={classes.subtitle}>
                         KonoPlay hosts free tournament brackets and stats. Optional prize pools use Matcherino — link a
                         bounty page when you want crowdfunded prizes; new registrations then join the waitlist until you
@@ -466,6 +755,45 @@ const Bracket = (props) => {
                 </header>
 
                 <div className={classes.body}>
+                    {entitlementsLoading ? (
+                        <p className={classes.loading}>Loading your tournament management passes…</p>
+                    ) : (
+                        <p className={classes.balanceBanner}>
+                            {authCtx.isAdmin ? (
+                                <>Admin — all host tools unlocked for this cup.</>
+                            ) : hasPro ? (
+                                <>
+                                    <strong>Pro $49/mo</strong> organizer subscription active — unlimited tournaments at
+                                    this configuration level.
+                                </>
+                            ) : (
+                                <>
+                                    Passes:{' '}
+                                    <strong>
+                                        {passBalances.standard_10}× $10 Standard
+                                    </strong>
+                                    {' · '}
+                                    <strong>{passBalances.all_access_20}× $20 All-Access</strong>
+                                </>
+                            )}
+                            {!authCtx.isAdmin && !hasPro && requiredPlanTier !== HOST_PLAN_TIER_IDS.FREE ? (
+                                <>
+                                    {' '}
+                                    — this setup needs{' '}
+                                    <strong>{HOST_PLAN_BADGE_LABELS[requiredPlanTier]}</strong> or Pro.
+                                </>
+                            ) : null}
+                        </p>
+                    )}
+
+                    {!authCtx.isAdmin && formValidationOk && !creationEntitlement.allowed && !entitlementsLoading ? (
+                        <p className={classes.exceededBanner}>
+                            <strong>Tournament management access needed.</strong>{' '}
+                            {creationEntitlement.reason ||
+                                'Purchase a pass or Pro subscription to host this configuration.'}
+                        </p>
+                    ) : null}
+
                     <section className={classes.section}>
                         <h3 className={classes.sectionTitle}>Basics</h3>
                         <div className={classes.grid}>
@@ -482,20 +810,34 @@ const Bracket = (props) => {
                                 />
                             </div>
                             <div className={classes.field}>
-                                <label className={classes.label} htmlFor="tournamentType">
-                                    Type
-                                </label>
+                                <div className={classes.labelRow}>
+                                    <label className={classes.label} htmlFor="tournamentType">
+                                        Type
+                                    </label>
+                                    <PlanBadge tier={requiredPlanTier} />
+                                </div>
                                 <select
                                     id="tournamentType"
                                     className={classes.select}
                                     value={tournamentType}
                                     onChange={handleTournamentTypeChange}
                                 >
-                                    {tournamentTypeOptions.map((option) => (
-                                        <option key={option.value} value={option.value}>
-                                            {option.label}
-                                        </option>
-                                    ))}
+                                    {tournamentTypeOptions.map((option) => {
+                                        const locked = hostPlanUiLocks.isTypeOptionLocked(option.value);
+                                        return (
+                                            <option
+                                                key={option.value}
+                                                value={option.value}
+                                                disabled={locked}
+                                            >
+                                                {option.label}
+                                                {option.baselineTier !== HOST_PLAN_TIER_IDS.FREE
+                                                    ? ` — ${HOST_PLAN_BADGE_LABELS[option.baselineTier]}`
+                                                    : ''}
+                                                {locked ? ' (pass required)' : ''}
+                                            </option>
+                                        );
+                                    })}
                                 </select>
                                 {isSwiss && (
                                     <p className={classes.fieldHint}>
@@ -532,9 +874,12 @@ const Bracket = (props) => {
                             </div>
                             <div className={classes.playersPreviewRow}>
                                 <div className={classes.field}>
-                                    <label className={classes.label} htmlFor="tournamentPlayers">
-                                        Max players
-                                    </label>
+                                    <div className={classes.labelRow}>
+                                        <label className={classes.label} htmlFor="tournamentPlayers">
+                                            Max players
+                                        </label>
+                                        <PlanBadge tier={requiredPlanTier} />
+                                    </div>
                                     {isAnyChampionsLeague ? (
                                         <select
                                             id="tournamentPlayers"
@@ -555,11 +900,21 @@ const Bracket = (props) => {
                                             value={kickOffMaxPlayers}
                                             onChange={(event) => setMaxPlayers(event.target.value)}
                                         >
-                                            {kickOffPlayerOptions.map((option) => (
-                                                <option key={option.value} value={option.value}>
-                                                    {option.label}
-                                                </option>
-                                            ))}
+                                            {kickOffPlayerOptions.map((option) => {
+                                                const locked = hostPlanUiLocks.isKickOffPlayerCountLocked(
+                                                    Number(option.value)
+                                                );
+                                                return (
+                                                    <option
+                                                        key={option.value}
+                                                        value={option.value}
+                                                        disabled={locked}
+                                                    >
+                                                        {option.label}
+                                                        {locked ? ' — pass required' : ''}
+                                                    </option>
+                                                );
+                                            })}
                                         </select>
                                     ) : (
                                         <input
@@ -624,17 +979,28 @@ const Bracket = (props) => {
                         <h3 className={classes.sectionTitle}>Prizes &amp; format</h3>
                         <div className={classes.grid}>
                             <div className={`${classes.field} ${classes.fieldWide}`}>
-                                <label className={classes.label} htmlFor="tournamentMatcherinoUrl">
-                                    Matcherino prize pool URL (optional)
-                                </label>
+                                <div className={classes.labelRow}>
+                                    <label className={classes.label} htmlFor="tournamentMatcherinoUrl">
+                                        Matcherino prize pool URL (optional)
+                                    </label>
+                                    <PlanBadge tier={matcherinoFeatureTier} />
+                                </div>
                                 <input
                                     id="tournamentMatcherinoUrl"
-                                    className={`${classes.input} ${matcherinoUrlInvalid ? classes.inputError : ''}`}
+                                    className={`${classes.input} ${matcherinoUrlInvalid ? classes.inputError : ''} ${
+                                        !isSiteAdmin && !hostPlanUiLocks.canUseAllAccess ? classes.inputLocked : ''
+                                    }`}
                                     type="url"
                                     value={matcherinoUrl}
                                     onChange={(event) => setMatcherinoUrl(event.target.value)}
                                     placeholder="https://matcherino.com/t/..."
                                     autoComplete="off"
+                                    disabled={!isSiteAdmin && !hostPlanUiLocks.canUseAllAccess}
+                                    title={
+                                        !isSiteAdmin && !hostPlanUiLocks.canUseAllAccess
+                                            ? 'Matcherino prize pools require an All-Access pass or Pro subscription'
+                                            : undefined
+                                    }
                                 />
                                 <p className={classes.fieldHint}>
                                     Optional link to an external Matcherino crowdfunding page. All prize pool
@@ -774,14 +1140,23 @@ const Bracket = (props) => {
                                     </p>
                                 )}
                                 {isKickOff && (
-                                    <label className={classes.checkLabel} htmlFor="loserBracket">
+                                    <label
+                                        className={`${classes.checkLabel} ${
+                                            !isSiteAdmin && !hostPlanUiLocks.canUseAllAccess
+                                                ? classes.checkLabelLocked
+                                                : ''
+                                        }`}
+                                        htmlFor="loserBracket"
+                                    >
                                         <input
                                             type="checkbox"
                                             id="loserBracket"
                                             checked={loserBracket}
                                             onChange={(event) => setLoserBracket(event.target.checked)}
+                                            disabled={!isSiteAdmin && !hostPlanUiLocks.canUseAllAccess}
                                         />
                                         Loser bracket (double elimination)
+                                        <PlanBadge tier={loserBracketFeatureTier} />
                                     </label>
                                 )}
                                 {isKickOff && (
@@ -801,18 +1176,31 @@ const Bracket = (props) => {
                                 )}
                             </div>
                             <div className={classes.field}>
-                                <label className={classes.label} htmlFor="tournamentMinRating">
-                                    Minimum rating (ELO)
-                                </label>
+                                <div className={classes.labelRow}>
+                                    <label className={classes.label} htmlFor="tournamentMinRating">
+                                        Minimum rating (ELO)
+                                    </label>
+                                    {minRating.trim() !== '' ? <PlanBadge tier={advancedSettingsTier} /> : null}
+                                </div>
                                 <input
                                     id="tournamentMinRating"
-                                    className={`${classes.input} ${minRatingInvalid ? classes.inputError : ''}`}
+                                    className={`${classes.input} ${minRatingInvalid ? classes.inputError : ''} ${
+                                        !isSiteAdmin && !hostPlanUiLocks.canUseAdvancedSettings
+                                            ? classes.inputLocked
+                                            : ''
+                                    }`}
                                     type="number"
                                     min="0"
                                     step="10"
                                     value={minRating}
                                     onChange={(event) => setMinRating(event.target.value)}
                                     placeholder="Optional, e.g. 500"
+                                    disabled={!isSiteAdmin && !hostPlanUiLocks.canUseAdvancedSettings}
+                                    title={
+                                        !isSiteAdmin && !hostPlanUiLocks.canUseAdvancedSettings
+                                            ? `Minimum rating requires ${HOST_PLAN_BADGE_LABELS[advancedSettingsTier]} or higher`
+                                            : undefined
+                                    }
                                 />
                                 <p className={classes.fieldHint}>
                                     Optional. Uses HotA Meta ranked ratings (case-insensitive nickname match). Players
@@ -825,18 +1213,53 @@ const Bracket = (props) => {
                             </div>
                             <div className={classes.field}>
                                 <span className={classes.label}>Castle picks</span>
-                                <label className={classes.checkLabel} htmlFor="strictCastlePick">
+                                <label
+                                    className={`${classes.checkLabel} ${
+                                        !isSiteAdmin && !hostPlanUiLocks.canUseAdvancedSettings
+                                            ? classes.checkLabelLocked
+                                            : ''
+                                    }`}
+                                    htmlFor="strictCastlePick"
+                                >
                                     <input
                                         type="checkbox"
                                         id="strictCastlePick"
                                         checked={strictCastlePick}
                                         onChange={(event) => setStrictCastlePick(event.target.checked)}
+                                        disabled={!isSiteAdmin && !hostPlanUiLocks.canUseAdvancedSettings}
                                     />
                                     Strict castle pick
+                                    {strictCastlePick ? <PlanBadge tier={advancedSettingsTier} /> : null}
                                 </label>
                                 <p className={classes.fieldHint}>
                                     When enabled, admins can open the Available Castles panel in the bracket and players
                                     see castle availability colors while reporting games (11/12 rule).
+                                </p>
+                            </div>
+                            <div className={classes.field}>
+                                <label className={classes.label} htmlFor="platformCupMode">
+                                    Platform cup (login provider)
+                                </label>
+                                <select
+                                    id="platformCupMode"
+                                    className={classes.input}
+                                    value={platformCupMode}
+                                    onChange={(event) => setPlatformCupMode(event.target.value)}
+                                >
+                                    <option value="">No platform restriction</option>
+                                    <option value={PLATFORM_CUP_MODES.TWITCH_ONLY}>
+                                        {PLATFORM_CUP_MODE_LABELS[PLATFORM_CUP_MODES.TWITCH_ONLY]}
+                                    </option>
+                                    <option value={PLATFORM_CUP_MODES.YOUTUBE_ONLY}>
+                                        {PLATFORM_CUP_MODE_LABELS[PLATFORM_CUP_MODES.YOUTUBE_ONLY]}
+                                    </option>
+                                    <option value={PLATFORM_CUP_MODES.TWITCH_VS_YOUTUBE}>
+                                        {PLATFORM_CUP_MODE_LABELS[PLATFORM_CUP_MODES.TWITCH_VS_YOUTUBE]}
+                                    </option>
+                                </select>
+                                <p className={classes.fieldHint}>
+                                    Self-registration checks the Twitch or YouTube account used to sign in (not public
+                                    stream links). See Cup rules → Platform cups.
                                 </p>
                             </div>
                         </div>
@@ -863,14 +1286,28 @@ const Bracket = (props) => {
                     </section>
 
                     <div className={classes.actions}>
-                        <button
-                            type="button"
-                            className={classes.primaryBtn}
-                            onClick={handleSave}
-                            disabled={isSaving || !canCreateTournament}
-                        >
-                            {isSaving ? 'Creating…' : 'Create tournament'}
-                        </button>
+                        {!authCtx.isAdmin &&
+                        formValidationOk &&
+                        !creationEntitlement.allowed &&
+                        !entitlementsLoading ? (
+                            <button
+                                type="button"
+                                className={classes.upgradeBtn}
+                                onClick={handleOpenUpgrade}
+                                disabled={isSaving}
+                            >
+                                {creationEntitlement.upgradeCtaLabel}
+                            </button>
+                        ) : (
+                            <button
+                                type="button"
+                                className={classes.primaryBtn}
+                                onClick={handleSave}
+                                disabled={isSaving || !canCreateTournament}
+                            >
+                                {isSaving ? 'Creating…' : 'Create tournament'}
+                            </button>
+                        )}
                         <button
                             type="button"
                             className={classes.secondaryBtn}

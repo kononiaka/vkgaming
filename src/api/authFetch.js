@@ -1,6 +1,10 @@
 /**
  * Firebase RTDB REST writes with ID token (?auth=) for secured rules.
  */
+export const LOCAL_DEV_AUTH_TOKEN = 'local-dev-admin';
+
+export const isLocalDevAuthToken = (token) => token === LOCAL_DEV_AUTH_TOKEN;
+
 export const getAuthToken = () => localStorage.getItem('token') || '';
 
 export const getFirebaseUid = () => {

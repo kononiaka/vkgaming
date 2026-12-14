@@ -20,6 +20,8 @@ import AuthContext from '../../store/auth-context';
 import StarsComponent from '../Stars/Stars';
 import CountryFlag from '../Country/CountryFlag';
 import { resolveCountryCode } from '../../utils/country';
+import AuthProviderIcon from '../Auth/AuthProviderIcon';
+import { resolveAuthProvider } from '../../utils/authProvider';
 import classes from './Leaderboard.module.css';
 
 const HOTA_FETCH_LIMIT = 500;
@@ -37,6 +39,7 @@ const buildKonoplayIndex = (usersData) => {
             id,
             enteredNickname: user.enteredNickname,
             countryCode: resolveCountryCode(user),
+            authProvider: resolveAuthProvider(user),
             stars: user.stars,
             ratings: user.ratings,
             games: user.gamesPlayed?.heroes3?.total ?? 0,
@@ -99,6 +102,7 @@ const enrichHotaLeaderboard = (hotaEntries, konoplayByNickname) =>
             mainFaction: entry.main_faction_name,
             siteUserId: siteUser?.id || null,
             countryCode: siteUser?.countryCode || null,
+            authProvider: siteUser?.authProvider || null,
             isRegistered: Boolean(siteUser)
         };
     });
@@ -131,6 +135,7 @@ const buildOffLeaderboardRegisteredPlayers = async (konoplayByNickname, hotaUser
                     mainFaction: null,
                     siteUserId: siteUser.id,
                     countryCode: siteUser.countryCode || null,
+                    authProvider: siteUser.authProvider || null,
                     isRegistered: true
                 };
             } catch (error) {
@@ -513,17 +518,20 @@ const Leaderboard = () => {
     const renderPlayerLink = (player) => {
         if (player.siteUserId) {
             return (
-                <NavLink to={`/players/${player.siteUserId}`} className={classes.playerLink}>
-                    <CountryFlag code={player.countryCode} />
-                    {avatars[player.siteUserId] && (
-                        <img
-                            src={avatars[player.siteUserId]}
-                            alt={player.username}
-                            className={`${classes.playerAvatar} ${player.rank <= 3 ? classes.playerAvatarTop : ''}`}
-                        />
-                    )}
-                    {player.username}
-                </NavLink>
+                <div className={classes.playerLinkRow}>
+                    <NavLink to={`/players/${player.siteUserId}`} className={classes.playerLink}>
+                        <CountryFlag code={player.countryCode} />
+                        {avatars[player.siteUserId] && (
+                            <img
+                                src={avatars[player.siteUserId]}
+                                alt={player.username}
+                                className={`${classes.playerAvatar} ${player.rank <= 3 ? classes.playerAvatarTop : ''}`}
+                            />
+                        )}
+                        {player.username}
+                    </NavLink>
+                    <AuthProviderIcon provider={player.authProvider} size={14} />
+                </div>
             );
         }
 

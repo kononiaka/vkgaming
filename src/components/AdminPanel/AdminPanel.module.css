@@ -1,247 +1,318 @@
 .container {
-    max-width: 1200px;
+    max-width: 1240px;
     margin: 2rem auto;
     padding: 2rem;
-    background: linear-gradient(135deg, rgba(0, 255, 255, 0.05), rgba(255, 215, 0, 0.03));
-    border: 2px solid #00ffff;
-    border-radius: 12px;
+    color: #f7f2e6;
+    border-radius: 16px;
+    border: 1px solid rgba(214, 171, 114, 0.4);
+    background:
+        radial-gradient(ellipse 70% 45% at 0% 0%, rgba(201, 162, 74, 0.12), transparent 50%),
+        radial-gradient(circle at top right, rgba(90, 140, 180, 0.12), rgba(8, 20, 44, 0.97) 50%);
+    box-shadow: 0 20px 40px rgba(4, 8, 20, 0.45);
 }
 
-.container h1 {
-    color: #00ffff;
-    font-size: 2rem;
-    margin-bottom: 0.5rem;
-    text-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
-}
-
-.subtitle {
-    color: #ffd700;
+.loading {
+    margin: 0;
+    color: rgba(196, 208, 228, 0.85);
     font-size: 0.95rem;
+}
+
+.headerBlock {
     margin-bottom: 1.5rem;
 }
 
+.eyebrow {
+    margin: 0 0 0.35rem;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(232, 198, 129, 0.9);
+}
+
+.title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 0.4rem;
+    font-size: clamp(1.65rem, 3vw, 2.1rem);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #f4ead3;
+}
+
+.titleIcon {
+    color: #d4a855;
+    font-size: 0.95em;
+    text-shadow: 0 0 12px rgba(212, 168, 85, 0.35);
+}
+
+.subtitle {
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.45;
+    color: rgba(228, 226, 214, 0.78);
+}
+
 .adminTools {
-    margin-bottom: 2rem;
-    padding: 1rem 1.25rem;
-    background: rgba(0, 0, 0, 0.25);
-    border: 1px solid rgba(255, 215, 0, 0.35);
-    border-radius: 8px;
+    margin-bottom: 1.5rem;
+    padding: 1.05rem 1.15rem;
+    border-radius: 12px;
+    border: 1px solid rgba(209, 173, 108, 0.35);
+    background: linear-gradient(135deg, rgba(36, 48, 78, 0.9) 0%, rgba(18, 28, 52, 0.95) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .adminToolsTitle {
     margin: 0 0 0.75rem;
-    color: #ffd700;
-    font-size: 0.95rem;
+    font-size: 0.72rem;
     font-weight: 600;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.13em;
     text-transform: uppercase;
+    color: rgba(211, 189, 144, 0.9);
 }
 
 .adminToolsActions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem 1rem;
+    gap: 0.65rem 1rem;
 }
 
 .addGameBtn {
-    padding: 0.55rem 1.1rem;
-    border: 1px solid var(--color-gold-dim, #c9a227);
-    background: var(--color-gold, #ffd700);
-    color: var(--color-bg-deep, #1a1a2e);
+    padding: 0.55rem 1.05rem;
+    border: 1px solid rgba(255, 230, 160, 0.4);
+    background: linear-gradient(180deg, #ecd07a 0%, #c9a24a 48%, #a88432 100%);
+    color: #1a1408;
     font-family: var(--font-body, inherit);
-    font-size: 0.875rem;
+    font-size: 0.84rem;
     font-weight: 600;
-    border-radius: 6px;
+    border-radius: 10px;
     cursor: pointer;
     transition:
-        background 0.15s ease,
-        border-color 0.15s ease;
+        filter 0.15s ease,
+        transform 0.15s ease;
 }
 
 .addGameBtn:hover {
-    background: var(--color-gold-bright, #ffe566);
-    border-color: var(--color-gold-bright, #ffe566);
+    filter: brightness(1.06);
+    transform: translateY(-1px);
 }
 
 .matchLogLink {
-    color: #00ffff;
-    font-size: 0.875rem;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.45rem 0.7rem;
+    border-radius: 8px;
+    border: 1px solid rgba(133, 149, 178, 0.45);
+    background: rgba(20, 36, 64, 0.65);
+    color: #dce6f7;
+    font-size: 0.84rem;
+    font-weight: 500;
     text-decoration: none;
+    transition:
+        border-color 0.15s ease,
+        color 0.15s ease;
 }
 
 .matchLogLink:hover {
-    color: #ffd700;
-    text-decoration: underline;
+    border-color: rgba(226, 191, 128, 0.75);
+    color: #f4e4c1;
 }
 
 .gazetteNewsBadge {
     display: inline-block;
-    margin-left: 0.45rem;
-    padding: 0.1rem 0.45rem;
-    border: 1px solid #c9a227;
+    margin-left: 0.15rem;
+    padding: 0.12rem 0.5rem;
+    border: 1px solid rgba(201, 162, 74, 0.55);
     border-radius: 999px;
-    background: rgba(255, 215, 0, 0.16);
-    color: #ffd700;
-    font-size: 0.7rem;
+    background: rgba(255, 215, 0, 0.12);
+    color: #e8c96a;
+    font-size: 0.65rem;
     font-weight: 700;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
-    text-decoration: none;
 }
 
 .filterButtons {
     display: flex;
-    gap: 1rem;
-    margin-bottom: 2rem;
     flex-wrap: wrap;
+    gap: 0.55rem;
+    margin-bottom: 1.25rem;
 }
 
 .filterBtn {
-    padding: 0.7rem 1.5rem;
-    border: 2px solid #00ffff;
-    background: rgba(0, 255, 255, 0.1);
-    color: #00ffff;
-    border-radius: 6px;
+    padding: 0.55rem 1rem;
+    border: 1px solid rgba(133, 149, 178, 0.5);
+    background: rgba(22, 34, 57, 0.85);
+    color: rgba(220, 230, 247, 0.92);
+    border-radius: 10px;
     cursor: pointer;
-    font-size: 0.95rem;
-    transition: all 0.3s ease;
+    font-size: 0.86rem;
+    font-weight: 500;
+    transition:
+        border-color 0.15s ease,
+        background 0.15s ease,
+        color 0.15s ease;
 }
 
 .filterBtn:hover {
-    background: rgba(0, 255, 255, 0.2);
-    box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+    border-color: rgba(226, 191, 128, 0.65);
+    background: rgba(30, 44, 72, 0.95);
 }
 
 .filterBtn.active {
-    background: #00ffff;
-    color: #1a1a2e;
-    font-weight: bold;
+    border-color: rgba(209, 173, 108, 0.75);
+    background: linear-gradient(180deg, rgba(236, 208, 122, 0.95) 0%, rgba(201, 162, 74, 0.9) 100%);
+    color: #1a1408;
+    font-weight: 600;
 }
 
 .usersTable {
     overflow-x: auto;
+    border-radius: 12px;
+    border: 1px solid rgba(182, 160, 125, 0.28);
+    background: rgba(13, 22, 42, 0.65);
 }
 
 .usersTable table {
     width: 100%;
     border-collapse: collapse;
-    background: rgba(0, 0, 0, 0.3);
-    border-radius: 8px;
-    overflow: hidden;
 }
 
 .usersTable thead {
-    background: linear-gradient(135deg, rgba(0, 255, 255, 0.2), rgba(255, 215, 0, 0.1));
+    background: rgba(22, 34, 57, 0.95);
 }
 
 .usersTable th {
-    padding: 1rem;
+    padding: 0.85rem 1rem;
     text-align: left;
-    color: #00ffff;
-    font-weight: bold;
-    border-bottom: 2px solid #00ffff;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(232, 198, 129, 0.92);
+    border-bottom: 1px solid rgba(172, 183, 202, 0.22);
 }
 
 .usersTable td {
-    padding: 1rem;
-    border-bottom: 1px solid rgba(0, 255, 255, 0.1);
-    color: #fff;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid rgba(172, 183, 202, 0.12);
+    color: #e8edf7;
+    font-size: 0.9rem;
+}
+
+.usersTable tbody tr:last-child td {
+    border-bottom: none;
 }
 
 .adminRow {
-    background: rgba(255, 215, 0, 0.05);
+    background: rgba(201, 162, 74, 0.06);
+}
+
+.usersTable tbody tr:hover {
+    background: rgba(255, 255, 255, 0.03);
 }
 
 .adminRow:hover {
-    background: rgba(255, 215, 0, 0.1);
+    background: rgba(201, 162, 74, 0.1);
 }
 
 .nickname {
-    font-weight: bold;
+    font-weight: 600;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.45rem;
+    color: #f7f2e6;
 }
 
 .adminBadge {
-    font-size: 1rem;
+    font-size: 0.9rem;
+    line-height: 1;
 }
 
 .statusBadge {
-    padding: 0.3rem 0.8rem;
-    border-radius: 20px;
-    font-size: 0.85rem;
-    font-weight: bold;
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
     display: inline-block;
+    letter-spacing: 0.03em;
 }
 
 .adminStatus {
-    background: linear-gradient(135deg, #ffd700, #ffa500);
-    color: #1a1a2e;
+    background: linear-gradient(180deg, #ecd07a 0%, #c9a24a 100%);
+    color: #1a1408;
 }
 
 .userStatus {
-    background: rgba(100, 200, 255, 0.3);
-    color: #00ffff;
-    border: 1px solid #00ffff;
+    background: rgba(30, 48, 78, 0.9);
+    color: rgba(196, 215, 245, 0.95);
+    border: 1px solid rgba(133, 149, 178, 0.45);
 }
 
 .actionBtn {
-    padding: 0.5rem 1rem;
-    border: none;
-    border-radius: 6px;
+    padding: 0.45rem 0.85rem;
+    border: 1px solid transparent;
+    border-radius: 8px;
     cursor: pointer;
-    font-weight: bold;
-    font-size: 0.9rem;
-    transition: all 0.3s ease;
+    font-weight: 600;
+    font-size: 0.8rem;
+    transition:
+        filter 0.15s ease,
+        transform 0.15s ease;
 }
 
 .grantBtn {
-    background: linear-gradient(135deg, #4caf50, #45a049);
-    color: white;
+    background: linear-gradient(180deg, #5cb86a 0%, #3d8f4a 100%);
+    color: #fff;
+    border-color: rgba(140, 220, 150, 0.35);
 }
 
 .grantBtn:hover {
-    background: linear-gradient(135deg, #45a049, #3a8140);
-    box-shadow: 0 0 10px rgba(76, 175, 80, 0.4);
+    filter: brightness(1.06);
+    transform: translateY(-1px);
 }
 
 .revokeBtn {
-    background: linear-gradient(135deg, #f44336, #da190b);
-    color: white;
+    background: linear-gradient(180deg, #e05a52 0%, #b8322a 100%);
+    color: #fff;
+    border-color: rgba(255, 140, 130, 0.3);
 }
 
 .revokeBtn:hover {
-    background: linear-gradient(135deg, #da190b, #b41404);
-    box-shadow: 0 0 10px rgba(244, 67, 54, 0.4);
+    filter: brightness(1.05);
+    transform: translateY(-1px);
 }
 
 .noUsers {
     text-align: center;
-    padding: 3rem 2rem;
-    color: #ffa500;
-    font-size: 1.1rem;
+    margin: 0;
+    padding: 2.5rem 1.5rem;
+    color: rgba(211, 189, 144, 0.85);
+    font-size: 0.95rem;
 }
 
 @media (max-width: 768px) {
     .container {
-        padding: 1rem;
+        padding: 1.25rem;
         margin: 1rem;
     }
 
     .usersTable table {
-        font-size: 0.9rem;
+        font-size: 0.85rem;
     }
 
     .usersTable th,
     .usersTable td {
-        padding: 0.7rem;
+        padding: 0.65rem 0.55rem;
     }
 
     .actionBtn {
-        padding: 0.4rem 0.8rem;
-        font-size: 0.8rem;
+        padding: 0.4rem 0.65rem;
+        font-size: 0.75rem;
     }
 
     .filterButtons {
@@ -250,5 +321,6 @@
 
     .filterBtn {
         width: 100%;
+        text-align: center;
     }
 }

@@ -227,6 +227,21 @@ export const formatMatchLogGoldBid = (value) => {
     return '0';
 };
 
+/** Gold bids and restart notation for compact match log rows (first map, same as colors). */
+export const getMatchLogRowPlayerStats = (game) => {
+    const maps = Array.isArray(game?.games) ? game.games : [];
+    const mapGame = maps[0];
+    const isNested = Boolean(mapGame && maps.length > 0);
+    const source = isNested ? mapGame : game || {};
+
+    return {
+        gold1: formatMatchLogGoldBid(isNested ? mapGame.gold1 : game?.gold1),
+        gold2: formatMatchLogGoldBid(isNested ? mapGame.gold2 : game?.gold2),
+        restart1: formatMatchLogRestartCounts(source.restart1_111, source.restart1_112),
+        restart2: formatMatchLogRestartCounts(source.restart2_111, source.restart2_112)
+    };
+};
+
 const pickMapTemplate = (mapGame = {}, game = {}) => {
     for (const key of TEMPLATE_FIELD_KEYS) {
         const value = mapGame[key];

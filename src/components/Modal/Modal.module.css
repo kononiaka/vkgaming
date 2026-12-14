@@ -10,9 +10,9 @@
 
 .modal {
     position: fixed;
-    top: 50%; /* Centered vertically on screen */
+    top: 50%;
     left: 50%;
-    transform: translate(-50%, calc(-50% + 20px));
+    transform: translate(-50%, -50%);
     background: rgba(15, 15, 35, 0.96); /* Darker, more opaque background */
     padding: 0.8rem; /* Slightly increased padding */
     border-radius: 6px;
@@ -30,4 +30,19 @@
     overflow: visible; /* Changed from auto to ensure content is not clipped */
     padding: 0;
     margin: 0;
+}
+
+.modalCentered {
+    width: auto;
+    max-width: min(calc(100vw - 1.5rem), 960px);
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+}
+
+.contentCentered {
+    display: flex;
+    justify-content: center;
+    width: 100%;
 }

@@ -33,6 +33,10 @@ Domain / OAuth / hosting: **`LAUNCH_KONOPLAY_COM.md`** (cutover **DONE**).
 - Player profiles, leaderboard, Live Arena / match hub
 - Seasons wrap cups (`seasons/heroes3/2026-s1`; each cup stores `seasonId`)
 - Production on **konoplay.com**
+- Host tournament create via **`createHomm3Tournament`** Cloud Function + RTDB rules (non-admin cannot `POST` cups directly)
+- Platform cup mode on create (`twitch_only` / `youtube_only` / `twitch_vs_youtube`) + self-registration gate
+
+**Deploy order (host create):** `firebase deploy --only functions:createHomm3Tournament` → `npm run build` + `firebase deploy --only hosting` → `firebase deploy --only database` (rules last).
 
 ---
 

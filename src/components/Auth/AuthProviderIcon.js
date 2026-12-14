@@ -15,7 +15,7 @@ const AuthProviderIcon = ({ provider, user, size = 14, className = '' }) => {
     }
 
     const isTwitch = resolved === 'twitch';
-    const label = isTwitch ? 'Signed up with Twitch' : 'Signed up with YouTube';
+    const label = isTwitch ? 'Twitch account (signed in via Twitch)' : 'YouTube account (signed in via YouTube)';
 
     return (
         <span

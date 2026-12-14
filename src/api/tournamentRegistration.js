@@ -12,6 +12,7 @@ import {
     isNamedTournamentParticipant,
     tournamentRequiresHostConfirmation
 } from '../utils/tournamentParticipantStatus';
+import { getPlatformCupRegistrationBlockMessage } from '../utils/platformCup';
 
 export const canLeaveTournament = (tournament) => {
     const status = tournament?.status;
@@ -36,6 +37,11 @@ const buildPlayerPayload = async (nickname, tournament, registrationOptions = {}
     const data = await userResponse.json();
     if (!data) {
         throw new Error(`Player "${normalizedNickname}" has invalid profile data.`);
+    }
+
+    const platformBlock = getPlatformCupRegistrationBlockMessage(tournament, data, registrationOptions);
+    if (platformBlock) {
+        throw new Error(platformBlock);
     }
 
     const lastRating = data.ratings

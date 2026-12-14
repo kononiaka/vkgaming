@@ -17,6 +17,16 @@ const isLocalDevHost = () => {
     return hostname === 'localhost' || hostname === '127.0.0.1';
 };
 
+/** When true on localhost, real admin + host-plan gating apply (for testing regular hosts). */
+const enforceHostPlansOnLocalhost = () => {
+    const flag = String(process.env.REACT_APP_ENFORCE_HOST_PLANS_ON_LOCALHOST || '')
+        .trim()
+        .toLowerCase();
+    return flag === 'true' || flag === '1';
+};
+
+const localDevBypassesSiteAdmin = () => isLocalDevHost() && !enforceHostPlansOnLocalhost();
+
 const isLocalDevSessionToken = (token) => token === LOCAL_DEV_TOKEN;
 
 const seedLocalDevSession = () => {
@@ -138,7 +148,6 @@ const retrieveInitToken = () => {
 let logoutTimer;
 
 export const AuthContextProvider = (props) => {
-    const onLocalDev = isLocalDevHost();
     const tokenData = retrieveInitToken();
 
     let initToken;
@@ -155,17 +164,19 @@ export const AuthContextProvider = (props) => {
     const [notificationMessage, setNotificationMessage] = useState('');
     const [notificationStatus, setNotificationStatus] = useState('');
     const [countdown, setCountdown] = useState(0);
-    const [isAdmin, setIsAdmin] = useState(onLocalDev || localStorage.getItem('isAdmin') === 'true');
+    const [isAdmin, setIsAdmin] = useState(
+        localDevBypassesSiteAdmin() || localStorage.getItem('isAdmin') === 'true'
+    );
 
     const applyAdminStatus = useCallback((adminValue) => {
-        const nextAdmin = isLocalDevHost() ? true : adminValue;
+        const nextAdmin = localDevBypassesSiteAdmin() ? true : adminValue;
         setIsAdmin(nextAdmin);
         localStorage.setItem('isAdmin', nextAdmin ? 'true' : 'false');
     }, []);
 
     const fetchAdminStatus = useCallback(
         async (nickname, firebaseUid, authToken = getAuthToken()) => {
-            if (isLocalDevHost()) {
+            if (localDevBypassesSiteAdmin()) {
                 applyAdminStatus(true);
                 return;
             }
@@ -407,7 +418,7 @@ export const AuthContextProvider = (props) => {
     }, [token, scheduleTokenRefresh, refreshAuthToken, logoutHandler]);
 
     useEffect(() => {
-        if (onLocalDev) {
+        if (localDevBypassesSiteAdmin()) {
             applyAdminStatus(true);
             return;
         }
@@ -415,7 +426,7 @@ export const AuthContextProvider = (props) => {
         if (userIsLoggedIn && userNickName) {
             fetchAdminStatus(userNickName, null, token);
         }
-    }, [onLocalDev, userIsLoggedIn, userNickName, fetchAdminStatus, applyAdminStatus, token]);
+    }, [userIsLoggedIn, userNickName, fetchAdminStatus, applyAdminStatus, token]);
 
     // Enhanced notification handler with countdown
     const setNotificationShownHandler = (value, message, status, duration = 5) => {
@@ -451,7 +462,7 @@ export const AuthContextProvider = (props) => {
         status: notificationStatus,
         countdown: countdown,
         setNotificationShown: setNotificationShownHandler,
-        isAdmin: onLocalDev || isAdmin,
+        isAdmin: localDevBypassesSiteAdmin() || isAdmin,
         setIsAdmin: setIsAdmin
     };
 
