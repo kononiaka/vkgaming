@@ -2,6 +2,7 @@ import { getTournamentPrizePoolBalanceUsd } from './prizePoolData';
 import { getTournamentMatcherinoUrl } from './matcherino';
 import { getTournamentMinRating } from './tournamentMinRating';
 import { isRegistrationOpen } from './tournamentAttendance';
+import { isDemoTournament } from './tournamentDemo';
 const isChampionsLeagueType = (type) => type === 'champions-league' || type === 'champions-league-2gs';
 
 export const DEFAULT_TOURNAMENT_LIST_FILTERS = {
@@ -199,6 +200,11 @@ const matchesSearchQuery = (tournament, searchQuery) => {
 
 export const matchesTournamentListFilters = (tournament, filters, matcherinoByUrl = {}, context = {}) => {
     const merged = { ...DEFAULT_TOURNAMENT_LIST_FILTERS, ...(filters || {}) };
+    const includeDemo = context.includeDemo !== false;
+
+    if (!includeDemo && isDemoTournament(tournament, tournament?.id)) {
+        return false;
+    }
 
     if (!matchesSearchQuery(tournament, merged.searchQuery)) {
         return false;

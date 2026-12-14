@@ -1,6 +1,8 @@
 import { FIREBASE_DATABASE_URL } from '../../config/firebase';
 import { normalizeDonationToUsd } from '../../utils/prizePoolData';
 import { useEffect, useState } from 'react';
+import { useIncludeDemoContent } from '../../context/demo-view-mode-context';
+import { isDemoPlayerName } from '../../utils/tournamentDemo';
 import classes from './DonatorsBar.module.css';
 
 const getLegacyDonatedUsd = (userData) => {
@@ -24,6 +26,7 @@ const getDonorTotalUsd = (userData) => {
 };
 
 const DonatorsBar = () => {
+    const includeDemo = useIncludeDemoContent();
     const [donators, setDonators] = useState([]);
 
     useEffect(() => {
@@ -46,6 +49,7 @@ const DonatorsBar = () => {
                         name: userData.enteredNickname || userData.name || 'Anonymous',
                         amount: getDonorTotalUsd(userData)
                     }))
+                    .filter((donor) => includeDemo || !isDemoPlayerName(donor.name))
                     .filter((donor) => donor.amount > 0)
                     .sort((a, b) => b.amount - a.amount)
                     .slice(0, 20);
@@ -58,7 +62,7 @@ const DonatorsBar = () => {
         };
 
         fetchDonators();
-    }, []);
+    }, [includeDemo]);
 
     useEffect(() => {
         document.documentElement.classList.add('has-supporters-bar');

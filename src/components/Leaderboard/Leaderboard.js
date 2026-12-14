@@ -17,6 +17,9 @@ import {
     getHotaPlayerUrl
 } from '../../api/hotaMeta';
 import AuthContext from '../../store/auth-context';
+import { useIncludeDemoContent } from '../../context/demo-view-mode-context';
+import { isDemoPlayerName } from '../../utils/tournamentDemo';
+import LiveAudienceEmptyState from '../LiveAudience/LiveAudienceEmptyState';
 import StarsComponent from '../Stars/Stars';
 import CountryFlag from '../Country/CountryFlag';
 import { resolveCountryCode } from '../../utils/country';
@@ -169,6 +172,7 @@ const buildRegisteredBottomPlayers = (hotaPlayers, offLeaderboardPlayers) => {
 
 const Leaderboard = () => {
     const authCtx = useContext(AuthContext);
+    const includeDemo = useIncludeDemoContent();
     const [hotaPlayers, setHotaPlayers] = useState([]);
     const [registeredBottomPlayers, setRegisteredBottomPlayers] = useState([]);
     const [konoplayPlayers, setKonoplayPlayers] = useState([]);
@@ -283,29 +287,41 @@ const Leaderboard = () => {
         loadLeaderboard();
     }, []);
 
+    const withoutDemoPlayers = (players) =>
+        includeDemo
+            ? players
+            : players.filter((player) => !isDemoPlayerName(player.username || player.enteredNickname));
+
     const displayPlayers = useMemo(() => {
         if (usingHota) {
-            return hotaPlayers;
+            return withoutDemoPlayers(hotaPlayers);
         }
 
         const playersWithStars = applyKonoplayStars(konoplayPlayers);
 
-        return playersWithStars.map((player, index) => ({
-            rank: index + 1,
-            playerId: null,
-            username: player.enteredNickname,
-            rating: player.ratings,
-            peakRating: null,
-            games: player.games,
-            wins: null,
-            winrate: null,
-            mainFaction: null,
-            siteUserId: player.id,
-            countryCode: player.countryCode,
-            siteStars: player.stars,
-            previousRank: player.previousRank
-        }));
-    }, [usingHota, hotaPlayers, konoplayPlayers]);
+        return withoutDemoPlayers(
+            playersWithStars.map((player, index) => ({
+                rank: index + 1,
+                playerId: null,
+                username: player.enteredNickname,
+                rating: player.ratings,
+                peakRating: null,
+                games: player.games,
+                wins: null,
+                winrate: null,
+                mainFaction: null,
+                siteUserId: player.id,
+                countryCode: player.countryCode,
+                siteStars: player.stars,
+                previousRank: player.previousRank
+            }))
+        );
+    }, [includeDemo, usingHota, hotaPlayers, konoplayPlayers]);
+
+    const visibleRegisteredBottomPlayers = useMemo(
+        () => withoutDemoPlayers(registeredBottomPlayers),
+        [includeDemo, registeredBottomPlayers]
+    );
 
     const syncSiteStarsToProfiles = async () => {
         const registeredPlayers = [...hotaPlayers, ...registeredBottomPlayers].reduce((unique, player) => {
@@ -713,7 +729,11 @@ const Leaderboard = () => {
                         <tbody>{topRows.map((player) => renderDataRow(player))}</tbody>
                     </table>
 
-                    {usingHota && registeredBottomPlayers.length > 0 && (
+                    {!loading && !loadError && topRows.length === 0 ? (
+                        <LiveAudienceEmptyState variant="leaderboard" />
+                    ) : null}
+
+                    {usingHota && visibleRegisteredBottomPlayers.length > 0 && (
                         <section className={classes.bottomSection}>
                             <div className={classes.sectionHeader}>
                                 <h3 className={classes.sectionTitle}>Registered Konoplay players</h3>
@@ -741,7 +761,7 @@ const Leaderboard = () => {
                                         </th>
                                     </tr>
                                 </thead>
-                                <tbody>{registeredBottomPlayers.map((player) => renderDataRow(player))}</tbody>
+                                <tbody>{visibleRegisteredBottomPlayers.map((player) => renderDataRow(player))}</tbody>
                             </table>
                         </section>
                     )}

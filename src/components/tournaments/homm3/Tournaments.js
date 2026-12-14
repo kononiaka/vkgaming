@@ -21,6 +21,8 @@ import {
     validateBracketStartRoster
 } from '../../../utils/tournamentBracketRoster';
 import AuthContext from '../../../store/auth-context';
+import { useIncludeDemoContent } from '../../../context/demo-view-mode-context';
+import { isDemoTournament } from '../../../utils/tournamentDemo';
 import { useAddTournament } from '../../../store/add-tournament-context';
 import { assignTournamentSeason, createSeason, fetchSeasons } from '../../../api/seasons';
 import { deleteTournament, getTournamentData } from '../../tournaments/tournament_api';
@@ -49,6 +51,7 @@ import {
     isTournamentCreator,
     isTournamentDeleteBlocked
 } from '../../../utils/tournamentVisibility';
+import { resolveDemoCupPlayerDisplayName } from '../../../utils/tournamentDemo';
 import { isRegistrationOpen } from '../../../utils/tournamentAttendance';
 import TournamentRegistrationModal from './TournamentRegistrationModal';
 import MatcherinoEventDetailsCard from '../../Matcherino/MatcherinoEventDetailsCard';
@@ -336,6 +339,7 @@ const TournamentList = () => {
     const [registrationModalTournament, setRegistrationModalTournament] = useState(null);
     const [hotaRatingLeaderboard, setHotaRatingLeaderboard] = useState(null);
     const authCtx = useContext(AuthContext);
+    const includeDemo = useIncludeDemoContent();
     let { userNickName, isLogged, isAdmin } = authCtx;
 
     useEffect(() => {
@@ -808,8 +812,15 @@ const TournamentList = () => {
 
             let placeInLeaderboard = await fetchLeaderboard(data);
 
+            let tournamentData = await getTournamentData(tourId);
+
+            const basePlayerName = user.name || matchedNickname;
+            const displayName = options.isAdminManagedAdd
+                ? resolveDemoCupPlayerDisplayName(tournamentData, basePlayerName)
+                : basePlayerName;
+
             const userData = {
-                name: user.name || matchedNickname,
+                name: displayName,
                 stars: userStars,
                 ratings: userRatings,
                 placeInLeaderboard: placeInLeaderboard,
@@ -817,8 +828,6 @@ const TournamentList = () => {
                 siteUserId: userId,
                 countryCode: resolveCountryCode(data)
             };
-
-            let tournamentData = await getTournamentData(tourId);
 
             const lobbyNickname = resolveLobbyNicknameForRating(data, matchedNickname);
             const isSelfRegistration =
@@ -893,7 +902,7 @@ const TournamentList = () => {
             }
 
             if (tournamentData.preparedBracket) {
-                substituteTBDPlayer(user, tourId, userStars, userRatings);
+                substituteTBDPlayer({ name: displayName }, tourId, userStars, userRatings);
             } else {
                 console.log('Tournament does not have a prepared bracket.');
             }
@@ -1418,8 +1427,10 @@ const TournamentList = () => {
                 const lastRating = parseFloat(player.ratings.split(',').pop().trim()).toFixed(2);
                 const placeInLeaderboard = await fetchLeaderboard(player);
 
+                const displayName = resolveDemoCupPlayerDisplayName(tournamentDataForFill, player.name);
+
                 const userData = {
-                    name: player.name,
+                    name: displayName,
                     stars: player.stars,
                     ratings: lastRating,
                     placeInLeaderboard: placeInLeaderboard,
@@ -1439,7 +1450,7 @@ const TournamentList = () => {
                 // Check if tournament has prepared bracket and substitute TBD
                 const tournamentData = await getTournamentData(tourId);
                 if (tournamentData.preparedBracket) {
-                    await substituteTBDPlayer({ name: player.name }, tourId, player.stars, lastRating);
+                    await substituteTBDPlayer({ name: displayName }, tourId, player.stars, lastRating);
                 }
             }
 
@@ -2395,6 +2406,9 @@ const TournamentList = () => {
     };
 
     const isVisibleTournamentForUser = (tournament) => {
+        if (!includeDemo && isDemoTournament(tournament, tournament?.id)) {
+            return false;
+        }
         if (!isAdmin && !isPublicTournament(tournament)) {
             return false;
         }
@@ -2410,6 +2424,7 @@ const TournamentList = () => {
 
     const listFilterContext = {
         isAdmin,
+        includeDemo,
         userNickName,
         isPublicTournament,
         isTournamentCreator

@@ -108,14 +108,13 @@ describe('LiveArenaPage polish', () => {
         );
 
         await waitFor(() => {
-            expect(screen.getByText('No scheduled bracket matches in active cups.')).toBeInTheDocument();
+            expect(screen.getByText('No fixtures on the slate')).toBeInTheDocument();
         });
 
-        expect(screen.getByRole('link', { name: 'Browse active tournaments' })).toHaveAttribute(
+        expect(screen.getByRole('link', { name: /Find a cup to join/ })).toHaveAttribute(
             'href',
-            '/tournaments/homm3?status=started'
+            '/tournaments/homm3?status=registration'
         );
-        expect(screen.getByRole('link', { name: 'Open featured cup bracket' })).toBeInTheDocument();
     });
 });
 

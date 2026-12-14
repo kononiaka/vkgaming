@@ -2,6 +2,11 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Heroes3Stats from '../components/Games/Heroes3/Stats/Heroes3Stats';
 import { FIREBASE_DATABASE_URL, FIREBASE_FUNCTIONS_BASE } from '../config/firebase';
+import { useIncludeDemoContent } from '../context/demo-view-mode-context';
+
+jest.mock('../context/demo-view-mode-context', () => ({
+    useIncludeDemoContent: jest.fn(() => false)
+}));
 
 const renderStats = () =>
     render(
@@ -12,6 +17,7 @@ const renderStats = () =>
 
 describe('Heroes3Stats view', () => {
     beforeEach(() => {
+        useIncludeDemoContent.mockReturnValue(false);
         global.fetch = jest.fn((url) => {
             const href = String(url);
 
@@ -122,6 +128,7 @@ describe('Heroes3Stats view', () => {
     });
 
     test('merges Bulwark into Kronverk in konoplay cups table', async () => {
+        useIncludeDemoContent.mockReturnValue(true);
         renderStats();
 
         await waitFor(() => {

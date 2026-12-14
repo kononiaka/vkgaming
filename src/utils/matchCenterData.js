@@ -7,6 +7,7 @@ import { normalizeSocialUrl } from './publicLinks';
 import { getActiveCommentatorLogins } from './tournamentCommentators';
 import { buildMatchStageLabel, resolveLeagueRound } from './matchFixtureLabels';
 import { pickMapTemplateFromGame } from './liveArenaPresentation';
+import { isDemoBracketMatch } from './tournamentDemo';
 
 const parseNumericValue = (value) => {
     if (typeof value === 'string' && value.includes(',')) {
@@ -254,7 +255,7 @@ const enrichPair = (pair, context) => {
     return { liveGame, upcoming };
 };
 
-export const fetchMatchCenterMatches = async () => {
+export const fetchMatchCenterMatches = async ({ includeDemo = true } = {}) => {
     const [tournamentsResponse, usersResponse] = await Promise.all([
         fetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3.json`),
         fetch(`${FIREBASE_DATABASE_URL}/users.json`)
@@ -281,6 +282,9 @@ export const fetchMatchCenterMatches = async () => {
         ) {
             return;
         }
+        if (!includeDemo && isDemoBracketMatch({ tournament })) {
+            return;
+        }
 
         tournament.bracket.playoffPairs.forEach((stage, stageIndex) => {
             if (!Array.isArray(stage)) {
@@ -290,6 +294,12 @@ export const fetchMatchCenterMatches = async () => {
             const commentatorStreamLogin = getActiveCommentatorLogins(tournament)[0] || null;
 
             stage.forEach((pair, pairIndex) => {
+                if (
+                    !includeDemo &&
+                    isDemoBracketMatch({ tournament, team1: pair.team1, team2: pair.team2 })
+                ) {
+                    return;
+                }
                 const { liveGame, upcoming } = enrichPair(pair, {
                     tournamentId,
                     tournament,
@@ -321,7 +331,7 @@ export const fetchMatchCenterMatches = async () => {
     return { liveGames, upcomingMatches };
 };
 
-export const fetchMatchCenterMatch = async (tournamentId, stageIndex, pairIndex) => {
+export const fetchMatchCenterMatch = async (tournamentId, stageIndex, pairIndex, { includeDemo = true } = {}) => {
     const stageIdx = Number(stageIndex) || 0;
     const pairIdx = Number(pairIndex) || 0;
 
@@ -346,6 +356,10 @@ export const fetchMatchCenterMatch = async (tournamentId, stageIndex, pairIndex)
     const pair = Array.isArray(stage) ? stage[pairIdx] : null;
 
     if (!pair) {
+        return null;
+    }
+
+    if (!includeDemo && isDemoBracketMatch({ tournament, team1: pair.team1, team2: pair.team2 })) {
         return null;
     }
 

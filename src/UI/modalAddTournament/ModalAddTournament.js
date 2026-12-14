@@ -100,6 +100,7 @@ const Bracket = (props) => {
     const [maxPlayers, setMaxPlayers] = useState(String(KICK_OFF_SIZES[0]));
     const [tournamentType, setTournamentType] = useState('kick-off');
     const [isPublicTournament, setIsPublicTournament] = useState(true);
+    const [isDemoCup, setIsDemoCup] = useState(false);
     const [loserBracket, setLoserBracket] = useState(false);
     const [strictCastlePick, setStrictCastlePick] = useState(false);
     const [matcherinoUrl, setMatcherinoUrl] = useState('');
@@ -615,6 +616,10 @@ const Bracket = (props) => {
 
         if (normalizedMinRating) {
             objTournament.minRating = normalizedMinRating;
+        }
+
+        if (isSiteAdmin && isDemoCup) {
+            objTournament.isDemoCup = true;
         }
 
         if (isKickOff && randomBracketRef.current.checked) {
@@ -1282,6 +1287,23 @@ const Bracket = (props) => {
                                     ? 'Visible on the site and announced in Telegram @vkgamingplay.'
                                     : 'Private draft — only admins see it; no Telegram announcement.'}
                             </p>
+                            {isSiteAdmin ? (
+                                <label className={classes.checkLabel} htmlFor="tournamentDemoCup">
+                                    <input
+                                        type="checkbox"
+                                        id="tournamentDemoCup"
+                                        checked={isDemoCup}
+                                        onChange={(event) => setIsDemoCup(event.target.checked)}
+                                    />
+                                    Demo cup
+                                </label>
+                            ) : null}
+                            {isSiteAdmin && isDemoCup ? (
+                                <p className={classes.visibilityHint}>
+                                    Admin fills and adds tag roster names with a{' '}
+                                    <strong>(demo)</strong> suffix so brackets and smoke tests are easy to spot.
+                                </p>
+                            ) : null}
                         </div>
                     </section>
 

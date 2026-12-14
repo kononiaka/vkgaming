@@ -1,6 +1,8 @@
 import { FIREBASE_DATABASE_URL } from '../../config/firebase';
 import { normalizeDonationToUsd } from '../../utils/prizePoolData';
 import { useEffect, useState } from 'react';
+import { useIncludeDemoContent } from '../../context/demo-view-mode-context';
+import { isDemoPlayerName } from '../../utils/tournamentDemo';
 import { Link } from 'react-router-dom';
 import classes from './DonationLeaderboard.module.css';
 
@@ -33,6 +35,7 @@ const DonationLeaderboard = ({
     showFooter = true,
     supportLink = false
 }) => {
+    const includeDemo = useIncludeDemoContent();
     const [donors, setDonors] = useState([]);
     const [loading, setLoading] = useState(true);
 
@@ -62,6 +65,9 @@ const DonationLeaderboard = ({
                     if (totalDonated <= 0) {
                         continue;
                     }
+                    if (!includeDemo && isDemoPlayerName(nickname)) {
+                        continue;
+                    }
 
                     donorStats.push({
                         nickname,
@@ -83,7 +89,7 @@ const DonationLeaderboard = ({
         };
 
         fetchDonationData();
-    }, [limit]);
+    }, [includeDemo, limit]);
 
     const rootClass = variant === 'panel' ? `${classes.leaderboard} ${classes.leaderboardPanel}` : classes.leaderboard;
 

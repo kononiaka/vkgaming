@@ -1,5 +1,8 @@
 import { FIREBASE_DATABASE_URL } from '../../config/firebase';
 import { useEffect, useMemo, useState } from 'react';
+import { useIncludeDemoContent } from '../../context/demo-view-mode-context';
+import { isDemoBracketMatch, isDemoTournament } from '../../utils/tournamentDemo';
+import LiveAudienceEmptyState from '../LiveAudience/LiveAudienceEmptyState';
 import { Link } from 'react-router-dom';
 
 import castleImg from '../../image/castles/castle.jpeg';
@@ -40,6 +43,7 @@ import classes from './StartingPageContent.module.css';
 const MATCH_CENTER_PREVIEW_LIMIT = 5;
 
 const StartingPageContent = () => {
+    const includeDemo = useIncludeDemoContent();
     const [liveGames, setLiveGames] = useState([]);
     const [upcomingMatches, setUpcomingMatches] = useState([]);
     const [activeCups, setActiveCups] = useState([]);
@@ -127,6 +131,9 @@ const StartingPageContent = () => {
                     const activeCupIds = new Set();
                     Object.keys(data).forEach((tournamentId) => {
                         const tournament = data[tournamentId];
+                        if (!includeDemo && isDemoTournament(tournament, tournamentId)) {
+                            return;
+                        }
                         const tournamentPlayers = Object.values(tournament?.players || {}).filter(Boolean);
                         if (tournament && isPublicTournament(tournament) && tournament.status === 'Started!') {
                             if (!activeCupIds.has(tournamentId)) {
@@ -147,6 +154,16 @@ const StartingPageContent = () => {
                             tournament.bracket.playoffPairs.forEach((stage, stageIndex) => {
                                 if (Array.isArray(stage)) {
                                     stage.forEach((pair, pairIndex) => {
+                                        if (
+                                            !includeDemo &&
+                                            isDemoBracketMatch({
+                                                tournament,
+                                                team1: pair.team1,
+                                                team2: pair.team2
+                                            })
+                                        ) {
+                                            return;
+                                        }
                                         const team1Player = tournamentPlayers.find(
                                             (player) => player.name === pair.team1
                                         );
@@ -332,7 +349,7 @@ const StartingPageContent = () => {
         };
 
         fetchActiveTournaments();
-    }, []);
+    }, [includeDemo]);
 
     const previewUpcoming = useMemo(() => upcomingMatches.slice(0, MATCH_CENTER_PREVIEW_LIMIT), [upcomingMatches]);
     const previewLive = useMemo(
@@ -431,10 +448,7 @@ const StartingPageContent = () => {
                                     )}
                                 </div>
                             ) : (
-                                <div className={classes.emptyLive}>
-                                    <p className={classes.emptyLiveTitle}>No live games</p>
-                                    <p className={classes.emptyLiveHint}>Matches appear here when a cup game starts.</p>
-                                </div>
+                                <LiveAudienceEmptyState variant="match-center" />
                             )}
 
                             <div className={classes.matchFeedBlock}>
@@ -459,10 +473,7 @@ const StartingPageContent = () => {
                                         </>
                                     ) : null
                                 ) : (
-                                    <div className={classes.emptyUpcoming}>
-                                        <p className={classes.emptyLiveTitle}>No upcoming fixtures</p>
-                                        <p className={classes.emptyLiveHint}>Open a bracket to see who plays next.</p>
-                                    </div>
+                                    <LiveAudienceEmptyState variant="match-center" />
                                 )}
                             </div>
                         </div>

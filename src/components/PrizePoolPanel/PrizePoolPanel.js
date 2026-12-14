@@ -1,4 +1,6 @@
 import { useContext, useEffect, useState } from 'react';
+import { useIncludeDemoContent } from '../../context/demo-view-mode-context';
+import LiveAudienceEmptyState from '../LiveAudience/LiveAudienceEmptyState';
 import { Link } from 'react-router-dom';
 import { fetchLiveTournamentPrizePools } from '../../utils/prizePoolData';
 import AddTournamentContext from '../../store/add-tournament-context';
@@ -6,6 +8,7 @@ import classes from './PrizePoolPanel.module.css';
 import PrizePoolPanelItem from './PrizePoolPanelItem';
 
 const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = true, showNote = true }) => {
+    const includeDemo = useIncludeDemoContent();
     const [entries, setEntries] = useState([]);
     const [loading, setLoading] = useState(true);
     const { openAddTournament, isAddTournamentDisabled, addTournamentHint } = useContext(AddTournamentContext);
@@ -16,7 +19,7 @@ const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = t
         const load = async () => {
             setLoading(true);
             try {
-                const pools = await fetchLiveTournamentPrizePools();
+                const pools = await fetchLiveTournamentPrizePools({ includeDemo });
                 if (!cancelled) {
                     setEntries(pools);
                 }
@@ -39,7 +42,7 @@ const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = t
             cancelled = true;
             clearInterval(interval);
         };
-    }, []);
+    }, [includeDemo]);
 
     const rootClass = [classes.panel, compact ? classes.compact : '', className].filter(Boolean).join(' ');
     const showAddTournamentButton = showSupportButton && !loading && entries.length === 0;
@@ -71,9 +74,7 @@ const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = t
             {loading ? (
                 <p className={classes.loading}>Loading prize pools…</p>
             ) : entries.length === 0 ? (
-                <p className={classes.empty}>
-                    No open tournaments right now. When registration opens or a cup goes live, prize pools appear here.
-                </p>
+                <LiveAudienceEmptyState variant="prize-pool" />
             ) : (
                 <div className={classes.list}>
                     {entries.map((entry) => (

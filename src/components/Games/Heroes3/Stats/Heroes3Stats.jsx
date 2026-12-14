@@ -1,13 +1,17 @@
 import { FIREBASE_DATABASE_URL } from '../../../../config/firebase';
 import { useEffect, useMemo, useState } from 'react';
+import { useIncludeDemoContent } from '../../../../context/demo-view-mode-context';
+import { isDemoMatchRecord, isDemoTournament } from '../../../../utils/tournamentDemo';
 import { Link } from 'react-router-dom';
 import { ALL_CASTLES } from '../../../Players/Players';
 import { fetchHotaFactions, fetchHotaSummary, HOTA_FACTIONS } from '../../../../api/hotaMeta';
 import {
+    aggregateCastleStats,
     KONOPLAY_SAMPLE_NOTE_THRESHOLD,
     normalizeKonoplayCastleRows,
     summarizeKonoplayCupTotals
 } from '../../../../utils/tournamentMetaStats';
+import { normalizeMatchLogGame } from '../../../../utils/matchLogDetails';
 import classes from './Heroes3Stats.module.css';
 
 const getCastleImage = (name) => {
@@ -16,6 +20,7 @@ const getCastleImage = (name) => {
 };
 
 const Heroes3Stats = () => {
+    const includeDemo = useIncludeDemoContent();
     const [castles, setCastles] = useState([]);
     const [inProgressCastles, setInProgressCastles] = useState(new Set());
     const [isLoaded, setIsLoaded] = useState(false);
@@ -27,18 +32,32 @@ const Heroes3Stats = () => {
     useEffect(() => {
         const fetchCastlesList = async () => {
             try {
-                const response = await fetch(`${FIREBASE_DATABASE_URL}/statistic/heroes3/castles.json`);
-                const data = await response.json();
+                if (includeDemo) {
+                    const response = await fetch(`${FIREBASE_DATABASE_URL}/statistic/heroes3/castles.json`);
+                    const data = await response.json();
 
-                const list = Object.entries(data || {}).map(([id, castle]) => ({
-                    id,
-                    name: id,
-                    win: castle.win,
-                    lose: castle.lose,
-                    total: castle.total
-                }));
+                    const list = Object.entries(data || {}).map(([id, castle]) => ({
+                        id,
+                        name: id,
+                        win: castle.win,
+                        lose: castle.lose,
+                        total: castle.total
+                    }));
 
-                setCastles(normalizeKonoplayCastleRows(list));
+                    setCastles(normalizeKonoplayCastleRows(list));
+                    return;
+                }
+
+                const [gamesResponse, tournamentsResponse] = await Promise.all([
+                    fetch(`${FIREBASE_DATABASE_URL}/games/heroes3.json`),
+                    fetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3.json`)
+                ]);
+                const gamesData = gamesResponse.ok ? await gamesResponse.json() : {};
+                const tournamentsData = tournamentsResponse.ok ? await tournamentsResponse.json() : {};
+                const games = Object.entries(gamesData || {}).map(([id, game]) => normalizeMatchLogGame(game, id));
+                const liveGames = games.filter((game) => !isDemoMatchRecord(game, tournamentsData));
+                const rows = aggregateCastleStats(liveGames);
+                setCastles(normalizeKonoplayCastleRows(rows));
             } catch (error) {
                 console.error(error);
             }
@@ -55,6 +74,9 @@ const Heroes3Stats = () => {
                         const tournaments = data[tournamentKey];
                         for (const tournament in tournaments) {
                             const tourney = tournaments[tournament];
+                            if (!includeDemo && isDemoTournament(tourney, tournament)) {
+                                continue;
+                            }
                             const pairs = tourney.bracket?.playoffPairs || tourney.playoffPairs;
                             if (pairs && Array.isArray(pairs)) {
                                 pairs.forEach((stage) => {
@@ -96,7 +118,7 @@ const Heroes3Stats = () => {
         };
 
         load();
-    }, []);
+    }, [includeDemo]);
 
     useEffect(() => {
         const loadHotaMeta = async () => {

@@ -14,6 +14,8 @@ import CountryFlag from '../Country/CountryFlag';
 import { resolveCountryCode } from '../../utils/country';
 import AuthProviderIcon from '../Auth/AuthProviderIcon';
 import { resolveAuthProvider } from '../../utils/authProvider';
+import { useIncludeDemoContent } from '../../context/demo-view-mode-context';
+import { isDemoPlayerName } from '../../utils/tournamentDemo';
 import classes from '../Leaderboard/Leaderboard.module.css';
 
 const HOTA_RANK_LOOKUP_LIMIT = 500;
@@ -62,6 +64,7 @@ const buildRegisteredPlayers = (usersData, hotaLeaderboard) =>
         });
 
 const PlayersList = () => {
+    const includeDemo = useIncludeDemoContent();
     const [players, setPlayers] = useState([]);
     const [avatars, setAvatars] = useState({});
     const [searchTerm, setSearchTerm] = useState('');
@@ -87,7 +90,9 @@ const PlayersList = () => {
                     setHotaAvailable(false);
                 }
 
-                const registeredPlayers = buildRegisteredPlayers(usersData, hotaLeaderboard);
+                const registeredPlayers = buildRegisteredPlayers(usersData, hotaLeaderboard).filter(
+                    (player) => includeDemo || !isDemoPlayerName(player.nickname)
+                );
                 setPlayers(registeredPlayers);
 
                 const avatarResults = await Promise.all(
@@ -115,7 +120,7 @@ const PlayersList = () => {
         };
 
         loadPlayers();
-    }, []);
+    }, [includeDemo]);
 
     const filteredPlayers = useMemo(() => {
         const query = searchTerm.trim().toLowerCase();

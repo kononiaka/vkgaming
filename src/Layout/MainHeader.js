@@ -9,6 +9,7 @@ import AuthContext from '../store/auth-context';
 import logoWordmark from '../image/konoplay-logo-new-invert.png';
 import logoCrest from '../image/konoplay-crest.png';
 
+import AdminDemoViewToggle from '../components/AdminDemoViewToggle/AdminDemoViewToggle';
 import classes from './MainHeader.module.css';
 
 const pathMatches = (pathname, prefixes) =>
@@ -175,6 +176,7 @@ const MainHeader = () => {
                     </li>
 
                     <li className={classes['navLink-item-btn']}>
+                        <AdminDemoViewToggle />
                         {authCtx.isLogged && authCtx.userNickName && (
                             <div className={classes['navLink-nickname']}>
                                 <span className={classes.nicknameText}>{authCtx.userNickName}</span>

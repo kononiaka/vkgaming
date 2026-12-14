@@ -4,6 +4,7 @@ import { HeadToHeadStatsButton, HeadToHeadStatsPortal } from '../HeadToHead/Head
 import TwitchEmbed from '../LiveArena/TwitchEmbed';
 import { fetchTwitchLiveLogins } from '../../api/twitchStreams';
 import { useHeadToHeadStats } from '../../hooks/useHeadToHeadStats';
+import { useIncludeDemoContent } from '../../context/demo-view-mode-context';
 import { fetchMatchCenterMatch } from '../../utils/matchCenterData';
 import { parseMatchCenterParams } from '../../utils/matchCenterRoute';
 import { getTournamentMatchLink } from '../../utils/tournamentBracketNavigation';
@@ -52,6 +53,7 @@ const StreamPanel = ({ playerName, twitchLogin, isLive }) => {
 };
 
 const MatchCenterPage = () => {
+    const includeDemo = useIncludeDemoContent();
     const params = useParams();
     const { tournamentId, stageIndex, pairIndex } = parseMatchCenterParams(
         params.tournamentId,
@@ -81,7 +83,7 @@ const MatchCenterPage = () => {
             setNotFound(false);
 
             try {
-                const result = await fetchMatchCenterMatch(tournamentId, stageIndex, pairIndex);
+                const result = await fetchMatchCenterMatch(tournamentId, stageIndex, pairIndex, { includeDemo });
                 if (cancelled) {
                     return;
                 }
@@ -123,7 +125,7 @@ const MatchCenterPage = () => {
             cancelled = true;
             clearInterval(interval);
         };
-    }, [tournamentId, stageIndex, pairIndex]);
+    }, [includeDemo, tournamentId, stageIndex, pairIndex]);
 
     const team1Login = extractTwitchLogin(match?.team1TwitchLogin);
     const team2Login = extractTwitchLogin(match?.team2TwitchLogin);

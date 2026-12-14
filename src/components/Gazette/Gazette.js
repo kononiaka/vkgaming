@@ -16,6 +16,13 @@ import redFlagImg from '../../image/flags/red.jpg';
 import konoplayCrest from '../../image/konoplay-crest.png';
 import { getAvatar, lookForUserId } from '../../api/api';
 import AuthContext from '../../store/auth-context';
+import { useIncludeDemoContent } from '../../context/demo-view-mode-context';
+import {
+    filterGazetteFactsForLiveAudience,
+    filterGazetteIssueForLiveAudience,
+    filterGazetteIssuesForLiveAudience
+} from '../../utils/gazetteDemoFilter';
+import LiveAudienceEmptyState from '../LiveAudience/LiveAudienceEmptyState';
 import StarsComponent from '../Stars/Stars';
 import { getCastleImage } from '../../utils/castleImages';
 import {
@@ -274,6 +281,7 @@ const TOPIC_LIMIT = 8;
 
 const Gazette = ({ variant = 'home' }) => {
     const authCtx = useContext(AuthContext);
+    const includeDemo = useIncludeDemoContent();
     const isAdmin = Boolean(authCtx.isAdmin);
     const isPage = variant === 'page';
     const { issueId } = useParams();
@@ -323,26 +331,29 @@ const Gazette = ({ variant = 'home' }) => {
                     nextDraft = await fetchGazetteDraft();
                 }
                 if (!cancelled) {
-                    setPublished(current);
+                    const filteredCurrent = filterGazetteIssueForLiveAudience(current, includeDemo);
+                    const filteredFacts = filterGazetteFactsForLiveAudience(nextFacts, includeDemo);
+                    const filteredIssues = filterGazetteIssuesForLiveAudience(nextIssues, includeDemo);
+                    setPublished(filteredCurrent);
                     const usableDraft = nextDraft && !isGazetteTickerCopy(nextDraft) ? nextDraft : null;
                     setDraft(usableDraft);
-                    setFacts(nextFacts);
-                    setIssues(nextIssues);
-                    const nextUnpublished = unpublishedGazetteEvents(nextFacts, current?.eventId);
-                    const newest = recentGazetteEvents(nextFacts?.events)[0];
+                    setFacts(filteredFacts);
+                    setIssues(filteredIssues);
+                    const nextUnpublished = unpublishedGazetteEvents(filteredFacts, filteredCurrent?.eventId);
+                    const newest = recentGazetteEvents(filteredFacts?.events)[0];
                     const nextEventId =
                         newest?.eventId ||
                         usableDraft?.eventId ||
                         nextUnpublished[0]?.eventId ||
-                        nextFacts?.events?.[0]?.eventId ||
+                        filteredFacts?.events?.[0]?.eventId ||
                         '';
                     setSelectedEventId(nextEventId);
-                    const preview = nextEventId ? previewGazetteIssue(nextFacts, nextEventId) : null;
+                    const preview = nextEventId ? previewGazetteIssue(filteredFacts, nextEventId) : null;
                     const draftIsNewest = Boolean(usableDraft?.eventId && usableDraft.eventId === nextEventId);
                     const issue =
                         (draftIsNewest ? usableDraft : null) ||
                         (preview && preview.story !== 'idle' ? preview : null) ||
-                        (current && !isGazetteTickerCopy(current) ? current : null);
+                        (filteredCurrent && !isGazetteTickerCopy(filteredCurrent) ? filteredCurrent : null);
                     setHeadline(issue?.headline || '');
                     setBody(issue?.body || '');
                     if (!draftIsNewest && preview && preview.story !== 'idle') {
@@ -367,7 +378,7 @@ const Gazette = ({ variant = 'home' }) => {
         return () => {
             cancelled = true;
         };
-    }, [isAdmin, isPage]);
+    }, [includeDemo, isAdmin, isPage]);
 
     const applyIssue = (issue, asDraft) => {
         if (asDraft) {
@@ -605,6 +616,8 @@ const Gazette = ({ variant = 'home' }) => {
                                 </Link>
                             ) : null}
                         </>
+                    ) : !isPage ? (
+                        <LiveAudienceEmptyState variant="gazette-home" />
                     ) : (
                         <p className={classes.empty}>
                             {isAdmin

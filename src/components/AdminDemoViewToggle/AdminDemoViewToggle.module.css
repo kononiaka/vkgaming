@@ -1,0 +1,40 @@
+.toggle {
+    display: inline-flex;
+    align-items: stretch;
+    border: 1px solid rgba(212, 168, 75, 0.45);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background: var(--panel-wood-raised);
+    box-shadow: var(--shadow-inset-wood);
+    flex-shrink: 0;
+}
+
+.segment {
+    margin: 0;
+    padding: 0.35rem 0.65rem;
+    border: none;
+    background: transparent;
+    color: var(--color-text-muted, rgba(240, 230, 210, 0.75));
+    font-family: var(--font-nav);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+        background 0.15s ease,
+        color 0.15s ease;
+}
+
+.segment + .segment {
+    border-left: 1px solid rgba(212, 168, 75, 0.35);
+}
+
+.segment:hover {
+    color: var(--color-gold);
+}
+
+.segmentActive {
+    background: rgba(212, 168, 75, 0.18);
+    color: var(--color-gold);
+}

@@ -97,6 +97,12 @@ function createHomm3TournamentHandlerFactory(db, resolveDbUserId) {
         tournament.createdBy = createdByNickname || tournament.createdBy || null;
         tournament.createdByServer = true;
 
+        if (isAdmin && tournamentInput.isDemoCup === true) {
+            tournament.isDemoCup = true;
+        } else {
+            delete tournament.isDemoCup;
+        }
+
         const entitlementConfig = normalizeTournamentEntitlementConfig({
             maxPlayers: tournament.maxPlayers,
             type: tournament.type,

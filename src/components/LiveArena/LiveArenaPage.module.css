@@ -1,3 +1,9 @@
+.emptyPanel {
+    margin-top: 1rem;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
 .page {
     max-width: 1100px;
     margin: 0 auto;

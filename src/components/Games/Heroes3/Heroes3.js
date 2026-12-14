@@ -1,5 +1,7 @@
 import { FIREBASE_DATABASE_URL } from '../../../config/firebase';
 import { useContext, useEffect, useMemo, useState } from 'react';
+import { useIncludeDemoContent } from '../../../context/demo-view-mode-context';
+import { isDemoMatchRecord } from '../../../utils/tournamentDemo';
 
 import AuthContext from '../../../store/auth-context';
 import { useAddGame } from '../../../store/add-game-context';
@@ -17,6 +19,7 @@ import { CASTLE_CANONICAL } from '../../../utils/tournamentMetaStats';
 import classes from './Heroes3.module.css';
 
 const Heroes3Games = () => {
+    const includeDemo = useIncludeDemoContent();
     const authCtx = useContext(AuthContext);
     const { openAddGame } = useAddGame();
     let [games, setGames] = useState([]);
@@ -66,8 +69,15 @@ const Heroes3Games = () => {
         fetchGamesList();
     }, []);
 
-    const tournamentGames = games.filter(
-        (game) => typeof game.tournamentName === 'string' && game.tournamentName.trim() !== ''
+    const tournamentGames = useMemo(
+        () =>
+            games.filter((game) => {
+                if (typeof game.tournamentName !== 'string' || game.tournamentName.trim() === '') {
+                    return false;
+                }
+                return includeDemo || !isDemoMatchRecord(game, tournamentsData);
+            }),
+        [games, includeDemo, tournamentsData]
     );
 
     const uniqueTournamentNames = useMemo(() => {

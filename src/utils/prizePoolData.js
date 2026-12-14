@@ -1,6 +1,7 @@
 import { FIREBASE_DATABASE_URL } from '../config/firebase';
 import { fetchMatcherinoBountyByUrl, getTournamentMatcherinoUrl } from './matcherino';
 import { isPlayerVisibleTournament } from './tournamentVisibility';
+import { filterSupporterRowsForLiveAudience, isDemoTournament } from './tournamentDemo';
 
 export const PUBLIC_DONATION_POOL_SHARE = 0.9;
 export const HOST_SEED_POOL_SHARE = 0.95;
@@ -171,26 +172,33 @@ export const formatSupporterRowsForUi = (rows = [], { limit = 8 } = {}) =>
         whenLabel: formatSupporterWhenLabel(row.at)
     }));
 
-export const resolveTournamentSupporterRows = (tournament, matcherinoLive = null, { limit = 8 } = {}) => {
+export const resolveTournamentSupporterRows = (
+    tournament,
+    matcherinoLive = null,
+    { limit = 8, includeDemo = true } = {}
+) => {
+    let rows;
     if (matcherinoLive?.ok && matcherinoLive.supporters?.length) {
-        return matcherinoLive.supporters;
+        rows = matcherinoLive.supporters;
+    } else {
+        const manual = normalizeManualSupporters(tournament);
+        if (manual.length) {
+            rows = manual;
+        } else {
+            rows = getPrizePoolHistoryEntries(tournament, { limit }).map((entry) => ({
+                id: entry.id,
+                nickname: entry.detail,
+                amountUsd: entry.amountUsd,
+                message: '',
+                at: entry.at
+            }));
+        }
     }
-
-    const manual = normalizeManualSupporters(tournament);
-    if (manual.length) {
-        return manual;
-    }
-
-    return getPrizePoolHistoryEntries(tournament, { limit }).map((entry) => ({
-        id: entry.id,
-        nickname: entry.detail,
-        amountUsd: entry.amountUsd,
-        message: '',
-        at: entry.at
-    }));
+    return filterSupporterRowsForLiveAudience(rows, includeDemo).slice(0, limit);
 };
 
-export const buildPrizePoolEntryFromSources = (tournament, id, matcherinoLive = null) => {
+export const buildPrizePoolEntryFromSources = (tournament, id, matcherinoLive = null, options = {}) => {
+    const { includeDemo = true } = options;
     const matcherinoLinked = Boolean(matcherinoLive?.ok);
     const goalUsd =
         matcherinoLinked && Number(matcherinoLive.goalUsd) > 0
@@ -198,7 +206,7 @@ export const buildPrizePoolEntryFromSources = (tournament, id, matcherinoLive = 
             : getTournamentFundingGoalUsd(tournament);
     const collected = getTournamentPrizePoolBalanceUsd(tournament, matcherinoLive);
     const status = tournament?.status;
-    const supporterRows = resolveTournamentSupporterRows(tournament, matcherinoLive, { limit: 8 });
+    const supporterRows = resolveTournamentSupporterRows(tournament, matcherinoLive, { limit: 8, includeDemo });
     const recentFunding = formatSupporterRowsForUi(supporterRows, { limit: 8 });
     const progressPct =
         matcherinoLinked && goalUsd > 0
@@ -259,11 +267,11 @@ export const enrichPrizePoolEntriesWithMatcherino = async (entries, tournamentsB
 
             const matcherinoUrl = getTournamentMatcherinoUrl(tournament);
             if (!matcherinoUrl) {
-                return buildPrizePoolEntryFromSources(tournament, entry.id, null);
+                return buildPrizePoolEntryFromSources(tournament, entry.id, null, options);
             }
 
             const live = await loadMatcherinoLive(matcherinoUrl);
-            return buildPrizePoolEntryFromSources(tournament, entry.id, live);
+            return buildPrizePoolEntryFromSources(tournament, entry.id, live, options);
         })
     );
 };
@@ -466,9 +474,10 @@ const prizePoolEntrySort = (a, b) => {
     return a.name.localeCompare(b.name);
 };
 
-export const buildPrizePoolEntries = (tournamentsById = {}) =>
+export const buildPrizePoolEntries = (tournamentsById = {}, { includeDemo = true } = {}) =>
     Object.entries(tournamentsById)
         .filter(([, tournament]) => isActivePrizePoolTournament(tournament))
+        .filter(([id, tournament]) => includeDemo || !isDemoTournament(tournament, id))
         .map(([id, tournament]) => buildPrizePoolEntry(tournament, id))
         .sort(prizePoolEntrySort);
 
@@ -522,6 +531,6 @@ export const fetchLiveTournamentPrizePools = async (options = {}) => {
         return [];
     }
 
-    const entries = buildPrizePoolEntries(tournaments);
+    const entries = buildPrizePoolEntries(tournaments, options);
     return enrichPrizePoolEntriesWithMatcherino(entries, tournaments, options);
 };

@@ -5,6 +5,7 @@ import App from './App';
 import 'flag-icons/css/flag-icons.min.css';
 import './index.css';
 import { AuthContextProvider } from './store/auth-context';
+import { DemoViewModeProvider } from './context/demo-view-mode-context';
 import { shouldHandleOAuthCallback } from './utils/appBasePath';
 
 const ensureHashRoute = () => {
@@ -23,8 +24,10 @@ const root = ReactDOM.createRoot(document.getElementById('root'));
 
 root.render(
     <AuthContextProvider>
-        <HashRouter>
-            <App />
-        </HashRouter>
+        <DemoViewModeProvider>
+            <HashRouter>
+                <App />
+            </HashRouter>
+        </DemoViewModeProvider>
     </AuthContextProvider>
 );

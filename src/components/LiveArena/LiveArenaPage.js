@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useIncludeDemoContent } from '../../context/demo-view-mode-context';
+import LiveAudienceEmptyState from '../LiveAudience/LiveAudienceEmptyState';
 
 import { Link } from 'react-router-dom';
 
@@ -90,6 +92,7 @@ const getCastleImage = (castleName) => {
 const getMatchKey = (match) => `${match.tournamentId}-${match.stageIndex}-${match.pairIndex}-${match.gameNumber || 0}`;
 
 const LiveArenaPage = () => {
+    const includeDemo = useIncludeDemoContent();
     const [liveGames, setLiveGames] = useState([]);
 
     const [upcomingMatches, setUpcomingMatches] = useState([]);
@@ -108,7 +111,7 @@ const LiveArenaPage = () => {
 
             try {
                 const [matchCenterResult, historyResponse] = await Promise.all([
-                    fetchMatchCenterMatches(),
+                    fetchMatchCenterMatches({ includeDemo }),
 
                     fetch(`${FIREBASE_DATABASE_URL}/games/heroes3.json`)
                 ]);
@@ -159,7 +162,7 @@ const LiveArenaPage = () => {
             cancelled = true;
             clearInterval(interval);
         };
-    }, []);
+    }, [includeDemo]);
 
     const featuredMatch = useMemo(() => {
         const onAirLive = liveGames.find((match) => {
@@ -325,6 +328,9 @@ const LiveArenaPage = () => {
                         )}
 
                         {featuredCard && <div className={classes.featuredCardWrap}>{featuredCard}</div>}
+                        {!featuredCard && !loading && liveGames.length === 0 && upcomingMatches.length === 0 ? (
+                            <LiveAudienceEmptyState variant="live-arena" className={classes.emptyPanel} />
+                        ) : null}
                     </div>
 
                     <div className={classes.section}>
@@ -332,7 +338,7 @@ const LiveArenaPage = () => {
 
                         {otherLiveGames.length === 0 ? (
                             liveGames.length === 0 ? (
-                                <p className={classes.empty}>No live games in progress right now.</p>
+                                <LiveAudienceEmptyState variant="match-center" />
                             ) : (
                                 <div className={classes.featuredMapPanel}>
                                     <p className={classes.featuredMapPanelTitle}>Featured series</p>
@@ -369,17 +375,7 @@ const LiveArenaPage = () => {
                         <h2 className={classes.sectionTitle}>Upcoming fixtures</h2>
 
                         {upcomingMatches.length === 0 ? (
-                            <div className={classes.emptyStateBlock}>
-                                <p className={classes.empty}>No scheduled bracket matches in active cups.</p>
-                                <Link to="/tournaments/homm3?status=started" className={classes.emptyActionLink}>
-                                    Browse active tournaments
-                                </Link>
-                                {featuredBracketLink ? (
-                                    <Link to={featuredBracketLink} className={classes.emptyActionLink}>
-                                        Open featured cup bracket
-                                    </Link>
-                                ) : null}
-                            </div>
+                            <LiveAudienceEmptyState variant="match-center" />
                         ) : (
                             <div className={classes.matchCardGrid}>
                                 {upcomingMatches.map((match) =>
