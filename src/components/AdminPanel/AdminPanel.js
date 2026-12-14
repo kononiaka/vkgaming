@@ -134,15 +134,23 @@ const AdminPanel = () => {
     if (loading) {
         return (
             <div className={classes.container}>
-                <p>Loading users...</p>
+                <p className={classes.loading}>Loading users…</p>
             </div>
         );
     }
 
     return (
         <div className={classes.container}>
-            <h1>👑 Admin Panel</h1>
-            <p className={classes.subtitle}>Manage user permissions and admin roles</p>
+            <header className={classes.headerBlock}>
+                <p className={classes.eyebrow}>Site administration</p>
+                <h1 className={classes.title}>
+                    <span className={classes.titleIcon} aria-hidden>
+                        ★
+                    </span>
+                    Admin panel
+                </h1>
+                <p className={classes.subtitle}>Manage user permissions and admin roles</p>
+            </header>
 
             <section className={classes.adminTools}>
                 <h2 className={classes.adminToolsTitle}>Quick actions</h2>

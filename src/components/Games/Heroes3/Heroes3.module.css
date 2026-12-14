@@ -358,17 +358,29 @@
     display: inline-flex;
     align-items: center;
     gap: 0.2rem;
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     font-variant-numeric: tabular-nums;
     border-radius: var(--radius-sm);
     padding: 0.12rem 0.4rem;
     white-space: nowrap;
 }
 
-.statChipGold {
-    color: #9fd4ff;
-    background: rgba(0, 120, 200, 0.14);
-    border: 1px solid rgba(100, 180, 255, 0.25);
+.statChipGoldPositive {
+    color: var(--color-teal);
+    background: rgba(61, 220, 106, 0.12);
+    border: 1px solid rgba(61, 220, 106, 0.32);
+}
+
+.statChipGoldNegative {
+    color: var(--color-copper);
+    background: rgba(226, 91, 74, 0.14);
+    border: 1px solid rgba(226, 91, 74, 0.35);
+}
+
+.statChipGoldNeutral {
+    color: var(--color-text-muted);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .statChipRestart {
@@ -531,12 +543,19 @@
     gap: 0.35rem;
 }
 
-.sideColor {
-    font-size: 0.65rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--color-text-dim);
+.sideFlag {
+    width: 1rem;
+    height: 1rem;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+.sideFlagRed {
+    filter: drop-shadow(0 0 2px rgba(200, 60, 60, 0.45));
+}
+
+.sideFlagBlue {
+    filter: drop-shadow(0 0 2px rgba(60, 100, 180, 0.45));
 }
 
 .castleBadge {

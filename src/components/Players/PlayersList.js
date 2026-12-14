@@ -12,6 +12,8 @@ import { fetchHotaLeaderboard, findHotaLeaderboardRank } from '../../api/hotaMet
 import StarsComponent from '../Stars/Stars';
 import CountryFlag from '../Country/CountryFlag';
 import { resolveCountryCode } from '../../utils/country';
+import AuthProviderIcon from '../Auth/AuthProviderIcon';
+import { resolveAuthProvider } from '../../utils/authProvider';
 import classes from '../Leaderboard/Leaderboard.module.css';
 
 const HOTA_RANK_LOOKUP_LIMIT = 500;
@@ -30,6 +32,7 @@ const buildRegisteredPlayers = (usersData, hotaLeaderboard) =>
                 id,
                 nickname,
                 countryCode: resolveCountryCode(user),
+                authProvider: resolveAuthProvider(user),
                 cupRating: getKonoplayLatestRating(user),
                 cupGames: user.gamesPlayed?.heroes3?.total ?? 0,
                 hotaRank,
@@ -127,8 +130,9 @@ const PlayersList = () => {
         <div className={`${classes.leaderboard} data-page`}>
             <h2 className={classes.pageTitle}>Players</h2>
             <p className={classes.pageSubtitle}>
-                Registered Konoplay members — search by lobby nickname and open a profile for cups, stats, and social
-                links. Global HotA rankings live on the <Link to="/leaderboard">Leaderboard</Link>.
+                Registered Konoplay members — Twitch or YouTube icons show how each account signed in (for platform
+                cups). Search by lobby nickname or open a profile for stats and public links. HotA ranks on the{' '}
+                <Link to="/leaderboard">Leaderboard</Link>.
             </p>
 
             <div className={classes.searchWrapper}>
@@ -181,17 +185,20 @@ const PlayersList = () => {
                                 {filteredPlayers.map((player) => (
                                     <tr key={player.id}>
                                         <td>
-                                            <NavLink to={`/players/${player.id}`} className={classes.playerLink}>
-                                                <CountryFlag code={player.countryCode} />
-                                                {avatars[player.id] && (
-                                                    <img
-                                                        src={avatars[player.id]}
-                                                        alt={player.nickname}
-                                                        className={classes.playerAvatar}
-                                                    />
-                                                )}
-                                                {player.nickname}
-                                            </NavLink>
+                                            <div className={classes.playerLinkRow}>
+                                                <NavLink to={`/players/${player.id}`} className={classes.playerLink}>
+                                                    <CountryFlag code={player.countryCode} />
+                                                    {avatars[player.id] && (
+                                                        <img
+                                                            src={avatars[player.id]}
+                                                            alt={player.nickname}
+                                                            className={classes.playerAvatar}
+                                                        />
+                                                    )}
+                                                    {player.nickname}
+                                                </NavLink>
+                                                <AuthProviderIcon provider={player.authProvider} size={14} />
+                                            </div>
                                         </td>
                                         <td>{player.hotaRankLabel}</td>
                                         <td>{player.cupRating > 0 ? player.cupRating : '—'}</td>

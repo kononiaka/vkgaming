@@ -5,12 +5,17 @@ import {
     buildMatchLogRowTags,
     formatMatchLogGameType,
     formatMatchLogListDate,
-    formatMatchLogSideColor,
     getMatchLogRowCastles,
     getMatchLogRowColors,
+    getMatchLogRowPlayerStats,
     isMatchLogWinner,
     namesMatch
 } from '../../../utils/matchLogDetails';
+import {
+    getHomm3SideFlagAlt,
+    getHomm3SideFlagSrc,
+    normalizeHomm3SideColor
+} from '../../../utils/homm3SideFlags';
 import classes from './Heroes3.module.css';
 
 const formatScoreDisplay = (score) => {
@@ -19,6 +24,56 @@ const formatScoreDisplay = (score) => {
     }
     return String(score).replace(/-/g, ' – ').trim();
 };
+
+const SideFlag = ({ color }) => {
+    const src = getHomm3SideFlagSrc(color);
+    if (!src) {
+        return null;
+    }
+    const normalized = normalizeHomm3SideColor(color);
+    return (
+        <img
+            src={src}
+            alt={getHomm3SideFlagAlt(color)}
+            className={`${classes.sideFlag} ${normalized === 'red' ? classes.sideFlagRed : classes.sideFlagBlue}`}
+        />
+    );
+};
+
+const goldChipToneClass = (formattedGold) => {
+    const value = String(formattedGold || '').trim();
+    if (value.startsWith('+')) {
+        return classes.statChipGoldPositive;
+    }
+    if (value.startsWith('−') || value.startsWith('-')) {
+        return classes.statChipGoldNegative;
+    }
+    return classes.statChipGoldNeutral;
+};
+
+const PlayerStatChips = ({ gold, restarts }) => (
+    <>
+        {gold ? (
+            <span
+                className={`${classes.statChipGold} ${goldChipToneClass(gold)}`}
+                title="Gold bid"
+            >
+                <span className={classes.statIcon} aria-hidden="true">
+                    ⌁
+                </span>
+                {gold}
+            </span>
+        ) : null}
+        {restarts ? (
+            <span className={classes.statChipRestart} title="Restarts">
+                <span className={classes.statIcon} aria-hidden="true">
+                    ↻
+                </span>
+                {restarts}
+            </span>
+        ) : null}
+    </>
+);
 
 const CastleBadge = ({ castle }) => {
     if (!castle) {
@@ -35,7 +90,7 @@ const CastleBadge = ({ castle }) => {
     );
 };
 
-const PlayerCell = ({ className = '', name, castle, sideColor, isWinner }) => (
+const PlayerCell = ({ className = '', name, castle, sideColor: sideColorRaw, gold, restarts, isWinner }) => (
     <div className={`${classes.rowPlayer} ${className} ${isWinner ? classes.rowPlayerWinner : ''}`}>
         <div className={classes.rowPlayerMain}>
             <span className={classes.rowPlayerName}>{name || '—'}</span>
@@ -46,34 +101,20 @@ const PlayerCell = ({ className = '', name, castle, sideColor, isWinner }) => (
             ) : null}
         </div>
         <div className={classes.rowPlayerMeta}>
-            {sideColor ? <span className={classes.sideColor}>{sideColor}</span> : null}
+            <PlayerStatChips gold={gold} restarts={restarts} />
+            <SideFlag color={sideColorRaw} />
             <CastleBadge castle={castle} />
         </div>
     </div>
 );
 
-const MapPlayerSide = ({ name, castle, sideColor, gold, restarts, isWinner, align = 'left' }) => (
+const MapPlayerSide = ({ name, castle, sideColor: sideColorRaw, gold, restarts, isWinner, align = 'left' }) => (
     <div className={`${classes.mapSide} ${align === 'right' ? classes.mapSideRight : ''}`}>
         <div className={classes.mapSideStats}>
-            {gold ? (
-                <span className={classes.statChipGold} title="Gold bid">
-                    <span className={classes.statIcon} aria-hidden="true">
-                        ⌁
-                    </span>
-                    {gold}
-                </span>
-            ) : null}
-            {restarts ? (
-                <span className={classes.statChipRestart} title="Restarts">
-                    <span className={classes.statIcon} aria-hidden="true">
-                        ↻
-                    </span>
-                    {restarts}
-                </span>
-            ) : null}
+            <PlayerStatChips gold={gold} restarts={restarts} />
         </div>
         <CastleBadge castle={castle} />
-        {sideColor ? <span className={classes.sideColor}>{sideColor}</span> : null}
+        <SideFlag color={sideColorRaw} />
         <span className={`${classes.mapSideName} ${isWinner ? classes.mapSideWinner : ''}`}>
             {name}
             {isWinner ? <span className={classes.winMark}> ★</span> : null}
@@ -89,6 +130,7 @@ const MatchLogRow = ({ game, onSelect }) => {
     const seriesLabel = formatMatchLogGameType(game.gameType);
     const { castle1, castle2 } = getMatchLogRowCastles(game);
     const { color1, color2 } = getMatchLogRowColors(game);
+    const { gold1, gold2, restart1, restart2 } = getMatchLogRowPlayerStats(game);
     const tags = buildMatchLogRowTags(game);
     const player1Won = isMatchLogWinner(game, game.opponent1);
     const player2Won = isMatchLogWinner(game, game.opponent2);
@@ -119,7 +161,9 @@ const MatchLogRow = ({ game, onSelect }) => {
                     className={classes.rowPlayerOne}
                     name={game.opponent1}
                     castle={castle1}
-                    sideColor={formatMatchLogSideColor(color1)}
+                    sideColor={color1}
+                    gold={gold1}
+                    restarts={restart1}
                     isWinner={player1Won}
                 />
 
@@ -129,7 +173,9 @@ const MatchLogRow = ({ game, onSelect }) => {
                     className={classes.rowPlayerTwo}
                     name={game.opponent2}
                     castle={castle2}
-                    sideColor={formatMatchLogSideColor(color2)}
+                    sideColor={color2}
+                    gold={gold2}
+                    restarts={restart2}
                     isWinner={player2Won}
                 />
 
@@ -174,7 +220,7 @@ const MatchLogRow = ({ game, onSelect }) => {
                                 <MapPlayerSide
                                     name={game.opponent1}
                                     castle={map.castle1}
-                                    sideColor={formatMatchLogSideColor(map.color1)}
+                                    sideColor={map.color1}
                                     gold={map.gold1}
                                     restarts={map.restart1}
                                     isWinner={namesMatch(map.mapWinner, game.opponent1)}
@@ -184,7 +230,7 @@ const MatchLogRow = ({ game, onSelect }) => {
                                     align="right"
                                     name={game.opponent2}
                                     castle={map.castle2}
-                                    sideColor={formatMatchLogSideColor(map.color2)}
+                                    sideColor={map.color2}
                                     gold={map.gold2}
                                     restarts={map.restart2}
                                     isWinner={namesMatch(map.mapWinner, game.opponent2)}

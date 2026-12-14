@@ -1188,6 +1188,14 @@
     flex-shrink: 0;
 }
 
+.tournamentOrganizer {
+    margin: 0.35rem 0 0;
+    width: 100%;
+    flex-basis: 100%;
+    font-size: 0.88rem;
+    color: var(--color-text-muted);
+}
+
 .tournamentFullPageBody {
     max-width: 1600px;
     margin: 0 auto;

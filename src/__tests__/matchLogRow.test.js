@@ -16,7 +16,18 @@ describe('MatchLogRow', () => {
                 opponent2Castle: 'Fortress-Болото',
                 score: '2-0',
                 winner: 'Alice',
-                games: [{ color1: 'red', color2: 'blue', castle1: 'Cove', castle2: 'Fortress' }]
+                games: [
+                    {
+                        color1: 'red',
+                        color2: 'blue',
+                        castle1: 'Cove',
+                        castle2: 'Fortress',
+                        gold1: 900,
+                        gold2: -2100,
+                        restart1_111: 1,
+                        restart2_111: 2
+                    }
+                ]
             },
             'row-1'
         );
@@ -29,8 +40,12 @@ describe('MatchLogRow', () => {
         expect(screen.getByText('THIRD PLACE')).toBeInTheDocument();
         expect(screen.getByText('Cove')).toBeInTheDocument();
         expect(screen.getByText('Fortress')).toBeInTheDocument();
-        expect(screen.getByText('Red')).toBeInTheDocument();
-        expect(screen.getByText('Blue')).toBeInTheDocument();
+        expect(screen.getByAltText('Red flag')).toBeInTheDocument();
+        expect(screen.getByAltText('Blue flag')).toBeInTheDocument();
+        expect(screen.getByText('+900')).toBeInTheDocument();
+        expect(screen.getByText('−2,100')).toBeInTheDocument();
+        expect(screen.getByText('1×1.11')).toBeInTheDocument();
+        expect(screen.getByText('2×1.11')).toBeInTheDocument();
         expect(screen.queryByText(/Winner:/i)).not.toBeInTheDocument();
     });
 
@@ -58,10 +73,9 @@ describe('MatchLogRow', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Expand maps' }));
 
-        expect(screen.getByText('+900')).toBeInTheDocument();
-        expect(screen.getByText('−2,100')).toBeInTheDocument();
-        expect(screen.getByText('1×1.11')).toBeInTheDocument();
-        expect(screen.getByText('2×1.11')).toBeInTheDocument();
+        expect(screen.getAllByText('+900').length).toBeGreaterThanOrEqual(2);
+        expect(screen.getAllByText('−2,100').length).toBeGreaterThanOrEqual(2);
+        expect(screen.getByRole('button', { name: 'View match details' })).toBeInTheDocument();
     });
 
     test('renders without optional analytics fields', () => {

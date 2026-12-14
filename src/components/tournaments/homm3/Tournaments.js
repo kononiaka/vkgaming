@@ -80,6 +80,7 @@ import {
 import { getTournamentEntryStars, refreshAndFreezeTournamentStars } from '../../../utils/playerStars';
 import { parseTournamentHubTab, setTournamentHubTabParam } from '../../../utils/tournamentHub';
 import TournamentHub from './TournamentHub/TournamentHub';
+import HostOrganizerBadge from '../../billing/HostOrganizerBadge';
 import {
     calculateSwissTotalRounds,
     createSwissRoundDeadline,
@@ -113,6 +114,7 @@ import {
     HOTA_RATING_LEADERBOARD_LIMIT,
     resolveLobbyNicknameForRating
 } from '../../../utils/tournamentMinRating';
+import { getPlatformCupRegistrationBlockMessage } from '../../../utils/platformCup';
 
 const ADMIN_ONLY_TOURNAMENT_FILTERS = new Set(['registrationFinished', 'live', 'draft']);
 
@@ -822,38 +824,46 @@ const TournamentList = () => {
             const isSelfRegistration =
                 !!authCtx.userNickName && matchedNickname.toLowerCase() === authCtx.userNickName.toLowerCase();
 
-            if (!options.isAdminManagedAdd && isSelfRegistration && getTournamentMinRating(tournamentData)) {
-                if (hotaRatingLeaderboard === null) {
-                    authCtx.setNotificationShown(
-                        true,
-                        'HotA Meta rating data is still loading. Please try again in a moment.',
-                        'warning',
-                        5
-                    );
+            if (!options.isAdminManagedAdd && isSelfRegistration) {
+                const platformBlock = getPlatformCupRegistrationBlockMessage(tournamentData, data, {});
+                if (platformBlock) {
+                    authCtx.setNotificationShown(true, platformBlock, 'error', 8);
                     return;
                 }
 
-                const eligibility = evaluateTournamentRatingEligibility(
-                    tournamentData,
-                    lobbyNickname,
-                    hotaRatingLeaderboard
-                );
+                if (getTournamentMinRating(tournamentData)) {
+                    if (hotaRatingLeaderboard === null) {
+                        authCtx.setNotificationShown(
+                            true,
+                            'HotA Meta rating data is still loading. Please try again in a moment.',
+                            'warning',
+                            5
+                        );
+                        return;
+                    }
 
-                if (!canSelfRegisterWithMinRating(eligibility, tournamentData)) {
-                    authCtx.setNotificationShown(
-                        true,
-                        getSelfRegistrationBlockMessage(eligibility) ||
-                            'You do not meet the minimum rating requirement for this cup.',
-                        'error',
-                        8
+                    const eligibility = evaluateTournamentRatingEligibility(
+                        tournamentData,
+                        lobbyNickname,
+                        hotaRatingLeaderboard
                     );
-                    return;
-                }
 
-                if (eligibility.kind === 'eligible') {
-                    userData.hotaRatingAtRegistration = eligibility.rating;
-                } else if (eligibility.kind === 'unranked') {
-                    userData.ratingUnverified = true;
+                    if (!canSelfRegisterWithMinRating(eligibility, tournamentData)) {
+                        authCtx.setNotificationShown(
+                            true,
+                            getSelfRegistrationBlockMessage(eligibility) ||
+                                'You do not meet the minimum rating requirement for this cup.',
+                            'error',
+                            8
+                        );
+                        return;
+                    }
+
+                    if (eligibility.kind === 'eligible') {
+                        userData.hotaRatingAtRegistration = eligibility.rating;
+                    } else if (eligibility.kind === 'unranked') {
+                        userData.ratingUnverified = true;
+                    }
                 }
             }
 
@@ -3208,6 +3218,15 @@ const TournamentList = () => {
                         >
                             {activeTournament.status}
                         </span>
+                        {activeTournament.createdBy ? (
+                            <p className={classes.tournamentOrganizer}>
+                                Organizer: {activeTournament.createdBy}
+                                <HostOrganizerBadge
+                                    hostPlanTier={activeTournament.hostPlanTier}
+                                    isTournamentOrganizer
+                                />
+                            </p>
+                        ) : null}
                     </div>
                 </div>
                 <div className={classes.tournamentFullPageBody}>

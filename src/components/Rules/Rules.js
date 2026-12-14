@@ -5,7 +5,8 @@ import classes from './Rules.module.css';
 const rules = [
     {
         title: 'Registration',
-        body: 'Create an account and set your profile nickname to match your in-game lobby name. One account per player.'
+        body:
+            'Sign in with Twitch or YouTube, set your profile nickname to match your in-game lobby name, and use one Konoplay account per person. Rosters and player lists may show a small icon for the platform you used to sign in (not your public stream links).'
     },
     {
         title: 'Reporting results',
@@ -38,7 +39,13 @@ const rules = [
     },
     {
         title: 'Streams',
-        body: 'Streaming is encouraged. VOD links may be added to match reports in a future update.'
+        body:
+            'Streaming is encouraged. VOD links may be added to match reports in a future update. On platform-themed cups, streaming on the platform you signed in with is encouraged when you can.'
+    },
+    {
+        title: 'Platform cups',
+        body:
+            'Some cups are advertised as Twitch vs YouTube (or one platform only). The tournament description is the source of truth. Register only if your Konoplay login platform matches the side you are playing for. Using a different provider or a second account to join the wrong side may lead to removal by the organizer. Side rules are enforced by organizers until automated checks exist on the site.'
     },
     {
         title: 'Country flags',
@@ -70,7 +77,8 @@ const Rules = () => (
         <header className={classes.pageHeader}>
             <h1 className={classes.pageTitle}>Cup rules</h1>
             <p className={classes.pageSubtitle}>
-                Short rules for Konoplay knockout cups. Full season ladder rules may differ in future seasons.
+                Short rules for Konoplay knockout cups. Special cups may add details in the tournament description. Full
+                season ladder rules may differ in future seasons.
             </p>
         </header>
 

@@ -105,6 +105,24 @@ describe('production readiness — codebase wiring', () => {
     test('database rules file exists for RTDB deploy', () => {
         expect(fs.existsSync(path.join(process.cwd(), 'database.rules.json'))).toBe(true);
     });
+
+    test('host SaaS billing (Polar) is wired in app and functions', () => {
+        const functionsSource = readRepoFile('functions/index.js');
+        const rulesSource = readRepoFile('database.rules.json');
+        const envExample = readRepoFile('.env.example');
+
+        expect(fs.existsSync(path.join(process.cwd(), 'src/config/hostPlans.js'))).toBe(true);
+        expect(fs.existsSync(path.join(process.cwd(), 'src/config/polar.js'))).toBe(true);
+        expect(fs.existsSync(path.join(process.cwd(), 'src/api/hostEntitlements.js'))).toBe(true);
+        expect(fs.existsSync(path.join(process.cwd(), 'src/components/billing/HostPlanModal.js'))).toBe(true);
+        expect(functionsSource).toMatch(/exports\.polarWebhook/);
+        expect(functionsSource).toMatch(/exports\.createHomm3Tournament/);
+        expect(rulesSource).toMatch(/entitlements/);
+        expect(rulesSource).toMatch(/"isAdmin"/);
+        expect(envExample).toMatch(/REACT_APP_POLAR_CHECKOUT_STANDARD_10/);
+        expect(fs.existsSync(path.join(process.cwd(), 'functions/hostPlansCore.js'))).toBe(true);
+        expect(fs.existsSync(path.join(process.cwd(), 'functions/createHomm3TournamentCore.js'))).toBe(true);
+    });
 });
 
 describe('production readiness — runtime config shape', () => {

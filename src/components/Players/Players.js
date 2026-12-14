@@ -1,5 +1,9 @@
 import { FIREBASE_DATABASE_URL } from '../../config/firebase';
 import { useEffect, useState } from 'react';
+import { fetchUserEntitlements } from '../../api/hostEntitlements';
+import { getFirebaseUid } from '../../api/authFetch';
+import HostOrganizerBadge from '../billing/HostOrganizerBadge';
+import AuthProviderIcon from '../Auth/AuthProviderIcon';
 import { useParams } from 'react-router-dom';
 import { Line } from 'react-chartjs-2';
 import {
@@ -70,6 +74,7 @@ export const PlayerProfileContent = ({
     subtitle = 'Public profile with social links, current standing, and season performance.',
     loadingMessage = 'Loading player details...',
     settingsSlot = null,
+    profileActionsSlot = null,
     avatarRefreshKey = 0,
     upcomingMatchesTitle = 'Upcoming matches',
     attendedTournamentsTitle = 'Tournaments attended',
@@ -97,6 +102,7 @@ export const PlayerProfileContent = ({
     const [profileSiteStars, setProfileSiteStars] = useState(null);
     const [upcomingMatches, setUpcomingMatches] = useState([]);
     const [attendedTournaments, setAttendedTournaments] = useState([]);
+    const [hostEntitlements, setHostEntitlements] = useState(null);
 
     useEffect(() => {
         if (!player?.enteredNickname) {
@@ -229,6 +235,31 @@ export const PlayerProfileContent = ({
         }, 3000);
 
         return () => clearInterval(pollPlayerData);
+    }, [playerId]);
+
+    useEffect(() => {
+        const uid = getFirebaseUid();
+        if (!playerId || !uid || playerId !== uid) {
+            setHostEntitlements(null);
+            return;
+        }
+
+        let cancelled = false;
+        fetchUserEntitlements(uid)
+            .then((data) => {
+                if (!cancelled) {
+                    setHostEntitlements(data);
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setHostEntitlements(null);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
     }, [playerId]);
 
     useEffect(() => {
@@ -675,7 +706,9 @@ export const PlayerProfileContent = ({
     const publicLinks = buildPublicLinks(player);
 
     return (
-        <div className={classes.playerContainer}>
+        <div
+            className={`${classes.playerContainer}${settingsSlot ? ` ${classes.playerContainerOwner}` : ''}`}
+        >
             {player ? (
                 <>
                     <h2 className={classes.header}>{title}</h2>
@@ -714,6 +747,8 @@ export const PlayerProfileContent = ({
                                             />
                                         )}
                                         {player.enteredNickname}
+                                        <AuthProviderIcon user={player} size={16} />
+                                        {settingsSlot ? <HostOrganizerBadge entitlements={hostEntitlements} /> : null}
                                     </p>
                                     {settingsSlot ? (
                                         <LobbyNicknameField
@@ -734,6 +769,10 @@ export const PlayerProfileContent = ({
                                     )}
                                 </div>
                             </div>
+
+                            {profileActionsSlot ? (
+                                <div className={classes.profileActionsStrip}>{profileActionsSlot}</div>
+                            ) : null}
 
                             <div className={classes.publicLinksBlock}>
                                 <div className={classes.publicLinksTitle}>Public links</div>
@@ -769,7 +808,12 @@ export const PlayerProfileContent = ({
                                 )}
                             </div>
 
-                            {settingsSlot && <div className={classes.settingsBlock}>{settingsSlot}</div>}
+                            {settingsSlot ? (
+                                <div className={classes.settingsBlock}>
+                                    <div className={classes.settingsBlockTitle}>Account settings</div>
+                                    {settingsSlot}
+                                </div>
+                            ) : null}
                         </div>
 
                         <div className={classes.statusCard}>

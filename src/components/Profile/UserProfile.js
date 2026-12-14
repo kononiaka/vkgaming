@@ -5,6 +5,7 @@ import AdminPanel from '../AdminPanel/AdminPanel';
 import { PlayerProfileContent } from '../Players/Players';
 import ProfileCommentatorRequestsSection from './ProfileCommentatorRequestsSection';
 import ProfileForm from './ProfileForm';
+import HostPlansEntry from './HostPlansEntry';
 
 const UserProfile = () => {
     const authCtx = useContext(AuthContext);
@@ -47,6 +48,7 @@ const UserProfile = () => {
                 upcomingMatchesTitle="My upcoming matches"
                 attendedTournamentsTitle="My tournaments"
                 attendedTournamentsEmptyMessage="You have not joined any tournaments yet."
+                profileActionsSlot={<HostPlansEntry variant="compact" />}
                 settingsSlot={
                     <>
                         <ProfileCommentatorRequestsSection userId={playerId} />

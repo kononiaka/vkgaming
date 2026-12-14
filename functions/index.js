@@ -1,3 +1,4 @@
+require('./loadEnv');
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
 const crypto = require('crypto');
@@ -604,6 +605,20 @@ exports.bmcWebhook = functions.https.onRequest(async (req, res) => {
 
 // Stripe checkout, confirm, and webhook handlers removed.
 
+const { createPolarWebhookHandler } = require('./polarWebhook');
+
+// ---------------------------------------------------------------------------
+// polarWebhook — Host SaaS passes & Pro subscription (Polar MoR).
+// Register in Polar dashboard (Settings → Webhooks):
+// https://us-central1-test-prod-app-81915.cloudfunctions.net/polarWebhook
+// Config:
+//   firebase functions:config:set polar.webhook_secret="whsec_..." \
+//     polar.product_standard_10="..." polar.product_all_access_20="..." polar.product_pro_49="..." \
+//     polar.customer_portal_url="https://..."
+// Checkout links pass customer_external_id=<firebase uid>
+// ---------------------------------------------------------------------------
+exports.polarWebhook = functions.https.onRequest(createPolarWebhookHandler(db));
+
 // ---------------------------------------------------------------------------
 // Country detection from login IP (ISO 3166-1 alpha-2 only; IP is not stored)
 // ---------------------------------------------------------------------------
@@ -1109,7 +1124,8 @@ exports.twitchAuth = functions.https.onCall(async (data, context) => {
                 twitchDisplayName: displayName,
                 twitch: twitchProfileUrl,
                 profileImageUrl,
-                lastTwitchLogin: new Date().toISOString()
+                lastTwitchLogin: new Date().toISOString(),
+                authProvider: 'twitch'
             };
             if ((!existingUser || !existingUser.avatar) && profileImageUrl) {
                 updates.avatar = profileImageUrl;
@@ -1330,7 +1346,8 @@ exports.youtubeAuth = functions.https.onCall(async (data, context) => {
                 youtubeDisplayName: displayName,
                 youtube: youtubeProfileUrl,
                 profileImageUrl,
-                lastYouTubeLogin: new Date().toISOString()
+                lastYouTubeLogin: new Date().toISOString(),
+                authProvider: 'youtube'
             };
             if ((!existingUser || !existingUser.avatar) && profileImageUrl) {
                 updates.avatar = profileImageUrl;
@@ -1630,6 +1647,9 @@ exports.reportBug = functions.https.onCall(async (data, context) => {
 
     return { reportId: reportRef.key };
 });
+
+const { createHomm3TournamentHandlerFactory } = require('./createHomm3TournamentCore');
+exports.createHomm3Tournament = functions.https.onCall(createHomm3TournamentHandlerFactory(db, resolveDbUserId));
 
 // Telegram channel notifications (@vkgamingplay) — see telegramNotifications.js
 Object.assign(exports, require('./telegramNotifications'));

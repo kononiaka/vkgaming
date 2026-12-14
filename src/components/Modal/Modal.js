@@ -3,17 +3,24 @@ import classes from './Modal.module.css';
 
 const Backdrop = (props) => <div className={classes.backdrop} onClick={props.onClose}></div>;
 
-const ModalOverlay = (props) => (
-    <div className={classes.modal}>
-        <div className={classes.content}>{props.children}</div>
+const ModalOverlay = ({ centerContent, children }) => (
+    <div className={`${classes.modal} ${centerContent ? classes.modalCentered : ''}`}>
+        <div className={`${classes.content} ${centerContent ? classes.contentCentered : ''}`}>{children}</div>
     </div>
 );
 
-const Modal = (props) => (
-    <>
-        {ReactDOM.createPortal(<Backdrop onClose={props.onClose} />, document.getElementById('overlays'))}
-        {ReactDOM.createPortal(<ModalOverlay>{props.children}</ModalOverlay>, document.getElementById('overlays'))}
-    </>
-);
+const Modal = ({ onClose, onClick, centerContent = false, children }) => {
+    const handleClose = onClose || onClick;
+
+    return (
+        <>
+            {ReactDOM.createPortal(<Backdrop onClose={handleClose} />, document.getElementById('overlays'))}
+            {ReactDOM.createPortal(
+                <ModalOverlay centerContent={centerContent}>{children}</ModalOverlay>,
+                document.getElementById('overlays')
+            )}
+        </>
+    );
+};
 
 export default Modal;

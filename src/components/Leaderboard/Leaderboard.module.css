@@ -243,6 +243,13 @@
     background: #141a12;
 }
 
+.playerLinkRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.55rem;
+}
+
 .playerLink {
     display: inline-flex;
     align-items: center;

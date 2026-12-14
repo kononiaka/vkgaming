@@ -15,8 +15,33 @@
     background: var(--color-bg-panel-alt);
 }
 
+.headerRow {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.4rem;
+}
+
+.hostPlansBtn {
+    flex-shrink: 0;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--color-text);
+    background: transparent;
+    border: 1px solid rgba(212, 168, 85, 0.45);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.hostPlansBtn:hover {
+    border-color: rgba(212, 168, 85, 0.75);
+    color: var(--color-gold);
+}
+
 .title {
-    margin: 0 0 0.4rem;
+    margin: 0;
     font-family: var(--font-display);
     font-size: var(--type-section-title-size);
     font-weight: 600;
@@ -207,6 +232,16 @@
 }
 
 .radioLabel,
+.checkLabelLocked {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.inputLocked:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 .checkLabel {
     display: inline-flex;
     align-items: center;
@@ -284,6 +319,64 @@
 .secondaryBtn:hover {
     border-color: var(--color-gold-dim);
     background: var(--color-bg-elevated);
+}
+
+.upgradeBtn {
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    border-radius: var(--radius-sm);
+    padding: 0.65rem 1.2rem;
+    cursor: pointer;
+    color: var(--color-text);
+    background: rgba(201, 162, 39, 0.12);
+    border: 1px solid rgba(201, 162, 39, 0.45);
+    transition:
+        border-color 0.15s ease,
+        background 0.15s ease;
+}
+
+.upgradeBtn:hover {
+    background: rgba(201, 162, 39, 0.22);
+    border-color: var(--color-gold-dim);
+}
+
+.planBadge {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 0.45rem;
+    padding: 0.12rem 0.45rem;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border-radius: 999px;
+    vertical-align: middle;
+    color: var(--color-text-muted);
+    background: var(--color-bg-deep);
+    border: var(--border-subtle);
+}
+
+.planBadge_standard {
+    color: #d4b85c;
+    border-color: rgba(201, 162, 39, 0.35);
+}
+
+.planBadge_allAccess {
+    color: #9ed4ff;
+    border-color: rgba(120, 180, 240, 0.4);
+}
+
+.planBadge_pro {
+    color: #f0c878;
+    border-color: rgba(240, 180, 80, 0.45);
+}
+
+.labelRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
 }
 
 .hidden {

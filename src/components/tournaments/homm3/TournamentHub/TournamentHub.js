@@ -9,6 +9,7 @@ import {
     DEFAULT_TOURNAMENT_HUB_TAB,
     TOURNAMENT_HUB_TABS
 } from '../../../../utils/tournamentHub';
+import HostOrganizerBadge from '../../../billing/HostOrganizerBadge';
 import classes from './TournamentHub.module.css';
 
 const formatSeriesRecord = (player) => {
@@ -113,6 +114,12 @@ const ParticipantsPanel = ({ tournament }) => {
                                 ) : (
                                     player.name
                                 )}
+                                <HostOrganizerBadge
+                                    hostPlanTier={tournament?.hostPlanTier}
+                                    isTournamentOrganizer={
+                                        Boolean(tournament?.createdBy) && player.name === tournament.createdBy
+                                    }
+                                />
                             </td>
                             <td>{formatSeriesRecord(player)}</td>
                             <td>{player.played ? `${player.mapsWon}–${player.mapsLost}` : '—'}</td>

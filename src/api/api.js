@@ -261,7 +261,13 @@ export const lookForUserId = async (nickname, full) => {
 
     const data = await response.json();
 
-    const userObj = Object.entries(data).find(([, obj]) => obj.enteredNickname === nickname);
+    const normalizedNick = String(nickname || '').trim().toLowerCase();
+    const userObj = Object.entries(data).find(([, obj]) => {
+        const entered = String(obj?.enteredNickname || '')
+            .trim()
+            .toLowerCase();
+        return entered && entered === normalizedNick;
+    });
 
     if (full === 'full') {
         if (userObj) {
