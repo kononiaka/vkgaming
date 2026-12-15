@@ -355,6 +355,24 @@ const collectCupEvents = (tournament, cup) => {
         const at = lastGameAt || eventTime(pair.updatedAt || pair.scheduledAt);
         const match = summarizeMatchDetails(pair, winnerSide);
 
+        if (pair.bountyClaimed && isRealName(pair.bountyClaimedFrom)) {
+            events.push({
+                kind: 'bounty',
+                eventId: `bounty:${cup.id}:${stageIndex}:${pairIndex}`,
+                at,
+                score: 95,
+                cup,
+                hunter: winner.name,
+                boss: pair.bountyClaimedFrom,
+                bountyLabel: pair.bountyClaimLabel || '',
+                winnerName: winner.name,
+                loserName: pair.bountyClaimedFrom,
+                winnerStars: winner.stars,
+                loserStars: loser.stars,
+                ...match
+            });
+        }
+
         if (isTrueFinalStage(pair)) {
             events.push({
                 kind: 'champion',
@@ -480,6 +498,10 @@ const tokenValues = (facts) => {
         finalsOpponent: event.finalsOpponent || '',
         underdog: event.underdog || '',
         favorite: event.favorite || '',
+        hunter: event.hunter || event.winnerName || '',
+        boss: event.boss || event.loserName || '',
+        bountyLabel: event.bountyLabel || '',
+        bountyLabelSentence: event.bountyLabel ? ` The mark read ${event.bountyLabel}.` : '',
         donor: event.donor || '',
         giftAmount: event.giftAmount || '',
         scoreline: event.scoreline || '',
@@ -556,6 +578,21 @@ const composeGazetteIssue = (facts, now = new Date()) => {
             headline: '{underdog} upsets {favorite}',
             body: '{underdog} beat the favorite {favorite} in {cupName}{matchFlavor}.{matchDetails} The form book did not see it coming.',
             artKey: 'castle',
+            dateLabel,
+            href: cup.href,
+            story,
+            eventId,
+            tournamentId: cup.id,
+            source: 'template',
+            ...townsFromEvent(facts.event)
+        };
+    }
+
+    if (story === 'bounty') {
+        return {
+            headline: '{hunter} claims the bounty on {boss}',
+            body: '{hunter} collected the Headhunter bounty on {boss} in {cupName}{matchFlavor}.{bountyLabelSentence}{matchDetails} The target is off the board.',
+            artKey: 'gold',
             dateLabel,
             href: cup.href,
             story,

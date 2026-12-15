@@ -25,6 +25,8 @@ import LiveDrawCeremony from '../../LiveDraw/LiveDrawCeremony';
 import { usesLiveDraw } from '../../../utils/liveDraw';
 import Modal from '../../Modal/Modal.js';
 import ReportGameModal from './ReportGameModal';
+import { applyBountyClaimOnMatchFinish } from '../../../utils/tournamentBounty';
+import { isDoublesTournament } from '../../../utils/tournamentDoubles';
 import LeagueBracket from './LeagueBracket';
 import CsSwissRulesBlock from './CsSwissRulesBlock';
 import HotaMatchRegulations from './HotaMatchRegulations';
@@ -2990,7 +2992,8 @@ export const TournamentBracket = ({
                 const isDraw = reportData.winner === 'draw';
                 // Update player ratings and stats (each writes its own checkpoint via onCheckpoint callback)
                 let ratingResult = null;
-                if (!isDraw && (!skipRatings || !skipPlayerStats)) {
+                const skipDoublesElo = isDoublesTournament(matchRegulationsTournament);
+                if (!isDraw && !skipDoublesElo && (!skipRatings || !skipPlayerStats)) {
                     const winnerId = await lookForUserId(reportData.winner);
                     ratingResult = await updatePlayerRatings(pair.team1, pair.team2, winnerId, {
                         skipRatings,
@@ -3756,6 +3759,8 @@ export const TournamentBracket = ({
 
             // All stages done — mark pair and games as Processed only when there's an overall winner
             if (reportData.winner) {
+                const bountyFields = applyBountyClaimOnMatchFinish(matchRegulationsTournament, pair, playersObj);
+                Object.assign(pair, bountyFields);
                 const finishedAt = pair.finishedAt || new Date().toISOString();
                 pair.finishedAt = finishedAt;
                 pair.gameStatus = 'Processed';
@@ -3767,6 +3772,7 @@ export const TournamentBracket = ({
                 });
                 const storedPair = updatedPairs[selectedStageIndex]?.[selectedPairIndex];
                 if (storedPair) {
+                    Object.assign(storedPair, bountyFields);
                     storedPair.finishedAt = finishedAt;
                     storedPair.gameStatus = 'Processed';
                 }
@@ -4220,6 +4226,7 @@ export const TournamentBracket = ({
                         pairs={isChampionsLeague ? activeChampionsSchedulePairs : playoffPairs[0] || []}
                         registeredPlayers={registeredPlayerNames}
                         playersObj={playersObj}
+                                                                    featureTournament={matchRegulationsTournament}
                         roundLabel={isSwiss ? 'Round' : 'Matchday'}
                         scheduleTitle={
                             isChampionsLeague
@@ -4558,6 +4565,7 @@ export const TournamentBracket = ({
                                                                     getWinner={getWinner}
                                                                     clickedRadioButton={clickedRadioButton}
                                                                     playersObj={playersObj}
+                                                                    featureTournament={matchRegulationsTournament}
                                                                 />
                                                                 <PlayerBracket
                                                                     pair={pair}
@@ -4576,6 +4584,7 @@ export const TournamentBracket = ({
                                                                     isManualScore={isManualScore}
                                                                     clickedRadioButton={clickedRadioButton}
                                                                     playersObj={playersObj}
+                                                                    featureTournament={matchRegulationsTournament}
                                                                 />
                                                             </div>
                                                             <div className={classes.knockoutMatchActions}>
@@ -4651,6 +4660,7 @@ export const TournamentBracket = ({
                                                                         getWinner={getWinner}
                                                                         clickedRadioButton={clickedRadioButton}
                                                                         playersObj={playersObj}
+                                                                    featureTournament={matchRegulationsTournament}
                                                                         sourcePair={
                                                                             bracketPairs[thirdPlaceIndex - 1]?.[
                                                                                 pairIndex * 2
@@ -4675,6 +4685,7 @@ export const TournamentBracket = ({
                                                                         isManualScore={isManualScore}
                                                                         clickedRadioButton={clickedRadioButton}
                                                                         playersObj={playersObj}
+                                                                    featureTournament={matchRegulationsTournament}
                                                                         sourcePair={
                                                                             bracketPairs[thirdPlaceIndex - 1]?.[
                                                                                 pairIndex * 2 + 1
@@ -4957,6 +4968,7 @@ export const TournamentBracket = ({
                                                                         getWinner={getWinner}
                                                                         clickedRadioButton={clickedRadioButton}
                                                                         playersObj={playersObj}
+                                                                    featureTournament={matchRegulationsTournament}
                                                                         sourcePair={
                                                                             bracketPairs[stageIndex]?.[pairIndex * 2]
                                                                         }
@@ -4978,6 +4990,7 @@ export const TournamentBracket = ({
                                                                         isManualScore={isManualScore}
                                                                         clickedRadioButton={clickedRadioButton}
                                                                         playersObj={playersObj}
+                                                                    featureTournament={matchRegulationsTournament}
                                                                         sourcePair={
                                                                             bracketPairs[stageIndex]?.[
                                                                                 pairIndex * 2 + 1
@@ -5099,6 +5112,7 @@ export const TournamentBracket = ({
                                                                             getWinner={getWinner}
                                                                             clickedRadioButton={clickedRadioButton}
                                                                             playersObj={playersObj}
+                                                                    featureTournament={matchRegulationsTournament}
                                                                             sourcePair={
                                                                                 bracketPairs[thirdPlaceIndex - 1]?.[
                                                                                     pairIndex * 2
@@ -5123,6 +5137,7 @@ export const TournamentBracket = ({
                                                                             isManualScore={isManualScore}
                                                                             clickedRadioButton={clickedRadioButton}
                                                                             playersObj={playersObj}
+                                                                    featureTournament={matchRegulationsTournament}
                                                                             sourcePair={
                                                                                 bracketPairs[thirdPlaceIndex - 1]?.[
                                                                                     pairIndex * 2 + 1
@@ -5574,6 +5589,7 @@ export const renderPlayerList = (players, options = null) => {
             kickOptions={kickOptions}
             rosterManagement={options?.rosterManagement}
             matcherinoUrl={options?.matcherinoUrl}
+            tournament={options?.tournament}
         />
     );
 };

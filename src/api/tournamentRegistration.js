@@ -13,6 +13,10 @@ import {
     tournamentRequiresHostConfirmation
 } from '../utils/tournamentParticipantStatus';
 import { getPlatformCupRegistrationBlockMessage } from '../utils/platformCup';
+import {
+    buildDoublesTeamRegistrationFields,
+    isDoublesTournament
+} from '../utils/tournamentDoubles';
 
 export const canLeaveTournament = (tournament) => {
     const status = tournament?.status;
@@ -20,6 +24,78 @@ export const canLeaveTournament = (tournament) => {
         return false;
     }
     return isRegistrationOpen(status);
+};
+
+export const setTournamentBountyMode = async (tournamentId, enabled) => {
+    const response = await authFetch(
+        `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/bountyMode.json`,
+        {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(enabled === true)
+        }
+    );
+    if (!response.ok) {
+        throw new Error('Could not update bounty mode.');
+    }
+    return { ok: true };
+};
+
+export const updateParticipantBountyFields = async (tournamentId, playerKey, { isBossTarget, bountyLabel }) => {
+    const tournament = await getTournamentData(tournamentId);
+    if (!tournament) {
+        throw new Error('Tournament not found.');
+    }
+    assertHostCanManageRoster(tournament);
+
+    const players = tournament.players && typeof tournament.players === 'object' ? tournament.players : {};
+    if (!players[playerKey]) {
+        throw new Error('Player not found in this tournament.');
+    }
+
+    if (isBossTarget === false) {
+        await authFetch(
+            `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/players/${playerKey}/isBossTarget.json`,
+            { method: 'DELETE' }
+        );
+        await authFetch(
+            `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/players/${playerKey}/bountyLabel.json`,
+            { method: 'DELETE' }
+        );
+        return { ok: true };
+    }
+
+    if (isBossTarget === true) {
+        await authFetch(
+            `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/players/${playerKey}/isBossTarget.json`,
+            {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(true)
+            }
+        );
+    }
+
+    if (bountyLabel !== undefined) {
+        const trimmed = String(bountyLabel || '').trim();
+        if (trimmed) {
+            await authFetch(
+                `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/players/${playerKey}/bountyLabel.json`,
+                {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(trimmed)
+                }
+            );
+        } else {
+            await authFetch(
+                `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/players/${playerKey}/bountyLabel.json`,
+                { method: 'DELETE' }
+            );
+        }
+    }
+
+    return { ok: true };
 };
 
 const buildPlayerPayload = async (nickname, tournament, registrationOptions = {}) => {
@@ -48,17 +124,39 @@ const buildPlayerPayload = async (nickname, tournament, registrationOptions = {}
         ? parseFloat(data.ratings.split(',').pop().trim()).toFixed(2)
         : parseFloat(0).toFixed(2);
 
+    const basePayload = {
+        name: data.enteredNickname || normalizedNickname,
+        stars: data.stars ?? 0,
+        ratings: lastRating,
+        placeInLeaderboard: await fetchLeaderboard(data),
+        registeredUid: getFirebaseUid() || null,
+        siteUserId: userId,
+        countryCode: resolveCountryCode(data),
+        ...buildParticipantRegistrationFields(tournament, registrationOptions)
+    };
+
+    if (isDoublesTournament(tournament)) {
+        const teamName = String(registrationOptions.teamName || '').trim();
+        const partnerNickname = String(registrationOptions.partnerNickname || '').trim();
+        if (!partnerNickname) {
+            throw new Error('Enter your partner\'s nickname for 2v2 registration.');
+        }
+        const partnerId = await lookForUserId(partnerNickname);
+        if (!partnerId) {
+            throw new Error(`Partner "${partnerNickname}" was not found.`);
+        }
+        Object.assign(
+            basePayload,
+            buildDoublesTeamRegistrationFields(
+                teamName,
+                partnerNickname,
+                data.enteredNickname || normalizedNickname
+            )
+        );
+    }
+
     return {
-        payload: {
-            name: data.enteredNickname || normalizedNickname,
-            stars: data.stars ?? 0,
-            ratings: lastRating,
-            placeInLeaderboard: await fetchLeaderboard(data),
-            registeredUid: getFirebaseUid() || null,
-            siteUserId: userId,
-            countryCode: resolveCountryCode(data),
-            ...buildParticipantRegistrationFields(tournament, registrationOptions)
-        },
+        payload: basePayload,
         userId
     };
 };

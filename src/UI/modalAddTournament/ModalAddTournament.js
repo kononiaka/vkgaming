@@ -115,6 +115,8 @@ const Bracket = (props) => {
     const [loserBracket, setLoserBracket] = useState(false);
     const [drawSeedingMode, setDrawSeedingMode] = useState(DRAW_MODES.WHEEL);
     const [strictCastlePick, setStrictCastlePick] = useState(false);
+    const [bountyMode, setBountyMode] = useState(false);
+    const [teamFormat, setTeamFormat] = useState('1v1');
     const [templatePreset, setTemplatePreset] = useState(EMPTY_HOTA_RULES.templatePreset);
     const [templateName, setTemplateName] = useState(EMPTY_HOTA_RULES.templateName);
     const [turnTimer, setTurnTimer] = useState(EMPTY_HOTA_RULES.turnTimer);
@@ -695,6 +697,8 @@ const Bracket = (props) => {
             matcherinoUrl: normalizedMatcherinoUrl || '',
             loserBracket: isKickOff && loserBracket,
             strictCastlePick,
+            bountyMode,
+            teamFormat,
             minRating: normalizedMinRating,
             ...hotaRulesFormState
         });
@@ -751,6 +755,8 @@ const Bracket = (props) => {
                       : DRAW_MODES.WHEEL,
             loserBracket: isKickOff && loserBracket,
             strictCastlePick,
+            bountyMode: bountyMode === true,
+            teamFormat: teamFormat === '2v2' ? '2v2' : '1v1',
             swissMode: isCsSwiss ? 'cs-to-playoffs' : isSwiss ? 'fixed-rounds' : null,
             swissWinTarget: isCsSwiss ? 3 : null,
             swissLossLimit: isCsSwiss ? 3 : null,
@@ -1518,6 +1524,37 @@ const Bracket = (props) => {
                                         Loser bracket requires max players: {DOUBLE_ELIM_SIZES.join(', ')}.
                                     </p>
                                 )}
+                                <label className={classes.checkLabel} htmlFor="bountyMode">
+                                    <input
+                                        type="checkbox"
+                                        id="bountyMode"
+                                        checked={bountyMode}
+                                        onChange={(event) => setBountyMode(event.target.checked)}
+                                    />
+                                    Bounty mode (Headhunter)
+                                </label>
+                                <p className={classes.fieldHint}>
+                                    Mark boss targets on the roster after creation. Eliminating a boss shows a bounty
+                                    claim in the bracket, Match Center, and Gazette.
+                                </p>
+                                <div className={classes.labelRow}>
+                                    <label className={classes.label} htmlFor="teamFormat">
+                                        Team format
+                                    </label>
+                                </div>
+                                <select
+                                    id="teamFormat"
+                                    className={classes.input}
+                                    value={teamFormat}
+                                    onChange={(event) => setTeamFormat(event.target.value)}
+                                >
+                                    <option value="1v1">1v1 (solo)</option>
+                                    <option value="2v2">2v2 (doubles teams)</option>
+                                </select>
+                                <p className={classes.fieldHint}>
+                                    2v2 cups register paired teams (team name + partner). Bracket slots show both
+                                    nicknames; ELO updates stay on individual 1v1 reports only.
+                                </p>
                             </div>
                             <div className={classes.field}>
                                 <div className={classes.labelRow}>

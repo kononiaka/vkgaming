@@ -61,8 +61,11 @@ import {
     clearPendingParticipants,
     kickPlayerFromTournament,
     leaveTournament,
-    setParticipantSlotStatus
+    setParticipantSlotStatus,
+    setTournamentBountyMode,
+    updateParticipantBountyFields
 } from '../../../api/tournamentRegistration';
+import { buildDoublesTeamRegistrationFields, isDoublesTournament } from '../../../utils/tournamentDoubles';
 import {
     approveCommentatorRequest,
     rejectCommentatorRequest,
@@ -743,11 +746,16 @@ const TournamentList = () => {
             onConfirm: (playerKey) => handleConfirmParticipantSlot(tournament, playerKey),
             onDecline: (playerKey, playerName) => handleDeclineWaitlistEntry(tournament, playerKey, playerName),
             onDemote: (playerKey) => handleDemoteConfirmedParticipant(tournament, playerKey),
-            onClearUnconfirmed: () => handleClearUnconfirmedParticipants(tournament)
+            onClearUnconfirmed: () => handleClearUnconfirmedParticipants(tournament),
+            onToggleBountyMode: (enabled) => handleToggleBountyMode(tournament, enabled),
+            onToggleBoss: (playerKey, _player, isBoss) =>
+                handleToggleParticipantBoss(tournament, playerKey, isBoss),
+            onSetBountyLabel: (playerKey, label) => handleSetParticipantBountyLabel(tournament, playerKey, label)
         };
     };
 
     const buildPlayerListOptions = (tournament) => ({
+        tournament,
         maxPlayers: tournament.maxPlayers,
         matcherinoUrl: getTournamentMatcherinoUrl(tournament),
         canKick: canKickTournamentPlayer(tournament, { isAdmin, userNickName }),
@@ -913,6 +921,37 @@ const TournamentList = () => {
                     privilegedRegistration: Boolean(options.isAdminManagedAdd)
                 })
             );
+
+            if (isDoublesTournament(tournamentData) && !options.isAdminManagedAdd && isSelfRegistration) {
+                const partnerNickname = String(options.partnerNickname || '').trim();
+                if (!partnerNickname) {
+                    authCtx.setNotificationShown(
+                        true,
+                        'Enter your partner\'s nickname to register a 2v2 team.',
+                        'warning',
+                        5
+                    );
+                    return;
+                }
+                const partnerId = await lookForUserId(partnerNickname);
+                if (!partnerId) {
+                    authCtx.setNotificationShown(
+                        true,
+                        `Partner "${partnerNickname}" was not found.`,
+                        'error',
+                        5
+                    );
+                    return;
+                }
+                Object.assign(
+                    userData,
+                    buildDoublesTeamRegistrationFields(
+                        options.teamName,
+                        partnerNickname,
+                        displayName
+                    )
+                );
+            }
 
             const response = await authFetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tourId}/players/.json`, {
                 method: 'POST',
@@ -1155,6 +1194,50 @@ const TournamentList = () => {
         }
     };
 
+    const handleToggleBountyMode = async (tournament, enabled) => {
+        const actionKey = `${tournament.id}:bounty-mode`;
+        setRosterActionKey(actionKey);
+        try {
+            await setTournamentBountyMode(tournament.id, enabled);
+            authCtx.setNotificationShown(
+                true,
+                enabled ? 'Headhunter bounty mode enabled.' : 'Headhunter bounty mode disabled.',
+                'success',
+                4
+            );
+            await fetchTournaments();
+        } catch (error) {
+            authCtx.setNotificationShown(true, error.message || 'Could not update bounty mode.', 'error', 5);
+        } finally {
+            setRosterActionKey(null);
+        }
+    };
+
+    const handleToggleParticipantBoss = async (tournament, playerKey, isBoss) => {
+        const actionKey = `${tournament.id}:${playerKey}:boss`;
+        setRosterActionKey(actionKey);
+        try {
+            await updateParticipantBountyFields(tournament.id, playerKey, { isBossTarget: isBoss });
+            await fetchTournaments();
+        } catch (error) {
+            authCtx.setNotificationShown(true, error.message || 'Could not update boss target.', 'error', 5);
+        } finally {
+            setRosterActionKey(null);
+        }
+    };
+
+    const handleSetParticipantBountyLabel = async (tournament, playerKey, label) => {
+        try {
+            await updateParticipantBountyFields(tournament.id, playerKey, {
+                isBossTarget: true,
+                bountyLabel: label
+            });
+            await fetchTournaments();
+        } catch (error) {
+            authCtx.setNotificationShown(true, error.message || 'Could not save bounty label.', 'error', 5);
+        }
+    };
+
     const handleConfirmParticipantSlot = async (tournament, playerKey) => {
         const actionKey = `${tournament.id}:${playerKey}:confirm`;
         setRosterActionKey(actionKey);
@@ -1267,6 +1350,13 @@ const TournamentList = () => {
         await addUserTournament(tournament.id, userNickName, tournament.players || {}, tournament.maxPlayers);
     };
 
+    const handleSelfRegisterDoubles = async (tournament, { teamName, partnerNickname }) => {
+        await addUserTournament(tournament.id, userNickName, tournament.players || {}, tournament.maxPlayers, {
+            teamName,
+            partnerNickname
+        });
+    };
+
     const requestSelfRegister = (tournament) => {
         if (!isLogged || !userNickName) {
             authCtx.setNotificationShown(true, 'Log in to register for a tournament.', 'warning', 4);
@@ -1278,7 +1368,11 @@ const TournamentList = () => {
             return;
         }
 
-        if (getTournamentMatcherinoUrl(tournament) || getTournamentMinRating(tournament)) {
+        if (
+            getTournamentMatcherinoUrl(tournament) ||
+            getTournamentMinRating(tournament) ||
+            isDoublesTournament(tournament)
+        ) {
             setRegistrationModalTournament(tournament);
             return;
         }
@@ -1286,13 +1380,17 @@ const TournamentList = () => {
         handleSelfRegister(tournament);
     };
 
-    const confirmRegistrationModal = async () => {
+    const confirmRegistrationModal = async (registrationExtras = {}) => {
         const tournament = registrationModalTournament;
         if (!tournament) {
             return;
         }
 
-        await handleSelfRegister(tournament);
+        if (isDoublesTournament(tournament)) {
+            await handleSelfRegisterDoubles(tournament, registrationExtras);
+        } else {
+            await handleSelfRegister(tournament);
+        }
         setRegistrationModalTournament(null);
     };
 

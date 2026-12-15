@@ -2,6 +2,9 @@ import TournamentPlayerChip from './TournamentPlayerChip';
 import MatcherinoEventDetailsCard from '../../Matcherino/MatcherinoEventDetailsCard';
 import { WAITLIST_HOST_NOTE, partitionTournamentRosterEntries } from '../../../utils/tournamentParticipantStatus';
 import { findMatcherinoContributionForPlayer } from '../../../utils/matcherino';
+import { isBountyModeEnabled, isBossParticipant } from '../../../utils/tournamentBounty';
+import { formatDoublesRosterLine, isDoublesTournament } from '../../../utils/tournamentDoubles';
+import { BountyBossBadge } from './TournamentCompetitiveBadges';
 import classes from './TournamentRosterList.module.css';
 import chipClasses from './TournamentPlayerChip.module.css';
 
@@ -10,7 +13,8 @@ const TournamentRosterList = ({
     maxPlayers,
     kickOptions = null,
     rosterManagement = null,
-    matcherinoUrl = null
+    matcherinoUrl = null,
+    tournament = null
 }) => {
     const safePlayers = players && typeof players === 'object' ? players : {};
     const { confirmed, pending } = partitionTournamentRosterEntries(safePlayers);
@@ -20,6 +24,54 @@ const TournamentRosterList = ({
     const slotsFull = Number.isFinite(Number(maxPlayers)) && confirmedCount >= Number(maxPlayers);
     const canManage = Boolean(rosterManagement?.canManage);
     const rosterActionKey = rosterManagement?.rosterActionKey || null;
+    const bountyEnabled = isBountyModeEnabled(tournament);
+    const doublesEnabled = isDoublesTournament(tournament);
+
+    const renderBountyBossControls = (playerKey, player) => {
+        if (!canManage || !bountyEnabled || !rosterManagement?.onToggleBoss) {
+            return null;
+        }
+
+        const busy = rosterActionKey === `${rosterManagement?.actionKeyPrefix || ''}${playerKey}:boss`;
+        const isBoss = isBossParticipant(player);
+
+        return (
+            <div className={classes.bountyControls}>
+                <label className={classes.bountyCheck}>
+                    <input
+                        type="checkbox"
+                        checked={isBoss}
+                        disabled={busy}
+                        onChange={() => rosterManagement.onToggleBoss(playerKey, player, !isBoss)}
+                    />
+                    Boss / target
+                </label>
+                {isBoss ? (
+                    <input
+                        type="text"
+                        className={classes.bountyLabelInput}
+                        defaultValue={player?.bountyLabel || ''}
+                        placeholder="e.g. $10 Bounty"
+                        disabled={busy}
+                        onBlur={(event) =>
+                            rosterManagement.onSetBountyLabel?.(playerKey, event.target.value.trim())
+                        }
+                    />
+                ) : null}
+            </div>
+        );
+    };
+
+    const renderDoublesMeta = (player) => {
+        if (!doublesEnabled) {
+            return null;
+        }
+        const line = formatDoublesRosterLine(player);
+        if (!line || line === player?.name) {
+            return null;
+        }
+        return <span className={classes.doublesLine}>{line}</span>;
+    };
 
     const renderHostActions = (playerKey, player, { mode }) => {
         if (!canManage) {
@@ -88,6 +140,22 @@ const TournamentRosterList = ({
     return (
         <div className={classes.roster}>
             {canManage ? <p className={classes.hostNote}>{WAITLIST_HOST_NOTE}</p> : null}
+            {canManage && bountyEnabled && rosterManagement?.onToggleBountyMode ? (
+                <label className={classes.formatToggle}>
+                    <input
+                        type="checkbox"
+                        checked={bountyEnabled}
+                        onChange={(event) => rosterManagement.onToggleBountyMode(event.target.checked)}
+                    />
+                    Bounty mode (Headhunter) enabled for this cup
+                </label>
+            ) : null}
+            {bountyEnabled && !canManage ? (
+                <p className={classes.formatBanner}>Headhunter bounty mode — boss targets are marked on the bracket.</p>
+            ) : null}
+            {doublesEnabled ? (
+                <p className={classes.formatBanner}>2v2 doubles — bracket slots are teams of two players.</p>
+            ) : null}
 
             <section className={classes.section}>
                 <h4 className={classes.sectionTitle}>
@@ -102,17 +170,22 @@ const TournamentRosterList = ({
                     <ul className={chipClasses.list}>
                         {confirmed.map(([playerKey, player]) => (
                             <li key={playerKey} className={classes.rosterRow}>
-                                <TournamentPlayerChip
-                                    asListItem={false}
-                                    player={player}
-                                    canKick={Boolean(kickOptions?.canKick)}
-                                    onKick={
-                                        kickOptions?.onKick
-                                            ? () => kickOptions.onKick(playerKey, player.name)
-                                            : undefined
-                                    }
-                                    kicking={kickOptions?.kickingPlayerKey === playerKey}
-                                />
+                                <div className={classes.rosterMain}>
+                                    <TournamentPlayerChip
+                                        asListItem={false}
+                                        player={player}
+                                        canKick={Boolean(kickOptions?.canKick)}
+                                        onKick={
+                                            kickOptions?.onKick
+                                                ? () => kickOptions.onKick(playerKey, player.name)
+                                                : undefined
+                                        }
+                                        kicking={kickOptions?.kickingPlayerKey === playerKey}
+                                    />
+                                    {isBossParticipant(player) ? <BountyBossBadge label={player?.bountyLabel} /> : null}
+                                    {renderDoublesMeta(player)}
+                                </div>
+                                {renderBountyBossControls(playerKey, player)}
                                 {renderHostActions(playerKey, player, { mode: 'confirmed' })}
                             </li>
                         ))}
@@ -145,7 +218,12 @@ const TournamentRosterList = ({
                     <ul className={chipClasses.list}>
                         {pending.map(([playerKey, player]) => (
                             <li key={playerKey} className={classes.rosterRow}>
-                                <TournamentPlayerChip asListItem={false} player={player} />
+                                <div className={classes.rosterMain}>
+                                    <TournamentPlayerChip asListItem={false} player={player} />
+                                    {isBossParticipant(player) ? <BountyBossBadge label={player?.bountyLabel} /> : null}
+                                    {renderDoublesMeta(player)}
+                                </div>
+                                {renderBountyBossControls(playerKey, player)}
                                 {renderHostActions(playerKey, player, { mode: 'pending' })}
                             </li>
                         ))}

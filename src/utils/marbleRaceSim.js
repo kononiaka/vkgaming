@@ -9,8 +9,8 @@ export const MARBLE_RACE_MAX_TICKS = 60 * 90;
 export const MARBLE_RACE_FORCE_FINISH_TICKS = 120;
 
 const MARBLE_RADIUS = 10;
-/** vs original prototype: 1/9 gravity, gentler horizontal motion */
-const GRAVITY_PACE = 1 / 9;
+/** vs original prototype: slower gravity & horizontal motion for stream-friendly pacing */
+const GRAVITY_PACE = 1 / 11;
 const HORIZONTAL_PACE = 0.55;
 const GRAVITY = 0.42 * GRAVITY_PACE;
 const MIN_GRAVITY = 0.14 * GRAVITY_PACE;
@@ -45,7 +45,9 @@ function marbleRng(seed, tick, marbleId, salt = 0) {
     return mulberry32((seed ^ tick ^ hashId(marbleId) ^ salt) >>> 0);
 }
 
-function markMarbleFinished(world, marble) {
+const combinePhysicsSeed = (drawSeed, visualSeed = 0) => ((drawSeed ^ (visualSeed >>> 0)) >>> 0);
+
+export function markMarbleFinished(world, marble) {
     if (marble.finished) {
         return;
     }
@@ -54,6 +56,30 @@ function markMarbleFinished(world, marble) {
     marble.vx = 0;
     marble.vy = 0;
     world.finished.push(marble.id);
+}
+
+/**
+ * Once N−1 finishers are known, the last seed slot is predetermined — skip the final marble drop.
+ * @returns {string|null} last finisher id if revealed
+ */
+export function autoRevealLastMarbleSlot(world, reportedCount, onLastSlot, canonicalLastId = null) {
+    const n = world.marbles.length;
+    if (n <= 1 || reportedCount >= n) {
+        return null;
+    }
+    if (world.finished.length < n - 1 || reportedCount < n - 1) {
+        return null;
+    }
+    const lastMarble = world.marbles.find((m) => !m.finished);
+    if (!lastMarble) {
+        return null;
+    }
+    markMarbleFinished(world, lastMarble);
+    const revealId = canonicalLastId || lastMarble.id;
+    if (typeof onLastSlot === 'function') {
+        onLastSlot(n - 1, revealId);
+    }
+    return revealId;
 }
 
 function forceFinishStep(world, seed, tick) {
@@ -124,17 +150,21 @@ export function simulateMarbleRaceFinishOrder(seed, participantIds) {
  * @param {number} seed
  * @param {string[]} participantIds
  */
-export function createMarbleRaceEngine(seed, participantIds) {
+export function createMarbleRaceEngine(seed, participantIds, visualSeed = 0) {
+    const visual = visualSeed >>> 0;
     return {
         seed,
-        world: createMarbleRaceWorld(seed, participantIds),
+        visualSeed: visual,
+        world: createMarbleRaceWorld(seed, participantIds, visual),
         tick: 0
     };
 }
 
 export function advanceMarbleRaceEngine(engine) {
     const forceFinish = engine.tick >= MARBLE_RACE_MAX_TICKS;
-    stepMarbleRaceWorld(engine.world, engine.tick, engine.seed, { forceFinish });
+    stepMarbleRaceWorld(engine.world, engine.tick, combinePhysicsSeed(engine.world.seed, engine.world.visualSeed), {
+        forceFinish
+    });
     engine.tick += 1;
 
     if (
@@ -151,8 +181,22 @@ export function advanceMarbleRaceEngine(engine) {
     return engine.world;
 }
 
-export function createMarbleRaceWorld(seed, participantIds) {
-    const rng = mulberry32(seed);
+/** Advance deterministic sim until at least `finishCount` marbles have crossed (for draw resume / sync). */
+export function fastForwardMarbleRaceToFinishCount(engine, finishCount) {
+    const target = Math.max(0, Number(finishCount) || 0);
+    if (!engine || target <= 0) {
+        return engine?.world;
+    }
+    const maxTick = MARBLE_RACE_MAX_TICKS + MARBLE_RACE_FORCE_FINISH_TICKS;
+    while (engine.world.finished.length < target && engine.tick < maxTick) {
+        advanceMarbleRaceEngine(engine);
+    }
+    return engine.world;
+}
+
+export function createMarbleRaceWorld(seed, participantIds, visualSeed = 0) {
+    const visual = visualSeed >>> 0;
+    const rng = mulberry32(combinePhysicsSeed(seed, visual));
     const marbles = participantIds.map((id, index) => ({
         id,
         x: MARBLE_TRACK_WIDTH / 2 + (rng() - 0.5) * 60 + (index % 5) * 3,
@@ -165,6 +209,7 @@ export function createMarbleRaceWorld(seed, participantIds) {
     }));
     return {
         seed,
+        visualSeed: visual,
         marbles,
         finished: [],
         finishLineY: MARBLE_TRACK_HEIGHT - 36,
@@ -230,7 +275,7 @@ function resolveMarbleCollisions(marbles, seed, tick) {
  * @param {number} seed
  * @param {{ forceFinish?: boolean }} options
  */
-export function stepMarbleRaceWorld(world, tick, seed = world.seed, options = {}) {
+export function stepMarbleRaceWorld(world, tick, seed = combinePhysicsSeed(world.seed, world.visualSeed), options = {}) {
     if (options.forceFinish) {
         forceFinishStep(world, seed, tick);
         return;

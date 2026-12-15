@@ -1,6 +1,9 @@
 import { FIREBASE_DATABASE_URL } from '../config/firebase';
-import { authFetch } from './authFetch';
+import { authFetch, getAuthToken, isLocalDevAuthToken } from './authFetch';
 import { startLiveDrawPayload } from '../utils/liveDraw';
+
+/** Localhost LocalAdmin session cannot authenticate to RTDB — keep draw in-memory only. */
+export const isLiveDrawFirebaseSyncEnabled = () => !isLocalDevAuthToken(getAuthToken());
 
 export async function fetchTournamentDrawState(tournamentId) {
     const res = await fetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/drawState.json`);
@@ -11,6 +14,9 @@ export async function fetchTournamentDrawState(tournamentId) {
 }
 
 export async function writeTournamentDrawState(tournamentId, drawState) {
+    if (!isLiveDrawFirebaseSyncEnabled()) {
+        return;
+    }
     const res = await authFetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/drawState.json`, {
         method: 'PUT',
         body: JSON.stringify(drawState),
