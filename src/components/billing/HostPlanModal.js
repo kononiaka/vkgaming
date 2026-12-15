@@ -134,7 +134,7 @@ const HostPlanModal = ({ onClose, highlightTier = null }) => {
                         <article className={tierCardClass(HOST_PLAN_TIER_IDS.FREE)}>
                             <h3 className={classes.tierName}>Free</h3>
                             <p className={classes.tierPrice}>$0</p>
-                            <p className={classes.tierLead}>Up to 8 players</p>
+                            <p className={classes.tierLead}>Up to 4 players (kick-off)</p>
                             <ul className={classes.tierList}>
                                 <li>Single elimination kick-off</li>
                                 <li>Core bracket &amp; registration tools</li>

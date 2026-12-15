@@ -6,6 +6,7 @@ import {
     HOST_PLAN_TIER_IDS,
     normalizeTournamentEntitlementConfig
 } from '../config/hostPlans';
+import { hotaRulesFormUsesMatchRegulations } from '../utils/hotaTemplatePresets';
 
 const MAX_TRANSACTION_ATTEMPTS = 10;
 
@@ -55,7 +56,8 @@ export function tournamentConfigToEntitlementConfig(formState) {
         requireHostConfirmation: waitlistMode,
         loserBracket: formState.loserBracket === true,
         strictCastlePick: formState.strictCastlePick === true,
-        minRating: formState.minRating
+        minRating: formState.minRating,
+        hotaMatchRegulations: hotaRulesFormUsesMatchRegulations(formState)
     });
 }
 

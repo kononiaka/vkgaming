@@ -6,7 +6,8 @@ const {
     HOST_PLAN_TIER_IDS,
     canCreateTournamentWithEntitlements,
     getPassBalances,
-    normalizeTournamentEntitlementConfig
+    normalizeTournamentEntitlementConfig,
+    tournamentUsesHotaMatchRegulations
 } = require('./hostPlansCore');
 
 const PASS_FIELD_BY_SOURCE = Object.freeze({
@@ -107,7 +108,8 @@ function entitlementConfigFromTournament(tournament) {
         requireHostConfirmation: waitlistMode,
         loserBracket: tournament?.loserBracket === true,
         strictCastlePick: tournament?.strictCastlePick === true,
-        minRating: tournament?.minRating ?? null
+        minRating: tournament?.minRating ?? null,
+        hotaMatchRegulations: tournamentUsesHotaMatchRegulations(tournament)
     });
 }
 

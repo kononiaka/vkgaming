@@ -3,6 +3,7 @@ import classes from './ReportGameModal.module.css';
 import { getAvatar, lookForUserId, fetchCastlesList, getPairProgress, savePairProgress } from '../../../api/api';
 import { calculateAvailableCastlesFromBracket } from '../../../utils/tournamentBracketNavigation';
 import { getGamesPerMatch, normalizeGameType } from './swissUtils';
+import HotaMatchRegulations from './HotaMatchRegulations';
 
 const getMatchFormatLabel = (type) => {
     const normalized = normalizeGameType(type);
@@ -59,7 +60,8 @@ const ReportGameModal = ({
     onSubmit,
     playoffPairs,
     initialGameId,
-    strictCastlePick = false
+    strictCastlePick = false,
+    matchRegulationsTournament = null
 }) => {
     // Use backend progress instead of localStorage
     const [initial, setInitial] = useState({});
@@ -819,6 +821,8 @@ const ReportGameModal = ({
                         and player stats are not updated.
                     </div>
                 )}
+
+                <HotaMatchRegulations tournament={matchRegulationsTournament} compact />
 
                 {/* Player Header Bar at Top - STICKY (only for series matches) */}
                 {isSeriesMatch && (
