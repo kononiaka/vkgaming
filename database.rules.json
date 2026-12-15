@@ -120,6 +120,10 @@
                     "isDemoCup": {
                         ".write": "auth != null && root.child('meta').child('admins').child(auth.uid).val() === true && (!newData.exists() || newData.val() === false || newData.val() === true)"
                     },
+                    "drawState": {
+                        ".read": true,
+                        ".write": "auth != null && (root.child('meta').child('admins').child(auth.uid).val() === true || root.child('tournaments').child('heroes3').child($tournamentId).child('createdByUid').val() === auth.uid)"
+                    },
                     ".write": "auth != null && (root.child('meta').child('admins').child(auth.uid).val() === true || (data.exists() && !newData.exists() && data.child('createdByUid').val() === auth.uid))"
                 },
                 ".write": "auth != null && root.child('meta').child('admins').child(auth.uid).val() === true"

@@ -21,7 +21,8 @@ import {
 import { shuffleArray } from '../../tournaments/tournament_api';
 import { PlayerBracket } from './PlayerBracket/PlayerBracket';
 import StatsPopup from '../../StatsPopup/StatsPopup';
-import SpinningWheel from '../../SpinningWheel/SpinningWheel';
+import LiveDrawCeremony from '../../LiveDraw/LiveDrawCeremony';
+import { usesLiveDraw } from '../../../utils/liveDraw';
 import Modal from '../../Modal/Modal.js';
 import ReportGameModal from './ReportGameModal';
 import LeagueBracket from './LeagueBracket';
@@ -301,7 +302,7 @@ export const TournamentBracket = ({
     const [showStats, setShowStats] = useState(false);
     const [stats, setStats] = useState(null);
     const [statsLoading, setStatsLoading] = useState(false);
-    const [isSpinningWheelOpen, setIsSpinningWheelOpen] = useState(false);
+    const [isLiveDrawOpen, setIsLiveDrawOpen] = useState(false);
     const [spinningWheelMode, setSpinningWheelMode] = useState('kickoff');
     const [isLeague, setIsLeague] = useState(false);
     const [isSwiss, setIsSwiss] = useState(false);
@@ -1013,10 +1014,10 @@ export const TournamentBracket = ({
             // Prepare the tournament data
             console.log('Random Brackets setting:', randomBrackets);
             console.log('Should open spinning wheel?', !randomBrackets);
-            if (randomBrackets) {
-                console.log('Opening spinning wheel...');
+            if (randomBrackets && usesLiveDraw(data)) {
+                console.log('Opening live bracket draw...');
                 setSpinningWheelMode(isChampionsLeagueType(data.type) ? 'champions-league' : 'kickoff');
-                setIsSpinningWheelOpen(true);
+                setIsLiveDrawOpen(true);
             } else if (isChampionsLeagueType(data.type)) {
                 const playerList = getBracketGenerationPlayerList(playersObj);
                 const prepared = prepareChampionsLeagueGroupStage(playerList, data, { shuffle: true });
@@ -1255,7 +1256,7 @@ export const TournamentBracket = ({
                 setChampionsGroups(prepared.groups);
                 setChampionsGroupLabels(getGroupLabels(prepared.groupCount));
                 setPlayoffPairs([prepared.groupPairs]);
-                setIsSpinningWheelOpen(false);
+                setIsLiveDrawOpen(false);
                 setSpinningWheelMode('kickoff');
             } catch (error) {
                 console.error('Error starting Champions League from wheel:', error);
@@ -1453,7 +1454,7 @@ export const TournamentBracket = ({
                     }
                 });
                 console.log('Tournament successfully started!');
-                setIsSpinningWheelOpen(false);
+                setIsLiveDrawOpen(false);
 
                 // Fetch and update playoff pairs instead of reloading
                 const bracketResponse = await authFetch(
@@ -4009,21 +4010,22 @@ export const TournamentBracket = ({
 
             <HotaMatchRegulations tournament={matchRegulationsTournament} />
 
-            {/* Render the spinning wheel modal */}
-            {isSpinningWheelOpen && (
+            {isLiveDrawOpen && matchRegulationsTournament ? (
                 <Modal
                     onClose={() => {
-                        setIsSpinningWheelOpen(false);
+                        setIsLiveDrawOpen(false);
                         setSpinningWheelMode('kickoff');
                     }}
                 >
-                    <SpinningWheel
+                    <LiveDrawCeremony
+                        tournamentId={tournamentId}
+                        tournament={matchRegulationsTournament}
                         players={getConfirmedBracketParticipantsObject(playersObj)}
                         onStartTournament={onStartTournament}
-                        mode={spinningWheelMode}
+                        presentationMode={spinningWheelMode}
                     />
                 </Modal>
-            )}
+            ) : null}
 
             {strictCastlePick && showCastlesModal && (
                 <div className={classes.castlesModalBackdrop} onClick={() => setShowCastlesModal(false)}>

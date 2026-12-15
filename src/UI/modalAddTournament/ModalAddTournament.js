@@ -35,6 +35,7 @@ import {
 import AuthContext from '../../store/auth-context';
 import { getFirebaseUid } from '../../api/authFetch';
 import { normalizeMatcherinoUrl } from '../../utils/matcherino';
+import { DRAW_MODES, createIdleDrawState } from '../../utils/liveDraw';
 import { addCreatorToTournament } from '../../api/tournamentRegistration';
 import {
     CS_SWISS_SIZES,
@@ -112,6 +113,7 @@ const Bracket = (props) => {
     const [isPublicTournament, setIsPublicTournament] = useState(true);
     const [isDemoCup, setIsDemoCup] = useState(false);
     const [loserBracket, setLoserBracket] = useState(false);
+    const [drawSeedingMode, setDrawSeedingMode] = useState(DRAW_MODES.WHEEL);
     const [strictCastlePick, setStrictCastlePick] = useState(false);
     const [templatePreset, setTemplatePreset] = useState(EMPTY_HOTA_RULES.templatePreset);
     const [templateName, setTemplateName] = useState(EMPTY_HOTA_RULES.templateName);
@@ -543,7 +545,6 @@ const Bracket = (props) => {
     const tournamentPlayoffGamesKnockout = useRef(null);
     const tournamentPlayoffGamesFinal = useRef(null);
     const tournamentPlayoffGamesThirdPlace = useRef(null);
-    const randomBracketRef = useRef(null);
 
     const findPendingFundingTournamentForHost = async () => {
         const response = await authFetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3.json`);
@@ -738,7 +739,16 @@ const Bracket = (props) => {
                 showFinalAndThirdPlace && !(isKickOff && loserBracket)
                     ? tournamentPlayoffGamesThirdPlace.current.value
                     : tournamentPlayoffGames.current.value,
-            randomBracket: isLeague || isSwiss ? false : showBracketOptions && randomBracketRef.current.checked,
+            randomBracket:
+                isLeague || isSwiss
+                    ? false
+                    : showBracketOptions && drawSeedingMode !== DRAW_MODES.MANUAL,
+            drawMode:
+                isLeague || isSwiss || drawSeedingMode === DRAW_MODES.MANUAL
+                    ? null
+                    : isKickOff && drawSeedingMode === DRAW_MODES.MARBLES
+                      ? DRAW_MODES.MARBLES
+                      : DRAW_MODES.WHEEL,
             loserBracket: isKickOff && loserBracket,
             strictCastlePick,
             swissMode: isCsSwiss ? 'cs-to-playoffs' : isSwiss ? 'fixed-rounds' : null,
@@ -791,7 +801,11 @@ const Bracket = (props) => {
             );
         }
 
-        if (isKickOff && randomBracketRef.current.checked) {
+        if (objTournament.randomBracket && objTournament.drawMode) {
+            objTournament.drawState = createIdleDrawState(objTournament.drawMode);
+        }
+
+        if (showBracketOptions && drawSeedingMode !== DRAW_MODES.MANUAL && (isKickOff || isAnyChampionsLeague)) {
             objTournament.bracket = {};
             if (loserBracket) {
                 const playOffPairs = createDoubleElimPlayoffPairs(
@@ -1426,13 +1440,43 @@ const Bracket = (props) => {
                                     showBracketOptions ? '' : classes.hidden
                                 }`}
                             >
-                                <span className={classes.label}>{isAnyChampionsLeague ? 'Group draw' : 'Bracket'}</span>
-                                <label className={classes.checkLabel} htmlFor="randomBracket">
-                                    <input type="checkbox" id="randomBracket" ref={randomBracketRef} defaultChecked />
-                                    {isAnyChampionsLeague
-                                        ? 'Spinning wheel (group draw)'
-                                        : 'Spinning wheel (random bracket)'}
-                                </label>
+                                <span className={classes.label}>
+                                    {isAnyChampionsLeague ? 'Group draw' : 'Bracket seeding'}
+                                </span>
+                                <fieldset className={classes.drawModeFieldset}>
+                                    <legend className={classes.visuallyHidden}>Draw mode</legend>
+                                    <label className={classes.checkLabel}>
+                                        <input
+                                            type="radio"
+                                            name="drawSeedingMode"
+                                            checked={drawSeedingMode === DRAW_MODES.MANUAL}
+                                            onChange={() => setDrawSeedingMode(DRAW_MODES.MANUAL)}
+                                        />
+                                        Standard / manual seed
+                                    </label>
+                                    <label className={classes.checkLabel}>
+                                        <input
+                                            type="radio"
+                                            name="drawSeedingMode"
+                                            checked={drawSeedingMode === DRAW_MODES.WHEEL}
+                                            onChange={() => setDrawSeedingMode(DRAW_MODES.WHEEL)}
+                                        />
+                                        {isAnyChampionsLeague
+                                            ? 'Live draw — spinning wheel (groups)'
+                                            : 'Live draw — spinning wheel'}
+                                    </label>
+                                    {isKickOff ? (
+                                        <label className={classes.checkLabel}>
+                                            <input
+                                                type="radio"
+                                                name="drawSeedingMode"
+                                                checked={drawSeedingMode === DRAW_MODES.MARBLES}
+                                                onChange={() => setDrawSeedingMode(DRAW_MODES.MARBLES)}
+                                            />
+                                            Live draw — marble race
+                                        </label>
+                                    ) : null}
+                                </fieldset>
                                 {isAnyChampionsLeague && (
                                     <p className={classes.fieldHint}>
                                         Optional. When enabled, the admin draws groups with the wheel before the group

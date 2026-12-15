@@ -26,6 +26,7 @@ import { pickMatchStreamLogin } from '../../utils/twitchUtils';
 import { buildLiveMapContextLines } from '../../utils/liveArenaPresentation';
 
 import TwitchEmbed from './TwitchEmbed';
+import LiveArenaLiveDrawPanel from '../LiveDraw/LiveArenaLiveDrawPanel';
 
 import classes from './LiveArenaPage.module.css';
 
@@ -278,6 +279,8 @@ const LiveArenaPage = () => {
                     All tournaments
                 </Link>
             </header>
+
+            <LiveArenaLiveDrawPanel />
 
             {loading ? (
                 <p className={classes.loading}>Loading fixtures and streams…</p>
