@@ -26,6 +26,7 @@ import Modal from '../../Modal/Modal.js';
 import ReportGameModal from './ReportGameModal';
 import LeagueBracket from './LeagueBracket';
 import CsSwissRulesBlock from './CsSwissRulesBlock';
+import HotaMatchRegulations from './HotaMatchRegulations';
 import {
     CS_SWISS_LOSS_LIMIT,
     CS_SWISS_WIN_TARGET,
@@ -272,7 +273,8 @@ export const TournamentBracket = ({
     fullScreen = false,
     strictCastlePick = false,
     createdBy = null,
-    createdByUid = null
+    createdByUid = null,
+    matchRegulationsTournament = null
 }) => {
     const setDetailedProgressStage = (stage, extra = {}) => {
         setPlayoffPairs((prevPairs) => {
@@ -4005,6 +4007,8 @@ export const TournamentBracket = ({
                 )}
             </div>
 
+            <HotaMatchRegulations tournament={matchRegulationsTournament} />
+
             {/* Render the spinning wheel modal */}
             {isSpinningWheelOpen && (
                 <Modal
@@ -5393,6 +5397,7 @@ export const TournamentBracket = ({
                     playoffPairs={playoffPairs}
                     initialGameId={selectedInitialGameId}
                     strictCastlePick={strictCastlePick}
+                    matchRegulationsTournament={matchRegulationsTournament}
                 />
             )}
         </div>

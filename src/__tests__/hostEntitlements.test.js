@@ -19,7 +19,7 @@ describe('resolveHostPlanTier', () => {
     test('maps consumption sources and admin bypass', () => {
         expect(
             resolveHostPlanTier(
-                canCreateTournamentWithEntitlements(null, { maxPlayers: 8, type: 'kick-off' }, false, NOW),
+                canCreateTournamentWithEntitlements(null, { maxPlayers: 4, type: 'kick-off' }, false, NOW),
                 false
             )
         ).toBe(HOST_PLAN_TIER_IDS.FREE);
@@ -160,7 +160,7 @@ describe('consumeEntitlementForTournament', () => {
         const decrementPass = jest.fn();
         const result = await consumeEntitlementForTournament(
             'uid-1',
-            { maxPlayers: 8, type: 'kick-off' },
+            { maxPlayers: 4, type: 'kick-off' },
             false,
             { ...baseDeps(null, decrementPass) }
         );

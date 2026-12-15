@@ -11,10 +11,10 @@ import {
 const NOW = 1_700_000_000_000;
 
 describe('getRequiredTierForTournamentConfig', () => {
-    test('free tier: up to 8 players, kick-off single elim, no pro options', () => {
+    test('free tier: 4-player kick-off single elim only, no pro options', () => {
         expect(
             getRequiredTierForTournamentConfig({
-                maxPlayers: 8,
+                maxPlayers: 4,
                 type: 'kick-off',
                 loserBracket: false
             })
@@ -22,13 +22,13 @@ describe('getRequiredTierForTournamentConfig', () => {
 
         expect(
             getRequiredTierForTournamentConfig({
-                maxPlayers: 4,
+                maxPlayers: 8,
                 type: 'kick-off'
             })
-        ).toBe(HOST_PLAN_TIER_IDS.FREE);
+        ).toBe(HOST_PLAN_TIER_IDS.STANDARD_10);
     });
 
-    test('standard_10: more than 8 players within 32 on allowed formats', () => {
+    test('standard_10: more than 4 free slots within 32 on allowed formats', () => {
         expect(
             getRequiredTierForTournamentConfig({
                 maxPlayers: 16,
@@ -97,6 +97,14 @@ describe('getRequiredTierForTournamentConfig', () => {
                 strictCastlePick: true
             })
         ).toBe(HOST_PLAN_TIER_IDS.STANDARD_10);
+
+        expect(
+            getRequiredTierForTournamentConfig({
+                maxPlayers: 8,
+                type: 'kick-off',
+                hotaMatchRegulations: true
+            })
+        ).toBe(HOST_PLAN_TIER_IDS.STANDARD_10);
     });
 });
 
@@ -141,8 +149,9 @@ describe('host plan form selectors', () => {
         expect(canSelectTournamentTypeBaseline(null, 'champions-league', false, NOW)).toBe(false);
     });
 
-    test('canSelectKickOffMaxPlayers allows 8 free but locks 16+ without passes', () => {
-        expect(canSelectKickOffMaxPlayers(null, 8, false, NOW)).toBe(true);
+    test('canSelectKickOffMaxPlayers allows 4 free but locks 8+ without passes', () => {
+        expect(canSelectKickOffMaxPlayers(null, 4, false, NOW)).toBe(true);
+        expect(canSelectKickOffMaxPlayers(null, 8, false, NOW)).toBe(false);
         expect(canSelectKickOffMaxPlayers(null, 16, false, NOW)).toBe(false);
         expect(
             canSelectKickOffMaxPlayers({ passes: { standard_10: 1, all_access_20: 0 } }, 16, false, NOW)
@@ -199,7 +208,7 @@ describe('hasActiveProSubscription', () => {
 describe('canCreateTournamentWithEntitlements', () => {
     test('free configuration needs no passes', () => {
         expect(
-            canCreateTournamentWithEntitlements(null, { maxPlayers: 8, type: 'kick-off' }, false, NOW)
+            canCreateTournamentWithEntitlements(null, { maxPlayers: 4, type: 'kick-off' }, false, NOW)
         ).toEqual({
             allowed: true,
             requiredTier: HOST_PLAN_TIER_IDS.FREE,

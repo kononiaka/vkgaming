@@ -3263,6 +3263,7 @@ const TournamentList = () => {
                                 strictCastlePick={Boolean(activeTournament.strictCastlePick)}
                                 createdBy={activeTournament.createdBy || null}
                                 createdByUid={activeTournament.createdByUid || null}
+                                matchRegulationsTournament={activeTournament}
                             />
                         )}
                     </TournamentHub>

@@ -60,11 +60,21 @@ import {
     shouldUseServerTournamentCreate
 } from '../../api/createHomm3Tournament';
 import { PLATFORM_CUP_MODES, PLATFORM_CUP_MODE_LABELS } from '../../utils/platformCup';
+import { HOTA_TEMPLATE_PRESET_IDS } from '../../constants/hotaPresets';
+import {
+    applyHotaTemplatePreset,
+    listHotaTemplatePresetOptions,
+    resolveHotaTemplatePresetId,
+    hotaRulesFormUsesMatchRegulations,
+    hotaRulesToTournamentPayload
+} from '../../utils/hotaTemplatePresets';
 
 const MIN_TOURNAMENT_PLAYERS = 2;
 
+const EMPTY_HOTA_RULES = applyHotaTemplatePreset(HOTA_TEMPLATE_PRESET_IDS.CUSTOM);
+
 const PlanBadge = ({ tier, className = '' }) => {
-    if (!tier || !HOST_PLAN_BADGE_LABELS[tier]) {
+    if (!tier || tier === HOST_PLAN_TIER_IDS.FREE || !HOST_PLAN_BADGE_LABELS[tier]) {
         return null;
     }
 
@@ -103,6 +113,12 @@ const Bracket = (props) => {
     const [isDemoCup, setIsDemoCup] = useState(false);
     const [loserBracket, setLoserBracket] = useState(false);
     const [strictCastlePick, setStrictCastlePick] = useState(false);
+    const [templatePreset, setTemplatePreset] = useState(EMPTY_HOTA_RULES.templatePreset);
+    const [templateName, setTemplateName] = useState(EMPTY_HOTA_RULES.templateName);
+    const [turnTimer, setTurnTimer] = useState(EMPTY_HOTA_RULES.turnTimer);
+    const [restartRule, setRestartRule] = useState(EMPTY_HOTA_RULES.restartRule);
+    const [rulesSummary, setRulesSummary] = useState(EMPTY_HOTA_RULES.rulesSummary);
+    const hotaRulesDefaultedRef = useRef(false);
     const [matcherinoUrl, setMatcherinoUrl] = useState('');
     const [minRating, setMinRating] = useState('');
     const [platformCupMode, setPlatformCupMode] = useState('');
@@ -213,6 +229,17 @@ const Bracket = (props) => {
             ? parsedMaxPlayers
             : null;
 
+    const hotaRulesFormState = useMemo(
+        () => ({
+            templatePreset,
+            templateName,
+            turnTimer,
+            restartRule,
+            rulesSummary
+        }),
+        [templatePreset, templateName, turnTimer, restartRule, rulesSummary]
+    );
+
     const entitlementConfig = useMemo(
         () =>
             tournamentConfigToEntitlementConfig({
@@ -221,7 +248,8 @@ const Bracket = (props) => {
                 matcherinoUrl: trimmedMatcherinoUrl,
                 loserBracket: isKickOff && loserBracket,
                 strictCastlePick,
-                minRating
+                minRating,
+                ...hotaRulesFormState
             }),
         [
             previewMaxPlayers,
@@ -231,7 +259,8 @@ const Bracket = (props) => {
             isKickOff,
             loserBracket,
             strictCastlePick,
-            minRating
+            minRating,
+            hotaRulesFormState
         ]
     );
 
@@ -239,6 +268,31 @@ const Bracket = (props) => {
         () => getRequiredTierForTournamentConfig(entitlementConfig),
         [entitlementConfig]
     );
+
+    /** Tier badges for Basics only — exclude HotA rules and other advanced toggles. */
+    const maxPlayersBadgeTier = useMemo(
+        () =>
+            getRequiredTierForTournamentConfig(
+                tournamentConfigToEntitlementConfig({
+                    maxPlayers: previewMaxPlayers ?? parsedMaxPlayers,
+                    type: tournamentType,
+                    matcherinoUrl: trimmedMatcherinoUrl,
+                    loserBracket: isKickOff && loserBracket,
+                    strictCastlePick: false,
+                    minRating: null
+                })
+            ),
+        [
+            previewMaxPlayers,
+            parsedMaxPlayers,
+            tournamentType,
+            trimmedMatcherinoUrl,
+            isKickOff,
+            loserBracket
+        ]
+    );
+
+    const tournamentTypeBadgeTier = getBaselineTierForTournamentType(tournamentType);
 
     const creationEntitlement = useMemo(
         () =>
@@ -301,6 +355,8 @@ const Bracket = (props) => {
         []
     );
 
+    const hotaMatchRegulationsTier = HOST_PLAN_TIER_IDS.STANDARD_10;
+
     const hostPlanUiLocks = useMemo(() => {
         const canUseAllAccess = hasHostTierAccess(
             hostEntitlements,
@@ -308,6 +364,11 @@ const Bracket = (props) => {
             isSiteAdmin
         );
         const canUseAdvancedSettings = hasHostTierAccess(hostEntitlements, advancedSettingsTier, isSiteAdmin);
+        const canUseHotaMatchRegulations = hasHostTierAccess(
+            hostEntitlements,
+            hotaMatchRegulationsTier,
+            isSiteAdmin
+        );
 
         const isTypeOptionLocked = (type) =>
             !isSiteAdmin && !canSelectTournamentTypeBaseline(hostEntitlements, type, false);
@@ -318,21 +379,39 @@ const Bracket = (props) => {
         return {
             canUseAllAccess,
             canUseAdvancedSettings,
+            canUseHotaMatchRegulations,
             isTypeOptionLocked,
             isKickOffPlayerCountLocked
         };
     }, [hostEntitlements, isSiteAdmin, advancedSettingsTier]);
 
+    const applyHotaRulesToForm = useCallback((applied) => {
+        setTemplatePreset(applied.templatePreset);
+        setTemplateName(applied.templateName);
+        setTurnTimer(applied.turnTimer);
+        setRestartRule(applied.restartRule);
+        setRulesSummary(applied.rulesSummary);
+        setStrictCastlePick(applied.strictCastlePick);
+    }, []);
+
     const matcherinoFeatureTier = HOST_PLAN_TIER_IDS.ALL_ACCESS_20;
     const loserBracketFeatureTier = HOST_PLAN_TIER_IDS.ALL_ACCESS_20;
 
-    const handleOpenUpgrade = () => {
-        const options = { requiredTier: requiredPlanTier, config: entitlementConfig };
+    const openHostPlanModalForTier = (requiredTier) => {
+        const options = { requiredTier, config: entitlementConfig };
         if (typeof props.onOpenUpgradeModal === 'function') {
             props.onOpenUpgradeModal(options);
             return;
         }
         openHostPlanModal(options);
+    };
+
+    const handleOpenUpgrade = () => {
+        openHostPlanModalForTier(requiredPlanTier);
+    };
+
+    const handleOpenHotaUpgrade = () => {
+        openHostPlanModalForTier(hotaMatchRegulationsTier);
     };
 
     useEffect(() => {
@@ -347,6 +426,17 @@ const Bracket = (props) => {
     }, [isSiteAdmin, entitlementsLoading, hostPlanUiLocks, tournamentType]);
 
     useEffect(() => {
+        if (isSiteAdmin || entitlementsLoading || !isKickOff) {
+            return;
+        }
+
+        const count = Number(maxPlayers);
+        if (Number.isFinite(count) && hostPlanUiLocks.isKickOffPlayerCountLocked(count)) {
+            setMaxPlayers(String(KICK_OFF_SIZES[0]));
+        }
+    }, [isSiteAdmin, entitlementsLoading, isKickOff, maxPlayers, hostPlanUiLocks]);
+
+    useEffect(() => {
         if (isSiteAdmin || entitlementsLoading) {
             return;
         }
@@ -359,14 +449,64 @@ const Bracket = (props) => {
         if (trimmedMatcherinoUrl && !hostPlanUiLocks.canUseAllAccess) {
             setMatcherinoUrl('');
         }
+        if (!hostPlanUiLocks.canUseHotaMatchRegulations && hotaRulesFormUsesMatchRegulations(hotaRulesFormState)) {
+            applyHotaRulesToForm(EMPTY_HOTA_RULES);
+            hotaRulesDefaultedRef.current = false;
+        }
     }, [
         isSiteAdmin,
         entitlementsLoading,
         hostPlanUiLocks,
         loserBracket,
         strictCastlePick,
-        trimmedMatcherinoUrl
+        trimmedMatcherinoUrl,
+        hotaRulesFormState,
+        applyHotaRulesToForm
     ]);
+
+    useEffect(() => {
+        if (entitlementsLoading) {
+            return;
+        }
+        if (!hostPlanUiLocks.canUseHotaMatchRegulations) {
+            return;
+        }
+        if (hotaRulesDefaultedRef.current) {
+            return;
+        }
+        if (hotaRulesFormUsesMatchRegulations(hotaRulesFormState)) {
+            hotaRulesDefaultedRef.current = true;
+            return;
+        }
+        applyHotaRulesToForm(applyHotaTemplatePreset(HOTA_TEMPLATE_PRESET_IDS.JC_CLASSIC));
+        hotaRulesDefaultedRef.current = true;
+    }, [
+        entitlementsLoading,
+        hostPlanUiLocks.canUseHotaMatchRegulations,
+        hotaRulesFormState,
+        applyHotaRulesToForm
+    ]);
+
+    const hotaPresetOptions = useMemo(() => listHotaTemplatePresetOptions(), []);
+
+    const syncTemplatePresetFromFields = (overrides) => {
+        setTemplatePreset(
+            resolveHotaTemplatePresetId({
+                templatePreset,
+                templateName,
+                turnTimer,
+                restartRule,
+                strictCastlePick,
+                rulesSummary,
+                ...overrides
+            })
+        );
+    };
+
+    const handleHotaPresetChange = (event) => {
+        const nextPresetId = event.target.value;
+        applyHotaRulesToForm(applyHotaTemplatePreset(nextPresetId));
+    };
 
     const handleTournamentTypeChange = (event) => {
         const nextType = event.target.value;
@@ -534,13 +674,28 @@ const Bracket = (props) => {
             return;
         }
 
+        if (
+            !isSiteAdmin &&
+            !hostPlanUiLocks.canUseHotaMatchRegulations &&
+            hotaRulesFormUsesMatchRegulations(hotaRulesFormState)
+        ) {
+            authCtx.setNotificationShown(
+                true,
+                `HotA template & rules require ${HOST_PLAN_BADGE_LABELS[hotaMatchRegulationsTier]} or higher.`,
+                'warning',
+                7
+            );
+            return;
+        }
+
         const saveEntitlementConfig = tournamentConfigToEntitlementConfig({
             maxPlayers: maxPlayersCount,
             type: tournamentType,
             matcherinoUrl: normalizedMatcherinoUrl || '',
             loserBracket: isKickOff && loserBracket,
             strictCastlePick,
-            minRating: normalizedMinRating
+            minRating: normalizedMinRating,
+            ...hotaRulesFormState
         });
 
         const creationGate = getTournamentCreationEntitlementState(
@@ -620,6 +775,20 @@ const Bracket = (props) => {
 
         if (isSiteAdmin && isDemoCup) {
             objTournament.isDemoCup = true;
+        }
+
+        if (isSiteAdmin || hostPlanUiLocks.canUseHotaMatchRegulations) {
+            Object.assign(
+                objTournament,
+                hotaRulesToTournamentPayload({
+                    templatePreset,
+                    templateName,
+                    turnTimer,
+                    restartRule,
+                    strictCastlePick,
+                    rulesSummary
+                })
+            );
         }
 
         if (isKickOff && randomBracketRef.current.checked) {
@@ -736,6 +905,9 @@ const Bracket = (props) => {
         }
     };
 
+    const hotaFormLocked =
+        !entitlementsLoading && !isSiteAdmin && !hostPlanUiLocks.canUseHotaMatchRegulations;
+
     return (
         <Modal onClick={props.onClose} addTournament={props.addTournament}>
             <div className={classes.shell} onClick={(event) => event.stopPropagation()}>
@@ -819,7 +991,7 @@ const Bracket = (props) => {
                                     <label className={classes.label} htmlFor="tournamentType">
                                         Type
                                     </label>
-                                    <PlanBadge tier={requiredPlanTier} />
+                                    <PlanBadge tier={tournamentTypeBadgeTier} />
                                 </div>
                                 <select
                                     id="tournamentType"
@@ -883,7 +1055,7 @@ const Bracket = (props) => {
                                         <label className={classes.label} htmlFor="tournamentPlayers">
                                             Max players
                                         </label>
-                                        <PlanBadge tier={requiredPlanTier} />
+                                        <PlanBadge tier={maxPlayersBadgeTier} />
                                     </div>
                                     {isAnyChampionsLeague ? (
                                         <select
@@ -978,6 +1150,129 @@ const Bracket = (props) => {
                                 </div>
                             </div>
                         </div>
+                    </section>
+
+                    <section className={classes.section} aria-labelledby="hotaRulesSectionTitle">
+                        <div className={`${classes.labelRow} ${classes.sectionTitleRow}`}>
+                            <h3 className={classes.sectionTitle} id="hotaRulesSectionTitle">
+                                HotA template &amp; rules
+                            </h3>
+                            <PlanBadge tier={hotaMatchRegulationsTier} />
+                        </div>
+                        {entitlementsLoading ? (
+                            <p className={classes.fieldHint}>Checking your tournament passes…</p>
+                        ) : hotaFormLocked ? (
+                            <div className={classes.planStopPanel}>
+                                <p className={classes.planStopBanner} role="status">
+                                    <strong>Not included on the free host plan.</strong> Map presets, chess timers,
+                                    restart rules, and the public Match regulations card require{' '}
+                                    <strong>{HOST_PLAN_BADGE_LABELS[hotaMatchRegulationsTier]}</strong> or higher
+                                    (Standard pass, All-Access, or Pro). You can still create kick-off cups without this
+                                    section.
+                                </p>
+                                <button
+                                    type="button"
+                                    className={classes.upgradeBtn}
+                                    onClick={handleOpenHotaUpgrade}
+                                >
+                                    View host plans / passes
+                                </button>
+                            </div>
+                        ) : (
+                            <div className={classes.grid}>
+                                <div className={`${classes.field} ${classes.fieldWide}`}>
+                                    <label className={classes.label} htmlFor="hotaTemplatePreset">
+                                        Template preset
+                                    </label>
+                                    <select
+                                        id="hotaTemplatePreset"
+                                        className={classes.select}
+                                        value={templatePreset}
+                                        onChange={handleHotaPresetChange}
+                                    >
+                                        {hotaPresetOptions.map((option) => (
+                                            <option key={option.id} value={option.id}>
+                                                {option.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <p className={classes.fieldHint}>
+                                        Applies standard Jebus timers, restart notation, and castle rules. Choose Custom
+                                        to set everything manually; any tweak after a preset switches to Custom.
+                                    </p>
+                                </div>
+                                <div className={classes.field}>
+                                    <label className={classes.label} htmlFor="hotaTemplateName">
+                                        Map template name
+                                    </label>
+                                    <input
+                                        id="hotaTemplateName"
+                                        className={classes.input}
+                                        value={templateName}
+                                        onChange={(event) => {
+                                            const value = event.target.value;
+                                            setTemplateName(value);
+                                            syncTemplatePresetFromFields({ templateName: value });
+                                        }}
+                                        placeholder="e.g. Jebus Cross"
+                                    />
+                                </div>
+                                <div className={classes.field}>
+                                    <label className={classes.label} htmlFor="hotaTurnTimer">
+                                        Chess timer (min)
+                                    </label>
+                                    <input
+                                        id="hotaTurnTimer"
+                                        className={classes.input}
+                                        value={turnTimer}
+                                        onChange={(event) => {
+                                            const value = event.target.value;
+                                            setTurnTimer(value);
+                                            syncTemplatePresetFromFields({ turnTimer: value });
+                                        }}
+                                        placeholder="12-6-2"
+                                    />
+                                    <p className={classes.fieldHint}>
+                                        Whole game, main phase, deathmatch (minutes).
+                                    </p>
+                                </div>
+                                <div className={classes.field}>
+                                    <label className={classes.label} htmlFor="hotaRestartRule">
+                                        Restart rule
+                                    </label>
+                                    <select
+                                        id="hotaRestartRule"
+                                        className={classes.select}
+                                        value={restartRule}
+                                        onChange={(event) => {
+                                            const value = event.target.value;
+                                            setRestartRule(value);
+                                            syncTemplatePresetFromFields({ restartRule: value });
+                                        }}
+                                    >
+                                        <option value="111">111 — 1-11 (up to ×3)</option>
+                                        <option value="112">112 — 1-12 (×1)</option>
+                                    </select>
+                                </div>
+                                <div className={`${classes.field} ${classes.fieldWide}`}>
+                                    <label className={classes.label} htmlFor="hotaRulesSummary">
+                                        Rules summary (public)
+                                    </label>
+                                    <textarea
+                                        id="hotaRulesSummary"
+                                        className={classes.input}
+                                        rows={3}
+                                        value={rulesSummary}
+                                        onChange={(event) => {
+                                            const value = event.target.value;
+                                            setRulesSummary(value);
+                                            syncTemplatePresetFromFields({ rulesSummary: value });
+                                        }}
+                                        placeholder="Shown on the cup page Match regulations card."
+                                    />
+                                </div>
+                            </div>
+                        )}
                     </section>
 
                     <section className={classes.section}>
@@ -1230,7 +1525,11 @@ const Bracket = (props) => {
                                         type="checkbox"
                                         id="strictCastlePick"
                                         checked={strictCastlePick}
-                                        onChange={(event) => setStrictCastlePick(event.target.checked)}
+                                        onChange={(event) => {
+                                            const value = event.target.checked;
+                                            setStrictCastlePick(value);
+                                            syncTemplatePresetFromFields({ strictCastlePick: value });
+                                        }}
                                         disabled={!isSiteAdmin && !hostPlanUiLocks.canUseAdvancedSettings}
                                     />
                                     Strict castle pick

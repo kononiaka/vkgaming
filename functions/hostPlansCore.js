@@ -16,6 +16,9 @@ const STANDARD_PASS_TOURNAMENT_TYPES = Object.freeze(['kick-off', 'swiss', 'leag
 /** Only single-elimination kick-off (no loser bracket) on the free tier. */
 const FREE_TOURNAMENT_TYPES = Object.freeze(['kick-off']);
 
+/** Largest kick-off field size on the free tier (keep in sync with src/config/hostPlans.js). */
+const FREE_TIER_MAX_PLAYERS = 4;
+
 const HOST_PLAN_BADGE_LABELS = Object.freeze({
     [HOST_PLAN_TIER_IDS.FREE]: 'Free',
     [HOST_PLAN_TIER_IDS.STANDARD_10]: '$10 Standard',
@@ -42,7 +45,7 @@ const HOST_PLANS = Object.freeze({
     [HOST_PLAN_TIER_IDS.FREE]: Object.freeze({
         tier: HOST_PLAN_TIER_IDS.FREE,
         displayName: 'Free',
-        maxPlayers: 8,
+        maxPlayers: FREE_TIER_MAX_PLAYERS,
         allowedTournamentTypes: FREE_TOURNAMENT_TYPES,
         allowLoserBracket: false,
         proFeaturesEnabled: false
@@ -84,6 +87,7 @@ const EMPTY_PASSES = Object.freeze({ standard_10: 0, all_access_20: 0 });
  * @property {boolean} [loserBracket]
  * @property {boolean} [strictCastlePick]
  * @property {number|string|null} [minRating]
+ * @property {boolean} [hotaMatchRegulations]
  */
 
 /**
@@ -108,8 +112,37 @@ function normalizeTournamentEntitlementConfig(config = {}) {
         minRating:
             minRatingParsed !== null && Number.isFinite(minRatingParsed) && minRatingParsed > 0
                 ? minRatingParsed
-                : null
+                : null,
+        hotaMatchRegulations: config.hotaMatchRegulations === true
     };
+}
+
+function usesHotaMatchRegulations(cfg) {
+    return cfg.hotaMatchRegulations === true;
+}
+
+const HOTA_TEMPLATE_PRESET_CUSTOM = 'custom';
+
+function tournamentUsesHotaMatchRegulations(tournament) {
+    if (!tournament || typeof tournament !== 'object') {
+        return false;
+    }
+
+    const preset = tournament.templatePreset;
+    if (preset && preset !== HOTA_TEMPLATE_PRESET_CUSTOM) {
+        return true;
+    }
+    if (String(tournament.templateName || '').trim()) {
+        return true;
+    }
+    if (String(tournament.turnTimer || '').trim()) {
+        return true;
+    }
+    if (String(tournament.rulesSummary || '').trim()) {
+        return true;
+    }
+
+    return false;
 }
 
 function usesMatcherinoOrWaitlist(cfg) {
@@ -145,6 +178,9 @@ function qualifiesForFreeTier(cfg) {
         return false;
     }
     if (usesFreeTierAdvancedSettings(cfg)) {
+        return false;
+    }
+    if (usesHotaMatchRegulations(cfg)) {
         return false;
     }
     return true;
@@ -325,4 +361,20 @@ function canCreateTournamentWithEntitlements(entitlements, config, isAdmin = fal
         reason: 'An All-Access ($20) tournament pass or active Pro subscription is required for this configuration.'
     };
 }
-module.exports = { HOST_PLAN_TIER_IDS, STANDARD_PASS_TOURNAMENT_TYPES, FREE_TOURNAMENT_TYPES, HOST_PLAN_BADGE_LABELS, getBaselineTierForTournamentType, HOST_PLANS, normalizeTournamentEntitlementConfig, getRequiredTierForTournamentConfig, hasActiveProSubscription, getPassBalances, hasHostTierAccess, canSelectKickOffMaxPlayers, canSelectTournamentTypeBaseline, canCreateTournamentWithEntitlements };
+module.exports = {
+    HOST_PLAN_TIER_IDS,
+    STANDARD_PASS_TOURNAMENT_TYPES,
+    FREE_TOURNAMENT_TYPES,
+    HOST_PLAN_BADGE_LABELS,
+    getBaselineTierForTournamentType,
+    HOST_PLANS,
+    normalizeTournamentEntitlementConfig,
+    getRequiredTierForTournamentConfig,
+    hasActiveProSubscription,
+    getPassBalances,
+    hasHostTierAccess,
+    canSelectKickOffMaxPlayers,
+    canSelectTournamentTypeBaseline,
+    canCreateTournamentWithEntitlements,
+    tournamentUsesHotaMatchRegulations
+};

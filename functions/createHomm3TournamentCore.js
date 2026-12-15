@@ -4,7 +4,11 @@
 
 const functions = require('firebase-functions');
 const { consumeHostEntitlementsForCreate } = require('./hostEntitlementsCore');
-const { normalizeTournamentEntitlementConfig, canCreateTournamentWithEntitlements } = require('./hostPlansCore');
+const {
+    normalizeTournamentEntitlementConfig,
+    canCreateTournamentWithEntitlements,
+    tournamentUsesHotaMatchRegulations
+} = require('./hostPlansCore');
 
 const ALLOWED_PLATFORM_CUP_MODES = new Set([
     '',
@@ -110,7 +114,8 @@ function createHomm3TournamentHandlerFactory(db, resolveDbUserId) {
             requireHostConfirmation: tournament.requireHostConfirmation,
             loserBracket: tournament.loserBracket,
             strictCastlePick: tournament.strictCastlePick,
-            minRating: tournament.minRating
+            minRating: tournament.minRating,
+            hotaMatchRegulations: tournamentUsesHotaMatchRegulations(tournament)
         });
 
         const preGate = canCreateTournamentWithEntitlements(
