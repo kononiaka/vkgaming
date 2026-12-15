@@ -1,0 +1,189 @@
+import { useEffect, useMemo, useRef } from 'react';
+import {
+    MARBLE_TRACK_HEIGHT,
+    MARBLE_TRACK_WIDTH,
+    advanceMarbleRaceEngine,
+    createMarbleRaceEngine,
+    createMarbleRaceWorld
+} from '../../utils/marbleRaceSim';
+import classes from './LiveDraw.module.css';
+
+const MARBLE_DRAW_RADIUS = 10;
+
+const initialsLabel = (name) => {
+    const trimmed = String(name || '').trim();
+    if (!trimmed) {
+        return '?';
+    }
+    const parts = trimmed.split(/\s+/);
+    if (parts.length >= 2) {
+        return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    }
+    return trimmed.slice(0, 3).toUpperCase();
+};
+
+const drawTrack = (ctx, world, labelById) => {
+    ctx.clearRect(0, 0, MARBLE_TRACK_WIDTH, MARBLE_TRACK_HEIGHT);
+    const gradient = ctx.createLinearGradient(0, 0, 0, MARBLE_TRACK_HEIGHT);
+    gradient.addColorStop(0, '#1a1520');
+    gradient.addColorStop(1, '#0a0e14');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, MARBLE_TRACK_WIDTH, MARBLE_TRACK_HEIGHT);
+
+    ctx.strokeStyle = 'rgba(201, 162, 39, 0.35)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(4, 4, MARBLE_TRACK_WIDTH - 8, MARBLE_TRACK_HEIGHT - 8);
+
+    for (const peg of world.pegs) {
+        ctx.beginPath();
+        ctx.arc(peg.x, peg.y, peg.r, 0, Math.PI * 2);
+        ctx.fillStyle = '#c9a227';
+        ctx.fill();
+    }
+
+    ctx.strokeStyle = 'rgba(240, 216, 120, 0.6)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(12, world.finishLineY);
+    ctx.lineTo(MARBLE_TRACK_WIDTH - 12, world.finishLineY);
+    ctx.stroke();
+
+    for (const marble of world.marbles) {
+        ctx.globalAlpha = marble.finished ? 0.5 : 1;
+        ctx.beginPath();
+        ctx.arc(marble.x, marble.y, MARBLE_DRAW_RADIUS, 0, Math.PI * 2);
+        ctx.fillStyle = `hsl(${marble.colorHue}, 70%, 52%)`;
+        ctx.fill();
+        ctx.strokeStyle = marble.finished ? '#9aa7b8' : '#f0d878';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const label = initialsLabel(labelById[marble.id]);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 8px var(--font-body, system-ui), sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(0,0,0,0.85)';
+        ctx.shadowBlur = 2;
+        ctx.fillText(label, marble.x, marble.y);
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = 1;
+    }
+
+    ctx.fillStyle = '#9aa7b8';
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'left';
+    world.finished.slice(0, 6).forEach((id, rank) => {
+        ctx.fillText(`${rank + 1}. ${labelById[id] || id}`, 8, 18 + rank * 14);
+    });
+};
+
+const LiveMarbleRaceStage = ({ seed, participantIds, revealedCount, playersById, onFinishIndex }) => {
+    const canvasRef = useRef(null);
+    const engineRef = useRef(null);
+    const reportedFinishRef = useRef(0);
+    const onFinishIndexRef = useRef(onFinishIndex);
+    const labelByIdRef = useRef({});
+    const revealedCountRef = useRef(revealedCount);
+
+    const labelById = useMemo(() => {
+        const map = {};
+        participantIds.forEach((id) => {
+            map[id] = playersById?.[id]?.name || id.slice(0, 6);
+        });
+        return map;
+    }, [participantIds, playersById]);
+
+    useEffect(() => {
+        onFinishIndexRef.current = onFinishIndex;
+    }, [onFinishIndex]);
+
+    useEffect(() => {
+        labelByIdRef.current = labelById;
+    }, [labelById]);
+
+    useEffect(() => {
+        revealedCountRef.current = revealedCount;
+        if (revealedCount > reportedFinishRef.current) {
+            reportedFinishRef.current = revealedCount;
+        }
+    }, [revealedCount]);
+
+    const legendHues = useMemo(() => {
+        const world = createMarbleRaceWorld(seed, participantIds);
+        return Object.fromEntries(world.marbles.map((m) => [m.id, m.colorHue]));
+    }, [seed, participantIds]);
+
+    useEffect(() => {
+        engineRef.current = createMarbleRaceEngine(seed, participantIds);
+        reportedFinishRef.current = revealedCountRef.current;
+    }, [seed, participantIds]);
+
+    useEffect(() => {
+        let frameId = 0;
+        const loop = () => {
+            const engine = engineRef.current;
+            const canvas = canvasRef.current;
+            if (!engine || !canvas) {
+                frameId = requestAnimationFrame(loop);
+                return;
+            }
+
+            advanceMarbleRaceEngine(engine);
+            const world = engine.world;
+
+            while (reportedFinishRef.current < world.finished.length) {
+                const index = reportedFinishRef.current;
+                const finisherId = world.finished[index];
+                reportedFinishRef.current += 1;
+                if (finisherId && onFinishIndexRef.current) {
+                    onFinishIndexRef.current(index, finisherId);
+                }
+            }
+
+            const ctx = canvas.getContext('2d');
+            drawTrack(ctx, world, labelByIdRef.current);
+
+            frameId = requestAnimationFrame(loop);
+        };
+
+        frameId = requestAnimationFrame(loop);
+        return () => cancelAnimationFrame(frameId);
+    }, [seed, participantIds]);
+
+    const legendEntries = participantIds.map((id) => ({
+        id,
+        name: labelById[id],
+        hue: legendHues[id]
+    }));
+
+    return (
+        <div className={classes.marbleStageLayout}>
+            <canvas
+                ref={canvasRef}
+                className={classes.marbleCanvas}
+                width={MARBLE_TRACK_WIDTH}
+                height={MARBLE_TRACK_HEIGHT}
+                aria-label="Marble race bracket draw"
+            />
+            <ul className={classes.marbleLegend} aria-label="Marble colors">
+                {legendEntries.map((entry) => (
+                    <li key={entry.id} className={classes.marbleLegendItem}>
+                        <span
+                            className={classes.marbleLegendSwatch}
+                            style={{
+                                background:
+                                    entry.hue != null
+                                        ? `hsl(${entry.hue}, 70%, 52%)`
+                                        : 'hsl(200, 70%, 52%)'
+                            }}
+                        />
+                        <span className={classes.marbleLegendName}>{entry.name}</span>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+};
+
+export default LiveMarbleRaceStage;

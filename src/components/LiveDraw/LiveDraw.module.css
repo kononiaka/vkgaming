@@ -1,0 +1,190 @@
+.ceremony {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding: 1rem 0;
+}
+
+.header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.title {
+    margin: 0;
+    font-size: 1.35rem;
+    color: var(--text-primary, #e8ecf1);
+}
+
+.subtitle {
+    margin: 0.25rem 0 0;
+    font-size: 0.9rem;
+    color: var(--text-muted, #9aa7b8);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.primaryBtn,
+.secondaryBtn {
+    border: 1px solid rgba(201, 162, 39, 0.45);
+    border-radius: 6px;
+    padding: 0.45rem 0.9rem;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.primaryBtn {
+    background: linear-gradient(180deg, #c9a227 0%, #8a6d1c 100%);
+    color: #12151c;
+    font-weight: 600;
+}
+
+.secondaryBtn {
+    background: rgba(20, 26, 36, 0.9);
+    color: #e8ecf1;
+}
+
+.drawSyncWarning {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    color: #f0d878;
+    background: rgba(180, 60, 60, 0.2);
+    border: 1px solid rgba(240, 120, 80, 0.35);
+}
+
+.lockedBanner {
+    text-align: center;
+    padding: 0.75rem 1rem;
+    border-radius: 8px;
+    background: rgba(201, 162, 39, 0.15);
+    border: 1px solid rgba(201, 162, 39, 0.4);
+    font-weight: 600;
+    color: #f0d878;
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+}
+
+@media (min-width: 900px) {
+    .layout {
+        grid-template-columns: 1.1fr 0.9fr;
+    }
+}
+
+.stagePanel {
+    border: 1px solid rgba(201, 162, 39, 0.25);
+    border-radius: 10px;
+    background: radial-gradient(circle at top, #1a222e 0%, #10151f 70%);
+    padding: 1rem;
+    min-height: 420px;
+}
+
+.previewPanel {
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    padding: 1rem;
+    background: rgba(12, 16, 24, 0.6);
+}
+
+.previewTitle {
+    margin: 0 0 0.75rem;
+    font-size: 1rem;
+}
+
+.pairRow {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.35rem 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 0.9rem;
+}
+
+.slotFilled {
+    color: #f0d878;
+}
+
+.marbleStageLayout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: flex-start;
+    justify-content: center;
+}
+
+.marbleCanvas {
+    display: block;
+    width: 100%;
+    max-width: 360px;
+    flex: 0 0 auto;
+    border-radius: 8px;
+    border: 1px solid rgba(201, 162, 39, 0.35);
+    background: #0c1018;
+}
+
+.marbleLegend {
+    list-style: none;
+    margin: 0;
+    padding: 0.35rem 0 0;
+    flex: 1 1 140px;
+    max-width: 200px;
+    max-height: 360px;
+    overflow-y: auto;
+    font-size: 0.78rem;
+}
+
+.marbleLegendItem {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.2rem 0;
+    color: var(--text-muted, #c5cdd8);
+}
+
+.marbleLegendSwatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1px solid rgba(240, 216, 120, 0.45);
+    flex-shrink: 0;
+}
+
+.marbleLegendName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wheelWrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.wheelCanvas {
+    display: block;
+    border-radius: 50%;
+    border: 3px solid rgba(201, 162, 39, 0.5);
+    box-shadow: 0 0 24px rgba(201, 162, 39, 0.15);
+}
+
+.compactCeremony {
+    padding: 0.75rem;
+    border: 1px solid rgba(201, 162, 39, 0.2);
+    border-radius: 10px;
+    margin-bottom: 1rem;
+    background: rgba(16, 20, 30, 0.75);
+}

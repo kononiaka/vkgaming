@@ -39,7 +39,8 @@ import {
     parseTournamentListFiltersFromSearchParams,
     sortTournamentsForList
 } from '../../../utils/tournamentListFilters';
-import SpinningWheel from '../../SpinningWheel/SpinningWheel';
+import LiveDrawCeremony from '../../LiveDraw/LiveDrawCeremony';
+import { usesLiveDraw } from '../../../utils/liveDraw';
 import StarsComponent from '../../Stars/Stars';
 import classes from './Tournaments.module.css';
 import { TournamentBracket, renderPlayerList } from './tournamentsBracket';
@@ -279,8 +280,7 @@ const getTournamentViewLabel = (type) => {
 const isScheduleTournamentType = (type) =>
     type === 'league' || type === 'swiss' || type === 'cs-swiss' || isChampionsLeagueType(type);
 
-const usesSpinningWheel = (tournament) =>
-    Boolean(tournament?.randomBracket && (tournament.type === 'kick-off' || isChampionsLeagueType(tournament.type)));
+const usesSpinningWheel = (tournament) => usesLiveDraw(tournament);
 
 const getTournamentStatusClass = (status) => {
     if (!status) {
@@ -321,7 +321,7 @@ const TournamentList = () => {
         parseTournamentListFiltersFromSearchParams(window.location.search)
     );
     const [matcherinoBountyByUrl, setMatcherinoBountyByUrl] = useState({});
-    const [showSpinningWheel, setShowSpinningWheel] = useState(false);
+    const [showLiveDraw, setShowLiveDraw] = useState(false);
     const [spinningWheelMode, setSpinningWheelMode] = useState('kickoff');
     const [tournamentPlayers, setTournamentPlayers] = useState({});
     const [allPlayerNicknames, setAllPlayerNicknames] = useState([]);
@@ -706,16 +706,16 @@ const TournamentList = () => {
                 if (tournament.status === 'Registration finished!' && usesSpinningWheel(tournament)) {
                     setTournamentPlayers(getConfirmedBracketParticipantsObject(tournament.players || {}));
                     setSpinningWheelMode(isChampionsLeagueType(tournament.type) ? 'champions-league' : 'kickoff');
-                    setShowSpinningWheel(true);
+                    setShowLiveDraw(true);
                     setShowDetails(false);
                 } else {
                     setShowDetails(true);
-                    setShowSpinningWheel(false);
+                    setShowLiveDraw(false);
                 }
             }
         } else if (!tournamentId) {
             setShowDetails(false);
-            setShowSpinningWheel(false);
+            setShowLiveDraw(false);
         }
     }, [tournamentId, tournaments]);
 
@@ -1495,7 +1495,7 @@ const TournamentList = () => {
 
     const closeTournamentView = () => {
         setShowDetails(false);
-        setShowSpinningWheel(false);
+        setShowLiveDraw(false);
         setSpinningWheelMode('kickoff');
         const status = searchParams.get('status');
         navigate(status ? `/tournaments/homm3?status=${encodeURIComponent(status)}` : '/tournaments/homm3');
@@ -1862,7 +1862,7 @@ const TournamentList = () => {
                 ? `Champions League started! First group stage — ${groupCount} groups of 4, ${groupPairs.length} matches. Top 2 per group advance to the second group stage.`
                 : `Champions League started! ${groupCount} groups of 4 — ${groupPairs.length} group matches. Top 2 per group advance.`
         );
-        setShowSpinningWheel(false);
+        setShowLiveDraw(false);
         setSpinningWheelMode('kickoff');
         window.location.reload();
     };
@@ -2098,7 +2098,7 @@ const TournamentList = () => {
                     throw new Error('Failed to update tournament status');
                 }
 
-                setShowSpinningWheel(false);
+                setShowLiveDraw(false);
                 window.location.reload();
                 return;
             }
@@ -2294,7 +2294,7 @@ const TournamentList = () => {
             }
 
             // Close spinning wheel and reload to show bracket
-            setShowSpinningWheel(false);
+            setShowLiveDraw(false);
             window.location.reload();
         } catch (error) {
             console.error('Error updating tournament status:', error);
@@ -2390,7 +2390,7 @@ const TournamentList = () => {
             setClickedId(currentTournamentId);
             setTournamentPlayers(getConfirmedBracketParticipantsObject(tournament.players || {}));
             setSpinningWheelMode(isChampionsLeagueType(tournament.type) ? 'champions-league' : 'kickoff');
-            setShowSpinningWheel(true);
+            setShowLiveDraw(true);
             navigate(`/tournaments/homm3/${currentTournamentId}`);
         } else {
             // Manual open — drop stale report deep-link params so View league/bracket
@@ -3139,7 +3139,7 @@ const TournamentList = () => {
                                                                 );
                                                                 if (tournament.randomBracket) {
                                                                     setSpinningWheelMode('champions-league');
-                                                                    setShowSpinningWheel(true);
+                                                                    setShowLiveDraw(true);
                                                                     return;
                                                                 }
                                                                 handleStartChampionsLeague(tournament.id);
@@ -3246,11 +3246,13 @@ const TournamentList = () => {
                 </div>
                 <div className={classes.tournamentFullPageBody}>
                     <TournamentHub tournament={activeTournament} activeTab={hubTab} onTabChange={handleHubTabChange}>
-                        {showSpinningWheel ? (
-                            <SpinningWheel
+                        {showLiveDraw && activeTournament ? (
+                            <LiveDrawCeremony
+                                tournamentId={clickedId}
+                                tournament={activeTournament}
                                 players={tournamentPlayers}
                                 onStartTournament={handleStartTournament}
-                                mode={spinningWheelMode}
+                                presentationMode={spinningWheelMode}
                             />
                         ) : (
                             <TournamentBracket
