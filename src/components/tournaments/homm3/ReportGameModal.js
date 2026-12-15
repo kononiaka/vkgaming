@@ -600,26 +600,28 @@ const ReportGameModal = ({
 
         // Validate based on what's being reported
         if (isSeriesMatch) {
-            const hasAnyCompleteGame = gameResults.some((game) => game.castle1 && game.castle2);
-            if (!hasAnyCompleteGame) {
-                alert(
-                    `${pair.type.toUpperCase()}: At least one game must have both castles selected before submitting.`
-                );
-                return;
-            }
-
-            // For series matches, validate each game that has any data filled in.
-            for (let i = 0; i < gameResults.length; i++) {
-                const game = gameResults[i];
-                // If game has a winner, it must have castles
-                if (game.winner && (!game.castle1 || !game.castle2)) {
-                    alert(`Game ${i + 1}: Please select castles for both players before selecting a winner`);
+            if (strictCastlePick) {
+                const hasAnyCompleteGame = gameResults.some((game) => game.castle1 && game.castle2);
+                if (!hasAnyCompleteGame) {
+                    alert(
+                        `${pair.type.toUpperCase()}: At least one game must have both castles selected before submitting.`
+                    );
                     return;
                 }
-                // If game has castles selected, it should be complete (have both castles)
-                if ((game.castle1 || game.castle2) && (!game.castle1 || !game.castle2)) {
-                    alert(`Game ${i + 1}: Please select castles for both players`);
-                    return;
+
+                // For series matches, validate each game that has any data filled in.
+                for (let i = 0; i < gameResults.length; i++) {
+                    const game = gameResults[i];
+                    // If game has a winner, it must have castles
+                    if (game.winner && (!game.castle1 || !game.castle2)) {
+                        alert(`Game ${i + 1}: Please select castles for both players before selecting a winner`);
+                        return;
+                    }
+                    // If game has castles selected, it should be complete (have both castles)
+                    if ((game.castle1 || game.castle2) && (!game.castle1 || !game.castle2)) {
+                        alert(`Game ${i + 1}: Please select castles for both players`);
+                        return;
+                    }
                 }
             }
 
@@ -642,7 +644,7 @@ const ReportGameModal = ({
         } else {
             // Validate bo-1
             if (selectedWinner) {
-                if (!castle1 || !castle2) {
+                if (strictCastlePick && (!castle1 || !castle2)) {
                     alert('Please select castles for both players');
                     return;
                 }
@@ -1232,109 +1234,111 @@ const ReportGameModal = ({
                                                 </div>
                                             </div>
 
-                                            <div className={`${classes.formGroup} ${classes.layered}`}>
-                                                <label className={classes.centerLabel}>Castles:</label>
-                                                <div className={classes.castleDualRow}>
-                                                    <div className={classes.playerColumn}>
-                                                        <div className={classes.goldPlayerLabel}>{pair.team1}</div>
-                                                        <div className={classes.castleGrid}>
-                                                            {castles.map((c) => {
-                                                                const isSelected = game.castle1 === c;
-                                                                const isGameProcessed =
-                                                                    game.gameStatus &&
-                                                                    game.gameStatus.trim() === 'Processed';
-                                                                const isBanned = (game.bannedCastles1 || []).includes(
-                                                                    c
-                                                                );
-                                                                return (
-                                                                    <CastleTile
-                                                                        key={c}
-                                                                        castleName={c}
-                                                                        isSelected={isSelected}
-                                                                        isBanned={isBanned}
-                                                                        isDisabled={isGameProcessed}
-                                                                        hasSelection={Boolean(game.castle1)}
-                                                                        onToggle={() => {
-                                                                            if (isGameProcessed) {
-                                                                                return;
-                                                                            }
-                                                                            const updated = [...gameResults];
-                                                                            const g = updated[idx];
-                                                                            const banned = g.bannedCastles1 || [];
-                                                                            if (isBanned) {
-                                                                                updated[idx] = {
-                                                                                    ...g,
-                                                                                    bannedCastles1: banned.filter(
-                                                                                        (x) => x !== c
-                                                                                    )
-                                                                                };
-                                                                            } else if (isSelected) {
-                                                                                updated[idx] = {
-                                                                                    ...g,
-                                                                                    castle1: '',
-                                                                                    bannedCastles1: [...banned, c]
-                                                                                };
-                                                                            } else {
-                                                                                updated[idx] = { ...g, castle1: c };
-                                                                            }
-                                                                            setGameResults(updated);
-                                                                        }}
-                                                                    />
-                                                                );
-                                                            })}
+                                            {strictCastlePick && (
+                                                <div className={`${classes.formGroup} ${classes.layered}`}>
+                                                    <label className={classes.centerLabel}>Castles:</label>
+                                                    <div className={classes.castleDualRow}>
+                                                        <div className={classes.playerColumn}>
+                                                            <div className={classes.goldPlayerLabel}>{pair.team1}</div>
+                                                            <div className={classes.castleGrid}>
+                                                                {castles.map((c) => {
+                                                                    const isSelected = game.castle1 === c;
+                                                                    const isGameProcessed =
+                                                                        game.gameStatus &&
+                                                                        game.gameStatus.trim() === 'Processed';
+                                                                    const isBanned = (game.bannedCastles1 || []).includes(
+                                                                        c
+                                                                    );
+                                                                    return (
+                                                                        <CastleTile
+                                                                            key={c}
+                                                                            castleName={c}
+                                                                            isSelected={isSelected}
+                                                                            isBanned={isBanned}
+                                                                            isDisabled={isGameProcessed}
+                                                                            hasSelection={Boolean(game.castle1)}
+                                                                            onToggle={() => {
+                                                                                if (isGameProcessed) {
+                                                                                    return;
+                                                                                }
+                                                                                const updated = [...gameResults];
+                                                                                const g = updated[idx];
+                                                                                const banned = g.bannedCastles1 || [];
+                                                                                if (isBanned) {
+                                                                                    updated[idx] = {
+                                                                                        ...g,
+                                                                                        bannedCastles1: banned.filter(
+                                                                                            (x) => x !== c
+                                                                                        )
+                                                                                    };
+                                                                                } else if (isSelected) {
+                                                                                    updated[idx] = {
+                                                                                        ...g,
+                                                                                        castle1: '',
+                                                                                        bannedCastles1: [...banned, c]
+                                                                                    };
+                                                                                } else {
+                                                                                    updated[idx] = { ...g, castle1: c };
+                                                                                }
+                                                                                setGameResults(updated);
+                                                                            }}
+                                                                        />
+                                                                    );
+                                                                })}
+                                                            </div>
                                                         </div>
-                                                    </div>
-                                                    <div className={classes.playerColumn}>
-                                                        <div className={classes.goldPlayerLabel}>{pair.team2}</div>
-                                                        <div className={classes.castleGrid}>
-                                                            {castles.map((c) => {
-                                                                const isSelected = game.castle2 === c;
-                                                                const isGameProcessed =
-                                                                    game.gameStatus &&
-                                                                    game.gameStatus.trim() === 'Processed';
-                                                                const isBanned = (game.bannedCastles2 || []).includes(
-                                                                    c
-                                                                );
-                                                                return (
-                                                                    <CastleTile
-                                                                        key={c}
-                                                                        castleName={c}
-                                                                        isSelected={isSelected}
-                                                                        isBanned={isBanned}
-                                                                        isDisabled={isGameProcessed}
-                                                                        hasSelection={Boolean(game.castle2)}
-                                                                        onToggle={() => {
-                                                                            if (isGameProcessed) {
-                                                                                return;
-                                                                            }
-                                                                            const updated = [...gameResults];
-                                                                            const g = updated[idx];
-                                                                            const banned = g.bannedCastles2 || [];
-                                                                            if (isBanned) {
-                                                                                updated[idx] = {
-                                                                                    ...g,
-                                                                                    bannedCastles2: banned.filter(
-                                                                                        (x) => x !== c
-                                                                                    )
-                                                                                };
-                                                                            } else if (isSelected) {
-                                                                                updated[idx] = {
-                                                                                    ...g,
-                                                                                    castle2: '',
-                                                                                    bannedCastles2: [...banned, c]
-                                                                                };
-                                                                            } else {
-                                                                                updated[idx] = { ...g, castle2: c };
-                                                                            }
-                                                                            setGameResults(updated);
-                                                                        }}
-                                                                    />
-                                                                );
-                                                            })}
+                                                        <div className={classes.playerColumn}>
+                                                            <div className={classes.goldPlayerLabel}>{pair.team2}</div>
+                                                            <div className={classes.castleGrid}>
+                                                                {castles.map((c) => {
+                                                                    const isSelected = game.castle2 === c;
+                                                                    const isGameProcessed =
+                                                                        game.gameStatus &&
+                                                                        game.gameStatus.trim() === 'Processed';
+                                                                    const isBanned = (game.bannedCastles2 || []).includes(
+                                                                        c
+                                                                    );
+                                                                    return (
+                                                                        <CastleTile
+                                                                            key={c}
+                                                                            castleName={c}
+                                                                            isSelected={isSelected}
+                                                                            isBanned={isBanned}
+                                                                            isDisabled={isGameProcessed}
+                                                                            hasSelection={Boolean(game.castle2)}
+                                                                            onToggle={() => {
+                                                                                if (isGameProcessed) {
+                                                                                    return;
+                                                                                }
+                                                                                const updated = [...gameResults];
+                                                                                const g = updated[idx];
+                                                                                const banned = g.bannedCastles2 || [];
+                                                                                if (isBanned) {
+                                                                                    updated[idx] = {
+                                                                                        ...g,
+                                                                                        bannedCastles2: banned.filter(
+                                                                                            (x) => x !== c
+                                                                                        )
+                                                                                    };
+                                                                                } else if (isSelected) {
+                                                                                    updated[idx] = {
+                                                                                        ...g,
+                                                                                        castle2: '',
+                                                                                        bannedCastles2: [...banned, c]
+                                                                                    };
+                                                                                } else {
+                                                                                    updated[idx] = { ...g, castle2: c };
+                                                                                }
+                                                                                setGameResults(updated);
+                                                                            }}
+                                                                        />
+                                                                    );
+                                                                })}
+                                                            </div>
                                                         </div>
                                                     </div>
                                                 </div>
-                                            </div>
+                                            )}
                                             {/* <div className={`${classes.formGroup} ${classes.layered}`}>
                                         <label>Winner:</label>
                                         <div
@@ -1896,79 +1900,81 @@ const ReportGameModal = ({
                                 </div>
                             </div>
 
-                            <div className={`${classes.formGroup} ${classes.layered}`}>
-                                <label className={classes.centerLabel}>Castles:</label>
-                                <div className={classes.castleDualRow}>
-                                    <div className={classes.playerColumn}>
-                                        <div className={classes.castleGrid}>
-                                            {castles.map((c) => {
-                                                const isGameFinished = pair.winner;
-                                                const isBanned = bannedCastlesBO1_1.includes(c);
-                                                const isSelected = castle1 === c;
-                                                return (
-                                                    <CastleTile
-                                                        key={c}
-                                                        castleName={c}
-                                                        isSelected={isSelected}
-                                                        isBanned={isBanned}
-                                                        isDisabled={Boolean(isGameFinished)}
-                                                        hasSelection={Boolean(castle1)}
-                                                        onToggle={() => {
-                                                            if (isGameFinished) {
-                                                                return;
-                                                            }
-                                                            if (isBanned) {
-                                                                setBannedCastlesBO1_1(
-                                                                    bannedCastlesBO1_1.filter((x) => x !== c)
-                                                                );
-                                                            } else if (isSelected) {
-                                                                setCastle1('');
-                                                                setBannedCastlesBO1_1([...bannedCastlesBO1_1, c]);
-                                                            } else {
-                                                                setCastle1(c);
-                                                            }
-                                                        }}
-                                                    />
-                                                );
-                                            })}
+                            {strictCastlePick && (
+                                <div className={`${classes.formGroup} ${classes.layered}`}>
+                                    <label className={classes.centerLabel}>Castles:</label>
+                                    <div className={classes.castleDualRow}>
+                                        <div className={classes.playerColumn}>
+                                            <div className={classes.castleGrid}>
+                                                {castles.map((c) => {
+                                                    const isGameFinished = pair.winner;
+                                                    const isBanned = bannedCastlesBO1_1.includes(c);
+                                                    const isSelected = castle1 === c;
+                                                    return (
+                                                        <CastleTile
+                                                            key={c}
+                                                            castleName={c}
+                                                            isSelected={isSelected}
+                                                            isBanned={isBanned}
+                                                            isDisabled={Boolean(isGameFinished)}
+                                                            hasSelection={Boolean(castle1)}
+                                                            onToggle={() => {
+                                                                if (isGameFinished) {
+                                                                    return;
+                                                                }
+                                                                if (isBanned) {
+                                                                    setBannedCastlesBO1_1(
+                                                                        bannedCastlesBO1_1.filter((x) => x !== c)
+                                                                    );
+                                                                } else if (isSelected) {
+                                                                    setCastle1('');
+                                                                    setBannedCastlesBO1_1([...bannedCastlesBO1_1, c]);
+                                                                } else {
+                                                                    setCastle1(c);
+                                                                }
+                                                            }}
+                                                        />
+                                                    );
+                                                })}
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div className={classes.playerColumn}>
-                                        <div className={classes.castleGrid}>
-                                            {castles.map((c) => {
-                                                const isGameFinished = pair.winner;
-                                                const isBanned = bannedCastlesBO1_2.includes(c);
-                                                const isSelected = castle2 === c;
-                                                return (
-                                                    <CastleTile
-                                                        key={c}
-                                                        castleName={c}
-                                                        isSelected={isSelected}
-                                                        isBanned={isBanned}
-                                                        isDisabled={Boolean(isGameFinished)}
-                                                        hasSelection={Boolean(castle2)}
-                                                        onToggle={() => {
-                                                            if (isGameFinished) {
-                                                                return;
-                                                            }
-                                                            if (isBanned) {
-                                                                setBannedCastlesBO1_2(
-                                                                    bannedCastlesBO1_2.filter((x) => x !== c)
-                                                                );
-                                                            } else if (isSelected) {
-                                                                setCastle2('');
-                                                                setBannedCastlesBO1_2([...bannedCastlesBO1_2, c]);
-                                                            } else {
-                                                                setCastle2(c);
-                                                            }
-                                                        }}
-                                                    />
-                                                );
-                                            })}
+                                        <div className={classes.playerColumn}>
+                                            <div className={classes.castleGrid}>
+                                                {castles.map((c) => {
+                                                    const isGameFinished = pair.winner;
+                                                    const isBanned = bannedCastlesBO1_2.includes(c);
+                                                    const isSelected = castle2 === c;
+                                                    return (
+                                                        <CastleTile
+                                                            key={c}
+                                                            castleName={c}
+                                                            isSelected={isSelected}
+                                                            isBanned={isBanned}
+                                                            isDisabled={Boolean(isGameFinished)}
+                                                            hasSelection={Boolean(castle2)}
+                                                            onToggle={() => {
+                                                                if (isGameFinished) {
+                                                                    return;
+                                                                }
+                                                                if (isBanned) {
+                                                                    setBannedCastlesBO1_2(
+                                                                        bannedCastlesBO1_2.filter((x) => x !== c)
+                                                                    );
+                                                                } else if (isSelected) {
+                                                                    setCastle2('');
+                                                                    setBannedCastlesBO1_2([...bannedCastlesBO1_2, c]);
+                                                                } else {
+                                                                    setCastle2(c);
+                                                                }
+                                                            }}
+                                                        />
+                                                    );
+                                                })}
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
+                            )}
                             {/* <div className={classes.formGroup}>
                                 <label>Winner:</label>
                                 <div
