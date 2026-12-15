@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { mulberry32 } from '../../utils/seededRandom';
+import { computeLiveWheelSpinRotationDeg, shouldAutoRevealLastWheelPlayer } from '../../utils/liveWheelSpin';
 import classes from './LiveDraw.module.css';
 
 const WHEEL_SIZE = 360;
@@ -18,7 +19,9 @@ const LiveWheelDrawStage = ({
     const canvasRef = useRef(null);
     const [rotation, setRotation] = useState(0);
     const [isSpinning, setIsSpinning] = useState(false);
+    const [wheelTransition, setWheelTransition] = useState(true);
     const spinTimeoutRef = useRef(null);
+    const autoRevealTimeoutRef = useRef(null);
 
     const remainingIds = useMemo(() => seedOrder.slice(revealedCount), [seedOrder, revealedCount]);
     const remainingNames = useMemo(
@@ -29,7 +32,7 @@ const LiveWheelDrawStage = ({
     const nextId = seedOrder[revealedCount];
     const nextName = playersById?.[nextId]?.name;
 
-    const drawWheel = (angleDeg) => {
+    const drawWheel = () => {
         const canvas = canvasRef.current;
         if (!canvas) {
             return;
@@ -47,10 +50,9 @@ const LiveWheelDrawStage = ({
 
         ctx.clearRect(0, 0, WHEEL_SIZE, WHEEL_SIZE);
         const sliceAngle = 360 / total;
-        const angleRad = (angleDeg * Math.PI) / 180;
 
         remainingNames.forEach((name, index) => {
-            const start = angleRad + index * sliceAngle * (Math.PI / 180);
+            const start = index * sliceAngle * (Math.PI / 180);
             const end = start + sliceAngle * (Math.PI / 180);
             ctx.beginPath();
             ctx.moveTo(WHEEL_CENTER, WHEEL_CENTER);
@@ -82,7 +84,7 @@ const LiveWheelDrawStage = ({
     };
 
     const runSpin = () => {
-        if (isSpinning || !nextId || remainingNames.length === 0) {
+        if (isSpinning || !nextId || remainingNames.length <= 1) {
             return;
         }
 
@@ -92,15 +94,21 @@ const LiveWheelDrawStage = ({
             return;
         }
 
-        setIsSpinning(true);
         const sliceAngle = 360 / total;
         const rng = mulberry32(seed + revealedCount * 997);
         const jitter = (rng() - 0.5) * sliceAngle * 0.35;
-        const stopAngle = 360 - selectedIndex * sliceAngle - sliceAngle / 2 + jitter;
-        const fullSpins = spinDurationSec * 360;
-        const target = fullSpins + stopAngle + 270;
+        const target = computeLiveWheelSpinRotationDeg(selectedIndex, total, spinDurationSec, jitter);
 
-        setRotation(target);
+        setIsSpinning(true);
+        setWheelTransition(false);
+        setRotation(0);
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                setWheelTransition(true);
+                setRotation(target);
+            });
+        });
+
         if (spinTimeoutRef.current) {
             clearTimeout(spinTimeoutRef.current);
         }
@@ -113,8 +121,16 @@ const LiveWheelDrawStage = ({
     };
 
     useEffect(() => {
-        drawWheel(rotation);
-    }, [rotation, remainingNames]);
+        drawWheel();
+    }, [remainingNames]);
+
+    useEffect(() => {
+        if (isSpinning) {
+            return;
+        }
+        setWheelTransition(false);
+        setRotation(0);
+    }, [revealedCount, isSpinning]);
 
     useEffect(() => {
         if (!autoDraw || !isHost || isSpinning) {
@@ -123,14 +139,37 @@ const LiveWheelDrawStage = ({
         if (revealedCount >= seedOrder.length) {
             return undefined;
         }
+        if (remainingNames.length <= 1) {
+            return undefined;
+        }
         const timer = setTimeout(() => runSpin(), 3500);
         return () => clearTimeout(timer);
-    }, [autoDraw, isHost, revealedCount, seedOrder.length, isSpinning, nextId]);
+    }, [autoDraw, isHost, revealedCount, seedOrder.length, isSpinning, nextId, remainingNames.length]);
+
+    useEffect(() => {
+        if (!shouldAutoRevealLastWheelPlayer(remainingNames.length, isSpinning)) {
+            return undefined;
+        }
+        if (!isHost || !onRevealNext) {
+            return undefined;
+        }
+        autoRevealTimeoutRef.current = setTimeout(() => {
+            onRevealNext();
+        }, 500);
+        return () => {
+            if (autoRevealTimeoutRef.current) {
+                clearTimeout(autoRevealTimeoutRef.current);
+            }
+        };
+    }, [remainingNames.length, isSpinning, isHost, onRevealNext, revealedCount]);
 
     useEffect(
         () => () => {
             if (spinTimeoutRef.current) {
                 clearTimeout(spinTimeoutRef.current);
+            }
+            if (autoRevealTimeoutRef.current) {
+                clearTimeout(autoRevealTimeoutRef.current);
             }
         },
         []
@@ -138,17 +177,23 @@ const LiveWheelDrawStage = ({
 
     return (
         <div className={classes.wheelWrap}>
-            <canvas
-                ref={canvasRef}
-                className={classes.wheelCanvas}
-                width={WHEEL_SIZE}
-                height={WHEEL_SIZE}
-                style={{
-                    transform: `rotate(${rotation}deg)`,
-                    transition: isSpinning ? `transform ${spinDurationSec}s cubic-bezier(0.2, 0.8, 0.2, 1)` : 'none'
-                }}
-                aria-label="Spinning wheel bracket draw"
-            />
+            <div className={classes.wheelFrame}>
+                <div className={classes.wheelPointer} aria-hidden="true" />
+                <canvas
+                    ref={canvasRef}
+                    className={classes.wheelCanvas}
+                    width={WHEEL_SIZE}
+                    height={WHEEL_SIZE}
+                    style={{
+                        transform: `rotate(${rotation}deg)`,
+                        transition:
+                            isSpinning && wheelTransition
+                                ? `transform ${spinDurationSec}s cubic-bezier(0.2, 0.8, 0.2, 1)`
+                                : 'none'
+                    }}
+                    aria-label="Spinning wheel bracket draw"
+                />
+            </div>
             {isHost ? (
                 <input
                     type="range"
@@ -160,8 +205,15 @@ const LiveWheelDrawStage = ({
                     aria-hidden
                 />
             ) : null}
-            {nextName ? <p className={classes.subtitle}>Up next: {nextName}</p> : null}
-            {isHost && revealedCount < seedOrder.length ? (
+            {remainingNames.length === 1 ? (
+                <p className={classes.subtitle}>
+                    One player left — {remainingNames[0]} fills the final bracket slot automatically
+                    {isHost ? '…' : '.'}
+                </p>
+            ) : nextName ? (
+                <p className={classes.subtitle}>Up next: {nextName}</p>
+            ) : null}
+            {isHost && revealedCount < seedOrder.length && remainingNames.length > 1 ? (
                 <button type="button" className={classes.primaryBtn} disabled={isSpinning} onClick={runSpin}>
                     {isSpinning ? 'Spinning…' : 'Spin next'}
                 </button>

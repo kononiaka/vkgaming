@@ -8,6 +8,13 @@ import { getActiveCommentatorLogins } from './tournamentCommentators';
 import { buildMatchStageLabel, resolveLeagueRound } from './matchFixtureLabels';
 import { pickMapTemplateFromGame } from './liveArenaPresentation';
 import { isDemoBracketMatch } from './tournamentDemo';
+import { bracketSideClaimedBounty, resolveBracketSideBoss } from './tournamentBounty';
+import {
+    formatDoublesRosterLine,
+    getDoublesMemberNicknames,
+    getDoublesPrimaryNickname,
+    isDoublesTournament
+} from './tournamentDoubles';
 
 const parseNumericValue = (value) => {
     if (typeof value === 'string' && value.includes(',')) {
@@ -138,6 +145,22 @@ const enrichPair = (pair, context) => {
     const tournamentPlayers = Object.values(tournament?.players || {}).filter(Boolean);
     const team1Player = tournamentPlayers.find((player) => player.name === pair.team1);
     const team2Player = tournamentPlayers.find((player) => player.name === pair.team2);
+    const team1Display = team1Player ? formatDoublesRosterLine(team1Player) : pair.team1;
+    const team2Display = team2Player ? formatDoublesRosterLine(team2Player) : pair.team2;
+    const team1Members = isDoublesTournament(tournament) ? getDoublesMemberNicknames(team1Player) : [];
+    const team2Members = isDoublesTournament(tournament) ? getDoublesMemberNicknames(team2Player) : [];
+    const team1AvatarKey =
+        isDoublesTournament(tournament) && team1Player
+            ? getDoublesPrimaryNickname(team1Player)
+            : pair.team1;
+    const team2AvatarKey =
+        isDoublesTournament(tournament) && team2Player
+            ? getDoublesPrimaryNickname(team2Player)
+            : pair.team2;
+    const team1BountyBoss = resolveBracketSideBoss(tournament?.players, pair.team1);
+    const team2BountyBoss = resolveBracketSideBoss(tournament?.players, pair.team2);
+    const team1BountyClaimed = bracketSideClaimedBounty(pair, pair.team1);
+    const team2BountyClaimed = bracketSideClaimedBounty(pair, pair.team2);
 
     const bestOf = pair.type === 'bo-5' ? 5 : pair.type === 'bo-3' ? 3 : 1;
     const reqWins = Math.floor(bestOf / 2) + 1;
@@ -147,12 +170,12 @@ const enrichPair = (pair, context) => {
     const team1Ready = pair.team1 && pair.team1 !== 'TBD' && pair.team1 !== 'null';
     const team2Ready = pair.team2 && pair.team2 !== 'TBD' && pair.team2 !== 'null';
 
-    const team1TwitchLogin = resolvePlayerTwitchLogin(pair.team1, {
+    const team1TwitchLogin = resolvePlayerTwitchLogin(team1AvatarKey, {
         twitchByNickname,
         tournamentPlayer: team1Player,
         streamLogin: pair.streamLogin
     });
-    const team2TwitchLogin = resolvePlayerTwitchLogin(pair.team2, {
+    const team2TwitchLogin = resolvePlayerTwitchLogin(team2AvatarKey, {
         twitchByNickname,
         tournamentPlayer: team2Player
     });
@@ -187,10 +210,18 @@ const enrichPair = (pair, context) => {
             tournamentType: tournament.type || null,
             tournamentDate: tournament.date || null,
             stageLabel,
-            team1: pair.team1,
-            team2: pair.team2,
-            team1Avatar: avatarByNickname[pair.team1] || null,
-            team2Avatar: avatarByNickname[pair.team2] || null,
+            team1: team1Display,
+            team2: team2Display,
+            team1BracketName: pair.team1,
+            team2BracketName: pair.team2,
+            team1Members,
+            team2Members,
+            team1BountyBoss,
+            team2BountyBoss,
+            team1BountyClaimed,
+            team2BountyClaimed,
+            team1Avatar: avatarByNickname[team1AvatarKey] || null,
+            team2Avatar: avatarByNickname[team2AvatarKey] || null,
             team1CountryCode: lookupCountryCode(pair.team1, countryLookup, team1Player),
             team2CountryCode: lookupCountryCode(pair.team2, countryLookup, team2Player),
             score1: pair.score1 || 0,
@@ -385,20 +416,36 @@ export const fetchMatchCenterMatch = async (tournamentId, stageIndex, pairIndex,
         const tournamentPlayers = Object.values(tournament?.players || {}).filter(Boolean);
         const team1Player = tournamentPlayers.find((player) => player.name === pair.team1);
         const team2Player = tournamentPlayers.find((player) => player.name === pair.team2);
-        const team1TwitchLogin = resolvePlayerTwitchLogin(pair.team1, {
+        const team1Display = team1Player ? formatDoublesRosterLine(team1Player) : pair.team1;
+        const team2Display = team2Player ? formatDoublesRosterLine(team2Player) : pair.team2;
+        const team1Members = isDoublesTournament(tournament) ? getDoublesMemberNicknames(team1Player) : [];
+        const team2Members = isDoublesTournament(tournament) ? getDoublesMemberNicknames(team2Player) : [];
+        const team1AvatarKey =
+            isDoublesTournament(tournament) && team1Player
+                ? getDoublesPrimaryNickname(team1Player)
+                : pair.team1;
+        const team2AvatarKey =
+            isDoublesTournament(tournament) && team2Player
+                ? getDoublesPrimaryNickname(team2Player)
+                : pair.team2;
+        const team1BountyBoss = resolveBracketSideBoss(tournament?.players, pair.team1);
+        const team2BountyBoss = resolveBracketSideBoss(tournament?.players, pair.team2);
+        const team1BountyClaimed = bracketSideClaimedBounty(pair, pair.team1);
+        const team2BountyClaimed = bracketSideClaimedBounty(pair, pair.team2);
+        const team1TwitchLogin = resolvePlayerTwitchLogin(team1AvatarKey, {
             twitchByNickname,
             tournamentPlayer: team1Player,
             streamLogin: pair.streamLogin
         });
-        const team2TwitchLogin = resolvePlayerTwitchLogin(pair.team2, {
+        const team2TwitchLogin = resolvePlayerTwitchLogin(team2AvatarKey, {
             twitchByNickname,
             tournamentPlayer: team2Player
         });
-        const team1YoutubeUrl = resolvePlayerYoutubeUrl(pair.team1, {
+        const team1YoutubeUrl = resolvePlayerYoutubeUrl(team1AvatarKey, {
             youtubeByNickname,
             tournamentPlayer: team1Player
         });
-        const team2YoutubeUrl = resolvePlayerYoutubeUrl(pair.team2, {
+        const team2YoutubeUrl = resolvePlayerYoutubeUrl(team2AvatarKey, {
             youtubeByNickname,
             tournamentPlayer: team2Player
         });
@@ -409,10 +456,18 @@ export const fetchMatchCenterMatch = async (tournamentId, stageIndex, pairIndex,
             tournamentType: tournament.type || null,
             tournamentDate: pair.scheduledAt || null,
             stageLabel: buildMatchStageLabel(tournament, pair, stageIdx),
-            team1: pair.team1,
-            team2: pair.team2,
-            team1Avatar: avatarByNickname[pair.team1] || null,
-            team2Avatar: avatarByNickname[pair.team2] || null,
+            team1: team1Display,
+            team2: team2Display,
+            team1BracketName: pair.team1,
+            team2BracketName: pair.team2,
+            team1Members,
+            team2Members,
+            team1BountyBoss,
+            team2BountyBoss,
+            team1BountyClaimed,
+            team2BountyClaimed,
+            team1Avatar: avatarByNickname[team1AvatarKey] || null,
+            team2Avatar: avatarByNickname[team2AvatarKey] || null,
             team1CountryCode: lookupCountryCode(pair.team1, countryLookup, team1Player),
             team2CountryCode: lookupCountryCode(pair.team2, countryLookup, team2Player),
             score1: Number(pair.score1) || 0,

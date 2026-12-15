@@ -47,6 +47,14 @@ export const isMarbleDraw = (tournament) => resolveDrawMode(tournament) === DRAW
  * @param {Record<string, object>} playersObj
  * @returns {{ id: string, name: string, player: object }[]}
  */
+/** Stable roster id list for draw effects — immune to new `players` object references from polling. */
+export function liveDrawRosterKey(playersObj) {
+    const confirmed = getConfirmedBracketParticipantsObject(playersObj);
+    return Object.keys(confirmed)
+        .sort((a, b) => a.localeCompare(b))
+        .join('\0');
+}
+
 export function getLiveDrawParticipants(playersObj) {
     const confirmed = getConfirmedBracketParticipantsObject(playersObj);
     return Object.entries(confirmed)

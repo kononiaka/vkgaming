@@ -3,12 +3,15 @@ import {
     MARBLE_TRACK_HEIGHT,
     MARBLE_TRACK_WIDTH,
     advanceMarbleRaceEngine,
+    autoRevealLastMarbleSlot,
     createMarbleRaceEngine,
     createMarbleRaceWorld
 } from '../../utils/marbleRaceSim';
 import classes from './LiveDraw.module.css';
 
 const MARBLE_DRAW_RADIUS = 10;
+/** Wall-clock frames per one physics tick — higher = slower marble fall */
+const FRAMES_PER_PHYSICS_TICK = 2;
 
 const initialsLabel = (name) => {
     const trimmed = String(name || '').trim();
@@ -22,7 +25,7 @@ const initialsLabel = (name) => {
     return trimmed.slice(0, 3).toUpperCase();
 };
 
-const drawTrack = (ctx, world, labelById) => {
+const drawTrack = (ctx, world, labelById, seedOrder = []) => {
     ctx.clearRect(0, 0, MARBLE_TRACK_WIDTH, MARBLE_TRACK_HEIGHT);
     const gradient = ctx.createLinearGradient(0, 0, 0, MARBLE_TRACK_HEIGHT);
     gradient.addColorStop(0, '#1a1520');
@@ -73,18 +76,37 @@ const drawTrack = (ctx, world, labelById) => {
     ctx.fillStyle = '#9aa7b8';
     ctx.font = '11px sans-serif';
     ctx.textAlign = 'left';
-    world.finished.slice(0, 6).forEach((id, rank) => {
-        ctx.fillText(`${rank + 1}. ${labelById[id] || id}`, 8, 18 + rank * 14);
+    world.finished.slice(0, 6).forEach((_id, rank) => {
+        const displayId = seedOrder[rank] || world.finished[rank];
+        ctx.fillText(`${rank + 1}. ${labelById[displayId] || displayId}`, 8, 18 + rank * 14);
     });
 };
 
-const LiveMarbleRaceStage = ({ seed, participantIds, revealedCount, playersById, onFinishIndex }) => {
+const LiveMarbleRaceStage = ({
+    seed,
+    seedOrder = [],
+    participantIds,
+    revealedCount,
+    playersById,
+    onFinishIndex,
+    pauseRace = false
+}) => {
     const canvasRef = useRef(null);
     const engineRef = useRef(null);
     const reportedFinishRef = useRef(0);
     const onFinishIndexRef = useRef(onFinishIndex);
     const labelByIdRef = useRef({});
     const revealedCountRef = useRef(revealedCount);
+    const participantIdsRef = useRef(participantIds);
+    const seedOrderRef = useRef(seedOrder);
+
+    const participantKey = useMemo(() => participantIds.join('\0'), [participantIds]);
+
+    /** New on each mount / re-run draw — varies bounce paths while bracket order stays on seedOrder. */
+    const visualSeed = useMemo(
+        () => Math.floor(Math.random() * 0x7fffffff),
+        [seed, participantKey]
+    );
 
     const labelById = useMemo(() => {
         const map = {};
@@ -92,7 +114,11 @@ const LiveMarbleRaceStage = ({ seed, participantIds, revealedCount, playersById,
             map[id] = playersById?.[id]?.name || id.slice(0, 6);
         });
         return map;
-    }, [participantIds, playersById]);
+    }, [participantKey, playersById, participantIds]);
+
+    useEffect(() => {
+        participantIdsRef.current = participantIds;
+    }, [participantKey, participantIds]);
 
     useEffect(() => {
         onFinishIndexRef.current = onFinishIndex;
@@ -104,23 +130,35 @@ const LiveMarbleRaceStage = ({ seed, participantIds, revealedCount, playersById,
 
     useEffect(() => {
         revealedCountRef.current = revealedCount;
-        if (revealedCount > reportedFinishRef.current) {
-            reportedFinishRef.current = revealedCount;
-        }
     }, [revealedCount]);
 
-    const legendHues = useMemo(() => {
-        const world = createMarbleRaceWorld(seed, participantIds);
-        return Object.fromEntries(world.marbles.map((m) => [m.id, m.colorHue]));
-    }, [seed, participantIds]);
-
     useEffect(() => {
-        engineRef.current = createMarbleRaceEngine(seed, participantIds);
+        seedOrderRef.current = Array.isArray(seedOrder) ? seedOrder : [];
+    }, [seedOrder]);
+
+    const legendHues = useMemo(() => {
+        const world = createMarbleRaceWorld(seed, participantIds, visualSeed);
+        return Object.fromEntries(world.marbles.map((m) => [m.id, m.colorHue]));
+    }, [seed, participantKey, participantIds, visualSeed]);
+
+    /** Fresh page load (hard refresh): replay from the top with a new visualSeed; bracket uses Firebase revealedCount. */
+    useEffect(() => {
+        const ids = participantIdsRef.current;
+        engineRef.current = createMarbleRaceEngine(seed, ids, visualSeed);
         reportedFinishRef.current = revealedCountRef.current;
-    }, [seed, participantIds]);
+    }, [seed, participantKey, visualSeed]);
+
+    const canonicalRevealId = (slotIndex) => {
+        const order = seedOrderRef.current;
+        if (order?.[slotIndex]) {
+            return order[slotIndex];
+        }
+        return null;
+    };
 
     useEffect(() => {
         let frameId = 0;
+        let frameCounter = 0;
         const loop = () => {
             const engine = engineRef.current;
             const canvas = canvasRef.current;
@@ -129,27 +167,50 @@ const LiveMarbleRaceStage = ({ seed, participantIds, revealedCount, playersById,
                 return;
             }
 
-            advanceMarbleRaceEngine(engine);
+            frameCounter += 1;
             const world = engine.world;
+            const totalSlots = world.marbles.length;
+            const revealCap = Math.min(revealedCountRef.current, totalSlots);
+            const allFinished = world.finished.length >= totalSlots;
+            const freezeRace = pauseRace || revealCap >= totalSlots;
 
-            while (reportedFinishRef.current < world.finished.length) {
-                const index = reportedFinishRef.current;
-                const finisherId = world.finished[index];
-                reportedFinishRef.current += 1;
-                if (finisherId && onFinishIndexRef.current) {
-                    onFinishIndexRef.current(index, finisherId);
+            if (!allFinished && !freezeRace && frameCounter % FRAMES_PER_PHYSICS_TICK === 0) {
+                advanceMarbleRaceEngine(engine);
+
+                while (reportedFinishRef.current < world.finished.length) {
+                    const index = reportedFinishRef.current;
+                    const finisherId = canonicalRevealId(index) || world.finished[index];
+                    reportedFinishRef.current += 1;
+                    if (finisherId && onFinishIndexRef.current) {
+                        onFinishIndexRef.current(index, finisherId);
+                    }
                 }
+
+                const lastCanonical = canonicalRevealId(totalSlots - 1);
+                autoRevealLastMarbleSlot(
+                    world,
+                    reportedFinishRef.current,
+                    (index, finisherId) => {
+                        reportedFinishRef.current = totalSlots;
+                        if (onFinishIndexRef.current) {
+                            onFinishIndexRef.current(index, finisherId);
+                        }
+                    },
+                    lastCanonical
+                );
             }
 
             const ctx = canvas.getContext('2d');
-            drawTrack(ctx, world, labelByIdRef.current);
+            drawTrack(ctx, world, labelByIdRef.current, seedOrderRef.current);
 
-            frameId = requestAnimationFrame(loop);
+            if (!allFinished && !freezeRace) {
+                frameId = requestAnimationFrame(loop);
+            }
         };
 
         frameId = requestAnimationFrame(loop);
         return () => cancelAnimationFrame(frameId);
-    }, [seed, participantIds]);
+    }, [seed, participantKey, visualSeed]);
 
     const legendEntries = participantIds.map((id) => ({
         id,

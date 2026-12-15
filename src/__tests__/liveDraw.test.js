@@ -13,6 +13,11 @@ import {
     runMarbleRaceToCompletion,
     simulateMarbleRaceFinishOrder
 } from '../utils/marbleRaceSim';
+import {
+    computeLiveWheelSpinRotationDeg,
+    shouldAutoRevealLastWheelPlayer,
+    sliceIndexAtPointer
+} from '../utils/liveWheelSpin';
 
 describe('seededRandom', () => {
     test('mulberry32 is deterministic for the same seed', () => {
@@ -47,6 +52,14 @@ describe('liveDraw', () => {
         }
     });
 
+    test('marble race visuals vary when visualSeed changes (bracket seed order unchanged)', () => {
+        const { createMarbleRaceWorld } = require('../utils/marbleRaceSim');
+        const ids = ['a', 'b', 'c', 'd'];
+        const w1 = createMarbleRaceWorld(42, ids, 1);
+        const w2 = createMarbleRaceWorld(42, ids, 99999);
+        expect(w1.marbles[0].x).not.toBe(w2.marbles[0].x);
+    });
+
     test('marble race finish order is stable for a seed', () => {
         const ids = ['p0', 'p1', 'p2', 'p3'];
         const first = simulateMarbleRaceFinishOrder(7, ids);
@@ -62,6 +75,30 @@ describe('liveDraw', () => {
             expect(new Set(finishOrder).size).toBe(size);
             expect(ticks).toBeLessThanOrEqual(MARBLE_RACE_MAX_TICKS + MARBLE_RACE_FORCE_FINISH_TICKS);
         }
+    });
+
+    test('autoRevealLastMarbleSlot fills final bracket slot without a last drop', () => {
+        const {
+            createMarbleRaceEngine,
+            fastForwardMarbleRaceToFinishCount,
+            autoRevealLastMarbleSlot
+        } = require('../utils/marbleRaceSim');
+        const engine = createMarbleRaceEngine(99, ['a', 'b', 'c', 'd']);
+        fastForwardMarbleRaceToFinishCount(engine, 3);
+        let lastIndex = -1;
+        autoRevealLastMarbleSlot(engine.world, 3, (index) => {
+            lastIndex = index;
+        });
+        expect(engine.world.finished.length).toBe(4);
+        expect(lastIndex).toBe(3);
+    });
+
+    test('fastForwardMarbleRaceToFinishCount catches up partial reveals', () => {
+        const { createMarbleRaceEngine, fastForwardMarbleRaceToFinishCount } = require('../utils/marbleRaceSim');
+        const ids = ['a', 'b', 'c', 'd'];
+        const engine = createMarbleRaceEngine(42, ids);
+        fastForwardMarbleRaceToFinishCount(engine, 2);
+        expect(engine.world.finished.length).toBe(2);
     });
 
     test('marble race revealed order count matches participant count (N)', () => {
@@ -101,5 +138,20 @@ describe('liveDraw', () => {
             ['A', 'C'],
             ['B', 'D']
         ]);
+    });
+
+    test('last wheel player is auto-revealed without a spin', () => {
+        expect(shouldAutoRevealLastWheelPlayer(1, false)).toBe(true);
+        expect(shouldAutoRevealLastWheelPlayer(1, true)).toBe(false);
+        expect(shouldAutoRevealLastWheelPlayer(2, false)).toBe(false);
+    });
+
+    test('live wheel spin rotation lands on the selected slice under the pointer', () => {
+        for (let total = 2; total <= 8; total += 1) {
+            for (let selected = 0; selected < total; selected += 1) {
+                const rotation = computeLiveWheelSpinRotationDeg(selected, total, 3, 0);
+                expect(sliceIndexAtPointer(rotation, total)).toBe(selected);
+            }
+        }
     });
 });

@@ -13,6 +13,14 @@ import { resolveAuthProvider } from '../../../../utils/authProvider';
 import classes from './PlayerBracket.module.css';
 import { getTournamentEntryStars } from '../../../../utils/playerStars';
 import { getGamesPerMatch, normalizeGameType } from '../swissUtils';
+import {
+    BracketCompetitiveBadges,
+    DoublesMembersLine
+} from '../TournamentCompetitiveBadges';
+import {
+    getDoublesPrimaryNickname,
+    isDoublesTournament
+} from '../../../../utils/tournamentDoubles';
 
 // Import local castle images
 import castleImg from '../../../../image/castles/castle.jpeg';
@@ -45,6 +53,7 @@ export const PlayerBracket = (props) => {
         getWinner: _getWinner,
         clickedRadioButton: _clickedRadioButton,
         playersObj,
+        featureTournament = null,
         sourcePair,
         sourceIsLoser
     } = props;
@@ -97,12 +106,21 @@ export const PlayerBracket = (props) => {
     const [fullRatings, setFullRatings] = useState([]);
     const detailedPanelRef = useRef(null);
 
+    const rosterEntry =
+        playersObj && teamPlayer && teamPlayer !== 'TBD'
+            ? Object.values(playersObj).find((p) => p && p.name === teamPlayer)
+            : null;
+    const lookupNickname =
+        rosterEntry && isDoublesTournament(featureTournament)
+            ? getDoublesPrimaryNickname(rosterEntry)
+            : teamPlayer;
+
     // Fetch player avatar and userId
     useEffect(() => {
         const fetchAvatar = async () => {
-            if (teamPlayer && teamPlayer !== 'TBD') {
+            if (lookupNickname && lookupNickname !== 'TBD') {
                 try {
-                    const uid = await lookForUserId(teamPlayer);
+                    const uid = await lookForUserId(lookupNickname);
                     if (uid) {
                         setUserId(uid);
                         const avatar = await getAvatar(uid);
@@ -132,7 +150,7 @@ export const PlayerBracket = (props) => {
             }
         };
         fetchAvatar();
-    }, [teamPlayer]);
+    }, [lookupNickname, teamPlayer]);
 
     // Fetch player's leaderboard position
     useEffect(() => {
@@ -407,6 +425,14 @@ export const PlayerBracket = (props) => {
             <>
                 <span className={classes.leaderboardPlace}>#{leaderboardPosition || '…'} </span>
                 <span>{teamPlayer}</span>
+                <BracketCompetitiveBadges
+                    tournament={featureTournament}
+                    playersObj={playersObj}
+                    pair={pair}
+                    bracketName={teamPlayer}
+                    playerEntry={rosterEntry}
+                />
+                <DoublesMembersLine player={rosterEntry} tournament={featureTournament} />
             </>
         );
 

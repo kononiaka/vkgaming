@@ -9,6 +9,7 @@ import { fetchMatchCenterMatch } from '../../utils/matchCenterData';
 import { parseMatchCenterParams } from '../../utils/matchCenterRoute';
 import { getTournamentMatchLink } from '../../utils/tournamentBracketNavigation';
 import { extractTwitchLogin, getTwitchWatchUrl } from '../../utils/twitchUtils';
+import { BountyBossBadge, BountyClaimedBadge } from '../tournaments/homm3/TournamentCompetitiveBadges';
 import classes from './MatchCenterPage.module.css';
 
 const VIEW_MODES = {
@@ -202,7 +203,27 @@ const MatchCenterPage = () => {
                 <div>
                     <p className={classes.eyebrow}>Match center</p>
                     <h1 className={classes.title}>
-                        {match.team1} <span className={classes.vs}>vs</span> {match.team2}
+                        <span className={classes.titleSide}>
+                            {match.team1}
+                            {match.team1Members?.length > 1 ? (
+                                <span className={classes.memberLine}>{match.team1Members.join(' · ')}</span>
+                            ) : null}
+                            {match.team1BountyBoss ? (
+                                <BountyBossBadge label={match.team1BountyBoss.label} />
+                            ) : null}
+                            {match.team1BountyClaimed ? <BountyClaimedBadge /> : null}
+                        </span>
+                        <span className={classes.vs}>vs</span>
+                        <span className={classes.titleSide}>
+                            {match.team2}
+                            {match.team2Members?.length > 1 ? (
+                                <span className={classes.memberLine}>{match.team2Members.join(' · ')}</span>
+                            ) : null}
+                            {match.team2BountyBoss ? (
+                                <BountyBossBadge label={match.team2BountyBoss.label} />
+                            ) : null}
+                            {match.team2BountyClaimed ? <BountyClaimedBadge /> : null}
+                        </span>
                     </h1>
                     <p className={classes.subtitle}>
                         {match.tournamentName} · {match.stageLabel}

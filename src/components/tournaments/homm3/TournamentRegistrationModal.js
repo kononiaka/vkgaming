@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import Modal from '../../../UI/Modal/Modal';
+import { isDoublesTournament } from '../../../utils/tournamentDoubles';
 import MatcherinoEventDetailsCard from '../../Matcherino/MatcherinoEventDetailsCard';
 import { MATCHERINO_PLAYER_PAYOUT_ACCOUNT_NOTE } from '../../Matcherino/matcherinoComplianceCopy';
 import { getTournamentMatcherinoUrl } from '../../../utils/matcherino';
@@ -18,6 +20,9 @@ const TournamentRegistrationModal = ({
     onClose,
     onConfirm
 }) => {
+    const [teamName, setTeamName] = useState('');
+    const [partnerNickname, setPartnerNickname] = useState('');
+
     if (!tournament) {
         return null;
     }
@@ -25,10 +30,13 @@ const TournamentRegistrationModal = ({
     const matcherinoUrl = getTournamentMatcherinoUrl(tournament);
     const usesWaitlist = tournamentRequiresHostConfirmation(tournament);
     const minRating = getTournamentMinRating(tournament);
+    const doubles = isDoublesTournament(tournament);
     const blockMessage = getSelfRegistrationBlockMessage(ratingEligibility);
+    const doublesReady = !doubles || partnerNickname.trim().length > 0;
     const canConfirm =
         ratingLookupReady &&
         !registering &&
+        doublesReady &&
         (ratingEligibility ? canSelfRegisterWithMinRating(ratingEligibility, tournament) : true);
 
     return (
@@ -68,6 +76,38 @@ const TournamentRegistrationModal = ({
 
                 {blockMessage ? <p className={classes.ratingBlock}>{blockMessage}</p> : null}
 
+                {doubles ? (
+                    <section className={classes.doublesFields} aria-label="2v2 team">
+                        <p className={classes.doublesLead}>
+                            Register as a doubles team. You are the team captain; your partner must already have a
+                            KonoPlay account.
+                        </p>
+                        <label className={classes.fieldLabel}>
+                            Team name (optional)
+                            <input
+                                type="text"
+                                className={classes.fieldInput}
+                                value={teamName}
+                                onChange={(event) => setTeamName(event.target.value)}
+                                placeholder="e.g. Hammer & Shield"
+                                disabled={registering}
+                            />
+                        </label>
+                        <label className={classes.fieldLabel}>
+                            Partner nickname
+                            <input
+                                type="text"
+                                className={classes.fieldInput}
+                                value={partnerNickname}
+                                onChange={(event) => setPartnerNickname(event.target.value)}
+                                placeholder="Exact in-game nickname"
+                                disabled={registering}
+                                required
+                            />
+                        </label>
+                    </section>
+                ) : null}
+
                 {usesWaitlist ? (
                     <p className={classes.waitlistNotice}>{WAITLIST_PLAYER_NOTICE}</p>
                 ) : (
@@ -80,7 +120,21 @@ const TournamentRegistrationModal = ({
                     <button type="button" className={classes.cancelBtn} disabled={registering} onClick={onClose}>
                         Cancel
                     </button>
-                    <button type="button" className={classes.confirmBtn} disabled={!canConfirm} onClick={onConfirm}>
+                    <button
+                        type="button"
+                        className={classes.confirmBtn}
+                        disabled={!canConfirm}
+                        onClick={() =>
+                            onConfirm(
+                                doubles
+                                    ? {
+                                          teamName: teamName.trim(),
+                                          partnerNickname: partnerNickname.trim()
+                                      }
+                                    : undefined
+                            )
+                        }
+                    >
                         {registering
                             ? 'Registering…'
                             : usesWaitlist

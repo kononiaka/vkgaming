@@ -193,6 +193,8 @@ export const gazetteSectionLabel = (story) => {
             return 'Purse wire';
         case 'result':
             return 'Match chronicle';
+        case 'bounty':
+            return 'Headhunter dispatch';
         case 'finals':
             return 'Tournament dispatch';
         default:
@@ -438,6 +440,26 @@ const collectCupEvents = (tournament, cup) => {
             scheduledAtMs > 0;
         const match = summarizeMatchDetails(pair, winnerSide);
 
+        if (pair.bountyClaimed && isRealName(pair.bountyClaimedFrom)) {
+            events.push({
+                kind: 'bounty',
+                eventId: `bounty:${cup.id}:${stageIndex}:${pairIndex}`,
+                at,
+                score: 95,
+                cup,
+                hunter: winner.name,
+                boss: pair.bountyClaimedFrom,
+                bountyLabel: pair.bountyClaimLabel || '',
+                winnerName: winner.name,
+                loserName: pair.bountyClaimedFrom,
+                winnerStars: winner.stars,
+                loserStars: loser.stars,
+                reportedLive,
+                scheduledAtMs,
+                ...match
+            });
+        }
+
         if (isTrueFinalStage(pair)) {
             events.push({
                 kind: 'champion',
@@ -590,6 +612,9 @@ export const describeGazetteEvent = (event) => {
         const towns = event.winnerCastle && event.loserCastle ? ` · ${event.winnerCastle} vs ${event.loserCastle}` : '';
         return `Result · ${event.winnerName} over ${event.loserName}${towns} · ${cupName}`;
     }
+    if (event?.kind === 'bounty') {
+        return `Bounty · ${event.hunter} claims ${event.boss} · ${cupName}`;
+    }
     return cupName;
 };
 
@@ -651,6 +676,10 @@ const tokenValues = (facts) => {
         finalsOpponent: event.finalsOpponent || '',
         underdog: event.underdog || '',
         favorite: event.favorite || '',
+        hunter: event.hunter || event.winnerName || '',
+        boss: event.boss || event.loserName || '',
+        bountyLabel: event.bountyLabel || '',
+        bountyLabelSentence: event.bountyLabel ? ` The mark read ${event.bountyLabel}.` : '',
         winnerName: event.winnerName || event.underdog || event.finalsWinner || '',
         loserName: event.loserName || event.favorite || event.finalsOpponent || '',
         donor: event.donor || '',
@@ -731,6 +760,21 @@ export const composeGazetteIssue = (facts, now = new Date()) => {
             headline: '{underdog} upsets {favorite}',
             body: '{underdog} beat the favorite {favorite} in {cupName}{matchFlavor}.{matchDetails} The form book did not see it coming.',
             artKey: 'castle',
+            dateLabel,
+            href: cup.href,
+            story,
+            eventId,
+            tournamentId: cup.id,
+            source: 'template',
+            ...townsFromEvent(facts.event)
+        };
+    }
+
+    if (story === 'bounty') {
+        return {
+            headline: '{hunter} claims the bounty on {boss}',
+            body: '{hunter} collected the Headhunter bounty on {boss} in {cupName}{matchFlavor}.{bountyLabelSentence}{matchDetails} The target is off the board.',
+            artKey: 'gold',
             dateLabel,
             href: cup.href,
             story,

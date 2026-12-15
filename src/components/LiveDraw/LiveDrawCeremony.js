@@ -5,6 +5,7 @@ import SpinningWheel from '../SpinningWheel/SpinningWheel';
 import {
     completeLiveDraw,
     fetchTournamentDrawState,
+    isLiveDrawFirebaseSyncEnabled,
     startLiveDraw,
     syncDrawRevealedCount,
     writeTournamentDrawState
@@ -13,6 +14,7 @@ import {
     DRAW_MODES,
     createIdleDrawState,
     getLiveDrawParticipants,
+    liveDrawRosterKey,
     pairsFromPartialReveal,
     resolveDrawMode,
     buildKickoffPairsFromSeedOrder
@@ -35,6 +37,7 @@ const LiveDrawCeremony = ({
     const [autoDraw, setAutoDraw] = useState(false);
     const [lockedBanner, setLockedBanner] = useState(false);
     const [drawSyncWarning, setDrawSyncWarning] = useState('');
+    const drawRunsLocalOnly = !isLiveDrawFirebaseSyncEnabled();
     const [spinDurationSec] = useState(3);
 
     const drawStateRef = useRef(drawState);
@@ -45,7 +48,8 @@ const LiveDrawCeremony = ({
     const onStartTournamentRef = useRef(onStartTournament);
 
     const drawMode = useMemo(() => resolveDrawMode(tournament), [tournament]);
-    const participants = useMemo(() => getLiveDrawParticipants(players), [players]);
+    const rosterDrawKey = useMemo(() => liveDrawRosterKey(players), [players]);
+    const participants = useMemo(() => getLiveDrawParticipants(players), [rosterDrawKey]);
     const playersById = useMemo(() => {
         const map = {};
         participants.forEach((entry) => {
@@ -144,9 +148,6 @@ const LiveDrawCeremony = ({
                         const next = await syncDrawRevealedCount(tournamentId, targetCount);
                         applyDrawState(next);
                         setDrawSyncWarning('');
-                        if (targetCount >= (next.seedOrder?.length || 0)) {
-                            await finishDraw(next);
-                        }
                     } catch (error) {
                         console.error('Live draw reveal sync failed', error);
                         const optimistic = {
@@ -157,9 +158,6 @@ const LiveDrawCeremony = ({
                         setDrawSyncWarning(
                             'Could not sync draw progress to Firebase. Bracket preview updates locally — deploy database rules for drawState or sign in as cup host.'
                         );
-                        if (targetCount >= (current.seedOrder?.length || 0)) {
-                            await finishDraw(optimistic);
-                        }
                     }
                 }
             });
@@ -238,10 +236,18 @@ const LiveDrawCeremony = ({
             const ids = participants.map((p) => p.id);
             const next = await startLiveDraw(tournamentId, drawMode, ids);
             applyDrawState(next);
-            setDrawSyncWarning('');
+            setDrawSyncWarning(
+                drawRunsLocalOnly
+                    ? 'Local-only draw (localhost admin). Marbles and bracket preview work here; sign in with Twitch/YouTube to sync spectators and production.'
+                    : ''
+            );
         } catch (error) {
             console.error('Failed to start live draw', error);
-            setDrawSyncWarning('Could not start live draw on the server. Check host login and RTDB rules for drawState.');
+            setDrawSyncWarning(
+                drawRunsLocalOnly
+                    ? 'Could not start live draw. Try refreshing the page.'
+                    : 'Could not start live draw on the server. Sign in as cup host or site admin, deploy database rules (drawState), then retry.'
+            );
         }
     };
 
@@ -270,10 +276,56 @@ const LiveDrawCeremony = ({
             await writeTournamentDrawState(tournamentId, jumped);
             applyDrawState(jumped);
             setDrawSyncWarning('');
-            await finishDraw(jumped);
         } catch (error) {
             console.error('Skip to final failed', error);
             setDrawSyncWarning('Could not skip to final bracket on the server.');
+        }
+    };
+
+    const handleStartTournamentFromDraw = async () => {
+        if (!isHost || !drawState?.seedOrder?.length) {
+            return;
+        }
+        const current = drawStateRef.current;
+        if (!current || (current.revealedCount || 0) < current.seedOrder.length) {
+            setDrawSyncWarning('Reveal every bracket slot before starting the tournament.');
+            return;
+        }
+        await finishDraw({
+            ...current,
+            revealedCount: current.seedOrder.length,
+            status: 'drawing'
+        });
+    };
+
+    const handleRerunDraw = async () => {
+        if (!isHost || !drawMode) {
+            return;
+        }
+        const ok = window.confirm(
+            'Run a new marble race? This replaces the current draw order. The bracket preview will reset until the new race finishes.'
+        );
+        if (!ok) {
+            return;
+        }
+        try {
+            finishStartedRef.current = false;
+            pendingRevealMaxRef.current = 0;
+            const ids = participants.map((p) => p.id);
+            const next = await startLiveDraw(tournamentId, drawMode, ids);
+            applyDrawState(next);
+            setDrawSyncWarning(
+                drawRunsLocalOnly
+                    ? 'Local-only draw (localhost admin). Marbles and bracket preview work here; sign in with Twitch/YouTube to sync spectators and production.'
+                    : ''
+            );
+        } catch (error) {
+            console.error('Failed to re-run live draw', error);
+            setDrawSyncWarning(
+                drawRunsLocalOnly
+                    ? 'Could not re-run live draw. Try refreshing the page.'
+                    : 'Could not re-run the draw on the server. Sign in as cup host or site admin, deploy database rules (drawState), then retry.'
+            );
         }
     };
 
@@ -285,12 +337,18 @@ const LiveDrawCeremony = ({
         (async () => {
             try {
                 const remote = await fetchTournamentDrawState(tournamentId);
-                if (cancelled || remote) {
+                if (cancelled) {
+                    return;
+                }
+                if (remote) {
+                    return;
+                }
+                if (drawStateRef.current?.status === 'drawing') {
                     return;
                 }
                 const idle = createIdleDrawState(drawMode);
                 await writeTournamentDrawState(tournamentId, idle);
-                if (!cancelled) {
+                if (!cancelled && drawStateRef.current?.status !== 'drawing') {
                     applyDrawState(idle);
                 }
             } catch (error) {
@@ -309,7 +367,10 @@ const LiveDrawCeremony = ({
     }
 
     const status = drawState?.status || 'idle';
-    const participantIds = participants.map((p) => p.id);
+    const participantIds = useMemo(() => participants.map((p) => p.id), [participants]);
+    const seedOrderLength = drawState?.seedOrder?.length || 0;
+    const allRevealed =
+        seedOrderLength > 0 && (drawState?.revealedCount || 0) >= seedOrderLength && status === 'drawing';
     const shellClass = compact ? `${classes.ceremony} ${classes.compactCeremony}` : classes.ceremony;
 
     return (
@@ -338,9 +399,19 @@ const LiveDrawCeremony = ({
                                 {autoDraw ? 'Manual pacing' : 'Auto-draw all'}
                             </button>
                         ) : null}
-                        {status === 'drawing' ? (
+                        {status === 'drawing' && !allRevealed ? (
                             <button type="button" className={classes.secondaryBtn} onClick={handleSkipToFinal}>
                                 Skip to final bracket
+                            </button>
+                        ) : null}
+                        {status === 'drawing' ? (
+                            <button type="button" className={classes.secondaryBtn} onClick={handleRerunDraw}>
+                                Re-run draw
+                            </button>
+                        ) : null}
+                        {allRevealed ? (
+                            <button type="button" className={classes.primaryBtn} onClick={handleStartTournamentFromDraw}>
+                                Start tournament
                             </button>
                         ) : null}
                     </div>
@@ -359,10 +430,12 @@ const LiveDrawCeremony = ({
                         {status === 'drawing' && drawMode === DRAW_MODES.MARBLES ? (
                             <LiveMarbleRaceStage
                                 seed={drawState.seed}
+                                seedOrder={drawState.seedOrder || []}
                                 participantIds={participantIds}
                                 revealedCount={drawState.revealedCount || 0}
                                 playersById={playersById}
                                 onFinishIndex={isHost ? handleMarbleReveal : undefined}
+                                pauseRace={allRevealed}
                             />
                         ) : null}
                         {status === 'drawing' && drawMode === DRAW_MODES.WHEEL ? (
@@ -376,6 +449,13 @@ const LiveDrawCeremony = ({
                                 spinDurationSec={spinDurationSec}
                                 onRevealNext={handleRevealNext}
                             />
+                        ) : null}
+                        {allRevealed ? (
+                            <p className={classes.subtitle}>
+                                Bracket order is set — the last player was placed automatically. Start the tournament
+                                when you are ready
+                                {drawMode === DRAW_MODES.MARBLES ? ', or re-run the draw for a new race' : ', or re-run the draw'}.
+                            </p>
                         ) : null}
                         {status === 'completed' ? (
                             <p className={classes.subtitle}>Draw complete — bracket is live.</p>
