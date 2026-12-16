@@ -1,3 +1,5 @@
+import { formatPrizePoolAmount } from './prizePoolData';
+
 const PLACEHOLDER_NAMES = new Set(['', 'tbd', 'bye', 'null']);
 
 export const isBountyModeEnabled = (tournament) => tournament?.bountyMode === true;
@@ -15,12 +17,47 @@ export const findParticipantByBracketName = (playersObj, bracketName) => {
 
 export const isBossParticipant = (player) => Boolean(player?.isBossTarget || player?.bossTarget);
 
+/** Prefix `$` when a bounty value looks like money but omits the symbol. */
+export const ensureBountyCurrencyPrefix = (raw) => {
+    const text = String(raw ?? '').trim();
+    if (!text || text.includes('$')) {
+        return text;
+    }
+    if (/^[\d.,]+/.test(text)) {
+        return `$${text}`;
+    }
+    const numeric = Number(text);
+    if (Number.isFinite(numeric) && text === String(numeric)) {
+        return formatPrizePoolAmount(numeric);
+    }
+    return text;
+};
+
 export const getBossBountyLabel = (player) => {
     const label = String(player?.bountyLabel || '').trim();
     if (label) {
-        return label;
+        return ensureBountyCurrencyPrefix(label);
     }
     return 'Boss Target';
+};
+
+/** Tooltip for bracket portrait bounty marker (per-boss label or cup kick-off pool). */
+export const formatBountyKickoffTooltip = (playerEntry, tournament) => {
+    const custom = String(playerEntry?.bountyLabel || '').trim();
+    if (custom) {
+        return ensureBountyCurrencyPrefix(custom);
+    }
+
+    const poolUsd =
+        Number(tournament?.communityFundingUsd) ||
+        Number(tournament?.prizePoolAmount) ||
+        Number(tournament?.hostSeedPaidUsd) ||
+        0;
+    if (poolUsd > 0) {
+        return `Kick-off bounty: ${formatPrizePoolAmount(poolUsd)}`;
+    }
+
+    return getBossBountyLabel(playerEntry);
 };
 
 export const resolveBracketSideBoss = (playersObj, bracketName) => {

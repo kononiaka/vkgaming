@@ -4961,6 +4961,8 @@ export const TournamentBracket = ({
                                                                     teamIndex={1}
                                                                     getWinner={getWinner}
                                                                     clickedRadioButton={clickedRadioButton}
+                                                                    playersObj={playersObj}
+                                                                    featureTournament={matchRegulationsTournament}
                                                                     sourcePair={
                                                                         stageIndex > 0
                                                                             ? bracketPairs[stageIndex - 1]?.[
@@ -4985,6 +4987,8 @@ export const TournamentBracket = ({
                                                                     getWinner={getWinner}
                                                                     isManualScore={isManualScore}
                                                                     clickedRadioButton={clickedRadioButton}
+                                                                    playersObj={playersObj}
+                                                                    featureTournament={matchRegulationsTournament}
                                                                     sourcePair={
                                                                         stageIndex > 0
                                                                             ? bracketPairs[stageIndex - 1]?.[
@@ -5523,6 +5527,8 @@ export const TournamentBracket = ({
                                                                         teamIndex={1}
                                                                         getWinner={getWinner}
                                                                         clickedRadioButton={clickedRadioButton}
+                                                                        playersObj={playersObj}
+                                                                        featureTournament={matchRegulationsTournament}
                                                                         sourcePair={
                                                                             bracketPairs[stageIndex]?.[pairIndex * 2]
                                                                         }
@@ -5543,10 +5549,12 @@ export const TournamentBracket = ({
                                                                         getWinner={getWinner}
                                                                         isManualScore={isManualScore}
                                                                         clickedRadioButton={clickedRadioButton}
+                                                                        playersObj={playersObj}
+                                                                        featureTournament={matchRegulationsTournament}
                                                                         sourcePair={
                                                                             bracketPairs[stageIndex]?.[
-                                                                                pairIndex * 2 + 1
-                                                                            ]
+                                                                                  pairIndex * 2 + 1
+                                                                              ]
                                                                         }
                                                                     />
                                                                 </div>

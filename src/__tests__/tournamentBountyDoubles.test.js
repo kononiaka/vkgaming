@@ -1,6 +1,7 @@
 import {
     applyBountyClaimOnMatchFinish,
     bracketSideClaimedBounty,
+    formatBountyKickoffTooltip,
     isBountyModeEnabled
 } from '../utils/tournamentBounty';
 import {
@@ -30,6 +31,14 @@ describe('tournament bounty mode', () => {
         a: { name: 'Hunter', isBossTarget: false },
         b: { name: 'BossPlayer', isBossTarget: true, bountyLabel: '$10 Bounty' }
     };
+
+    test('formatBountyKickoffTooltip prefers per-boss label then cup pool', () => {
+        expect(formatBountyKickoffTooltip({ bountyLabel: '$15 Bounty' }, {})).toBe('$15 Bounty');
+        expect(formatBountyKickoffTooltip({ bountyLabel: '10 Bounty' }, {})).toBe('$10 Bounty');
+        expect(
+            formatBountyKickoffTooltip({ isBossTarget: true }, { communityFundingUsd: 25 })
+        ).toBe('Kick-off bounty: $25.0');
+    });
 
     test('detects bounty mode flag', () => {
         expect(isBountyModeEnabled(tournament)).toBe(true);

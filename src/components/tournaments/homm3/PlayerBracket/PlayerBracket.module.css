@@ -136,6 +136,7 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    overflow: visible;
 }
 
 .portraitSlotSpacer {
@@ -148,6 +149,7 @@
     position: relative;
     flex-shrink: 0;
     cursor: pointer;
+    overflow: visible;
 }
 
 .portraitImage,
@@ -269,6 +271,13 @@
     height: 48px;
     border-radius: 8px;
     box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+
+:global(.knockout-players-stack) :global(.bounty-portrait-marker) {
+    top: -5px;
+    width: 1.1rem;
+    height: 1.1rem;
+    font-size: 0.62rem;
 }
 
 :global(.knockout-players-stack) .flagSlot {
