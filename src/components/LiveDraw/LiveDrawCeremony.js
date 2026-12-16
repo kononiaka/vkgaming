@@ -3,9 +3,12 @@ import AuthContext from '../../store/auth-context';
 import { getFirebaseUid } from '../../api/authFetch';
 import SpinningWheel from '../SpinningWheel/SpinningWheel';
 import {
+    clearLocalDrawState,
     completeLiveDraw,
     fetchTournamentDrawState,
     isLiveDrawFirebaseSyncEnabled,
+    persistLocalDrawState,
+    resolveInitialDrawState,
     startLiveDraw,
     syncDrawRevealedCount,
     writeTournamentDrawState
@@ -20,9 +23,12 @@ import {
     buildKickoffPairsFromSeedOrder
 } from '../../utils/liveDraw';
 import LiveDrawBracketPreview from './LiveDrawBracketPreview';
+import LiveDrawRevealPopup from './LiveDrawRevealPopup';
 import LiveMarbleRaceStage from './LiveMarbleRaceStage';
 import LiveWheelDrawStage from './LiveWheelDrawStage';
 import classes from './LiveDraw.module.css';
+
+const REVEAL_POPUP_MS = 5000;
 
 const LiveDrawCeremony = ({
     tournamentId,
@@ -33,14 +39,20 @@ const LiveDrawCeremony = ({
     compact = false
 }) => {
     const authCtx = useContext(AuthContext);
-    const [drawState, setDrawState] = useState(tournament?.drawState || null);
+    const [drawState, setDrawState] = useState(() =>
+        resolveInitialDrawState(tournamentId, tournament?.drawState || null)
+    );
     const [autoDraw, setAutoDraw] = useState(false);
     const [lockedBanner, setLockedBanner] = useState(false);
     const [drawSyncWarning, setDrawSyncWarning] = useState('');
     const drawRunsLocalOnly = !isLiveDrawFirebaseSyncEnabled();
     const [spinDurationSec] = useState(3);
+    const [revealPopup, setRevealPopup] = useState(null);
 
     const drawStateRef = useRef(drawState);
+    const lastRevealToastCountRef = useRef(0);
+    const revealPopupTimerRef = useRef(null);
+    const playersByIdRef = useRef({});
     const isHostRef = useRef(false);
     const finishStartedRef = useRef(false);
     const revealChainRef = useRef(Promise.resolve());
@@ -57,6 +69,69 @@ const LiveDrawCeremony = ({
         });
         return map;
     }, [participants]);
+    playersByIdRef.current = playersById;
+
+    const starsByName = useMemo(() => {
+        const map = {};
+        participants.forEach(({ player }) => {
+            const name = player?.name;
+            if (!name) {
+                return;
+            }
+            const stars = Number(player.stars);
+            map[name] = Number.isFinite(stars) && stars > 0 ? stars : 0;
+        });
+        return map;
+    }, [participants]);
+
+    const drawSessionKey = useMemo(
+        () => `${drawState?.seed ?? ''}:${drawState?.startedAt ?? ''}:${drawState?.status ?? ''}`,
+        [drawState?.seed, drawState?.startedAt, drawState?.status]
+    );
+
+    useEffect(() => {
+        lastRevealToastCountRef.current = drawState?.revealedCount ?? 0;
+    }, [drawSessionKey]);
+
+    useEffect(() => {
+        const count = drawState?.revealedCount || 0;
+        const seedOrder = drawState?.seedOrder;
+        if (drawState?.status !== 'drawing' || !Array.isArray(seedOrder) || seedOrder.length === 0) {
+            return;
+        }
+        if (count <= lastRevealToastCountRef.current) {
+            return;
+        }
+
+        const participantId = seedOrder[count - 1];
+        const player = participantId ? playersByIdRef.current[participantId] : null;
+        const name = player?.name || participantId;
+        if (!name) {
+            lastRevealToastCountRef.current = count;
+            return;
+        }
+
+        lastRevealToastCountRef.current = count;
+        const stars = Number(player?.stars) || 0;
+        setRevealPopup({ name, stars, key: `${drawSessionKey}-${count}` });
+
+        if (revealPopupTimerRef.current) {
+            clearTimeout(revealPopupTimerRef.current);
+        }
+        revealPopupTimerRef.current = setTimeout(() => {
+            revealPopupTimerRef.current = null;
+            setRevealPopup(null);
+        }, REVEAL_POPUP_MS);
+    }, [drawState?.revealedCount, drawState?.status, drawSessionKey]);
+
+    useEffect(
+        () => () => {
+            if (revealPopupTimerRef.current) {
+                clearTimeout(revealPopupTimerRef.current);
+            }
+        },
+        []
+    );
 
     const firebaseUid = getFirebaseUid();
     const isHost =
@@ -95,10 +170,16 @@ const LiveDrawCeremony = ({
         );
     }, [drawState, templatePairs, playersById]);
 
-    const applyDrawState = useCallback((next) => {
-        drawStateRef.current = next;
-        setDrawState(next);
-    }, []);
+    const applyDrawState = useCallback(
+        (next) => {
+            drawStateRef.current = next;
+            setDrawState(next);
+            if (drawRunsLocalOnly && next) {
+                persistLocalDrawState(tournamentId, next);
+            }
+        },
+        [drawRunsLocalOnly, tournamentId]
+    );
 
     const finishDraw = useCallback(
         async (state) => {
@@ -109,6 +190,7 @@ const LiveDrawCeremony = ({
             try {
                 const completed = await completeLiveDraw(tournamentId, state);
                 applyDrawState(completed);
+                clearLocalDrawState(tournamentId);
                 setDrawSyncWarning('');
                 if (!templatePairs.length || !state.seedOrder?.length) {
                     return;
@@ -189,6 +271,9 @@ const LiveDrawCeremony = ({
     );
 
     const pollDrawState = useCallback(async () => {
+        if (!isLiveDrawFirebaseSyncEnabled()) {
+            return;
+        }
         try {
             const remote = await fetchTournamentDrawState(tournamentId);
             if (!remote) {
@@ -330,7 +415,7 @@ const LiveDrawCeremony = ({
     };
 
     useEffect(() => {
-        if (!isHost || !drawMode) {
+        if (!isHost || !drawMode || drawRunsLocalOnly) {
             return undefined;
         }
         let cancelled = false;
@@ -358,7 +443,7 @@ const LiveDrawCeremony = ({
         return () => {
             cancelled = true;
         };
-    }, [applyDrawState, drawMode, isHost, tournamentId]);
+    }, [applyDrawState, drawMode, drawRunsLocalOnly, isHost, tournamentId]);
 
     if (presentationMode === 'champions-league') {
         return (
@@ -425,7 +510,11 @@ const LiveDrawCeremony = ({
             {status === 'idle' ? (
                 <p className={classes.subtitle}>Waiting for the host to start the live draw ceremony…</p>
             ) : (
-                <div className={classes.layout}>
+                <div className={classes.layoutWithReveal}>
+                    {revealPopup ? (
+                        <LiveDrawRevealPopup key={revealPopup.key} name={revealPopup.name} stars={revealPopup.stars} />
+                    ) : null}
+                    <div className={classes.layout}>
                     <div className={classes.stagePanel}>
                         {status === 'drawing' && drawMode === DRAW_MODES.MARBLES ? (
                             <LiveMarbleRaceStage
@@ -461,7 +550,8 @@ const LiveDrawCeremony = ({
                             <p className={classes.subtitle}>Draw complete — bracket is live.</p>
                         ) : null}
                     </div>
-                    <LiveDrawBracketPreview pairs={previewPairs} />
+                    <LiveDrawBracketPreview pairs={previewPairs} starsByName={starsByName} />
+                    </div>
                 </div>
             )}
         </div>
