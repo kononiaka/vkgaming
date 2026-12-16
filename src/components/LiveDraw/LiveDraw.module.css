@@ -71,6 +71,81 @@
     color: #f0d878;
 }
 
+.layoutWithReveal {
+    position: relative;
+}
+
+.revealPopup {
+    position: absolute;
+    left: 50%;
+    top: 42%;
+    z-index: 8;
+    min-width: min(280px, 88vw);
+    padding: 0.85rem 1.1rem;
+    text-align: center;
+    pointer-events: none;
+    border-radius: 10px;
+    border: 1px solid rgba(201, 162, 39, 0.55);
+    background: rgba(14, 18, 28, 0.94);
+    box-shadow:
+        0 12px 40px rgba(0, 0, 0, 0.55),
+        0 0 0 1px rgba(201, 162, 39, 0.15);
+    transform: translate(-50%, -50%) scale(0.92);
+    opacity: 0;
+    animation: liveDrawRevealIn 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.revealPopupKicker {
+    margin: 0 0 0.25rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-teal, #4a8f9c);
+}
+
+.revealPopupName {
+    margin: 0 0 0.45rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #f0d878;
+    word-break: break-word;
+}
+
+.revealPopupStars {
+    display: inline-flex;
+    justify-content: center;
+    line-height: 0;
+}
+
+.revealPopupStars img {
+    height: 1.65rem !important;
+    width: auto;
+}
+
+.revealPopupNoStars {
+    margin: 0;
+    font-size: 0.78rem;
+    color: var(--text-muted, #9aa7b8);
+}
+
+@keyframes liveDrawRevealIn {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -46%) scale(0.88);
+    }
+    100% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+    }
+}
+
+@media (min-width: 900px) {
+    .revealPopup {
+        left: 45%;
+    }
+}
+
 .layout {
     display: grid;
     grid-template-columns: 1fr;
@@ -104,12 +179,49 @@
 }
 
 .pairRow {
-    display: flex;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
     gap: 0.5rem;
     padding: 0.35rem 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     font-size: 0.9rem;
+}
+
+.pairVs {
+    font-size: 0.8rem;
+    color: var(--text-muted, #9aa7b8);
+    text-transform: lowercase;
+}
+
+.previewSlot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.pairRow .previewSlot:last-of-type {
+    justify-content: flex-end;
+}
+
+.previewSlotName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.previewSlotStars {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    line-height: 0;
+}
+
+.previewSlotStars img {
+    height: 1.05rem !important;
+    width: auto;
 }
 
 .slotFilled {
