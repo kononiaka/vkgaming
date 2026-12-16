@@ -14,17 +14,16 @@ export const shuffleArray = (
         ? Object.values(playersObj).filter(isConfirmedBracketParticipant)
         : null;
 
+    const bracketSlotCount = getKickoffBracketSlotCount(maxPlayers);
     const shuffledArray = tournamentPlayers ? shufflePlayers(tournamentPlayers) : [];
-    const remainingPlayers = !tournamentPlayers ? maxPlayers - shuffledArray.length : +tournamentPlayers;
 
-    // Check if there are remaining spots and add players as TBD
-    if (remainingPlayers > 0 && !tournamentPlayers) {
-        for (let i = 0; i < remainingPlayers; i++) {
+    if (!tournamentPlayers) {
+        for (let i = shuffledArray.length; i < bracketSlotCount; i++) {
             shuffledArray.push('TBD');
         }
     } else {
-        for (let i = 0; i < tournamentPlayers; i++) {
-            shuffledArray.push('TBD');
+        for (let i = shuffledArray.length; i < bracketSlotCount; i++) {
+            shuffledArray.push({ name: 'BYE', ratings: '0', stars: 0 });
         }
     }
 
@@ -32,7 +31,7 @@ export const shuffleArray = (
         const j = Math.floor(Math.random() * (i + 1));
         [shuffledArray[i], shuffledArray[j]] = [shuffledArray[j], shuffledArray[i]];
     }
-    let shuffledNames = [...shuffledArray]; // Update the state with the shuffled array
+    let shuffledNames = [...shuffledArray];
 
     // setPlayoffPairs([...shuffledArray]);
 
@@ -94,12 +93,12 @@ const createPlayoffPairs = (
     const updatedPairs = [];
 
     const updatedArray = shuffledNames.map((player) => ({
-        name: player.name,
-        ratings: player.ratings,
-        stars: player.stars
+        name: typeof player === 'string' ? player : player.name,
+        ratings: typeof player === 'string' ? '0' : player.ratings,
+        stars: typeof player === 'string' ? 0 : player.stars
     }));
 
-    let stageLabels = setStageLabels(shuffledNames.length);
+    let stageLabels = setStageLabels(getKickoffBracketSlotCount(updatedArray.length));
     let gamesPerStage = {
         '1/32 Final': 32,
         '1/16 Final': 16,
@@ -181,6 +180,7 @@ const createPlayoffPairs = (
                     }
                 }
             }
+            const isBye = team2 === 'BYE' && team1 !== 'BYE' && team1 !== 'TBD';
             pairs.push({
                 stage: stageLabels[index],
                 team1,
@@ -189,11 +189,12 @@ const createPlayoffPairs = (
                 ratings2,
                 stars1,
                 stars2,
-                score1,
+                score1: isBye ? 1 : score1,
                 score2,
                 type: `bo-${typeOfGame}`,
-                gameStatus: 'Not Started',
-                games: games
+                gameStatus: isBye ? 'Finished' : 'Not Started',
+                games: games,
+                ...(isBye ? { isBye: true, winner: team1 } : { winner: null })
             });
         }
 
@@ -203,23 +204,32 @@ const createPlayoffPairs = (
     return updatedPairs;
 };
 
-export const KICK_OFF_SIZES = [4, 8, 16, 32, 64];
+export const KICK_OFF_SIZES = [3, 4, 8, 16, 32, 64];
 
 export const isKickOffSize = (maxPlayers) => KICK_OFF_SIZES.includes(Number(maxPlayers));
 
+/** Opening-round slot count (3-player cups use a 4-slot semi bracket with one BYE). */
+export function getKickoffBracketSlotCount(maxPlayers) {
+    const size = Number(maxPlayers);
+    if (size === 3) {
+        return 4;
+    }
+    return size;
+}
+
 export function setStageLabels(maxPlayers) {
     let labels = [];
-    // let gamesPerStageData = {};
+    const bracketSize = getKickoffBracketSlotCount(maxPlayers);
 
-    if (+maxPlayers === 4) {
+    if (+bracketSize === 4) {
         labels = ['Semi-final', 'Third Place', 'Final'];
-    } else if (+maxPlayers === 8) {
+    } else if (+bracketSize === 8) {
         labels = ['Quarter-final', 'Semi-final', 'Third Place', 'Final'];
-    } else if (+maxPlayers === 16) {
+    } else if (+bracketSize === 16) {
         labels = ['1/8 Final', 'Quarter-final', 'Semi-final', 'Third Place', 'Final'];
-    } else if (+maxPlayers === 32) {
+    } else if (+bracketSize === 32) {
         labels = ['1/16 Final', '1/8 Final', 'Quarter-final', 'Semi-final', 'Third Place', 'Final'];
-    } else if (+maxPlayers === 64) {
+    } else if (+bracketSize === 64) {
         labels = ['1/32 Final', '1/16 Final', '1/8 Final', 'Quarter-final', 'Semi-final', 'Third Place', 'Final'];
     }
 

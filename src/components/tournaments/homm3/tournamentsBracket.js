@@ -598,7 +598,7 @@ export const TournamentBracket = ({
                 console.error('Failed to load tournament stage labels:', error);
             }
 
-            if (+maxPlayers === 4) {
+            if (+maxPlayers === 3 || +maxPlayers === 4) {
                 labels = ['Semi-final', 'Third Place', 'Final'];
             } else if (+maxPlayers === 8) {
                 labels = ['Quarter-final', 'Semi-final', 'Third Place', 'Final'];
@@ -1389,7 +1389,7 @@ export const TournamentBracket = ({
 
         // Calculate stage labels based on maxPlayers
         let currentStageLabels = [];
-        if (+maxPlayers === 4) {
+        if (+maxPlayers === 3 || +maxPlayers === 4) {
             currentStageLabels = ['Semi-final', 'Third Place', 'Final'];
         } else if (+maxPlayers === 8) {
             currentStageLabels = ['Quarter-final', 'Semi-final', 'Third Place', 'Final'];

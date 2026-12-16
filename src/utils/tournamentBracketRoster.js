@@ -80,7 +80,7 @@ export const validateBracketStartRoster = (tournamentData, playersObj) => {
     } else if (!isKickOffSize(maxPlayers)) {
         return {
             valid: false,
-            message: 'Bracket size must be 4, 8, 16, 32, or 64 players.'
+            message: 'Bracket size must be 3, 4, 8, 16, 32, or 64 players.'
         };
     }
 
