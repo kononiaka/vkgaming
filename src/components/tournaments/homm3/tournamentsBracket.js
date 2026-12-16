@@ -18,7 +18,7 @@ import {
     updatePairProgressStage,
     updatePairProgressCastle
 } from '../../../api/api';
-import { shuffleArray } from '../../tournaments/tournament_api';
+import { buildManualKickoffBracket, tournamentUsesManualBracketSeed } from '../../../utils/manualKickoffBracket';
 import { PlayerBracket } from './PlayerBracket/PlayerBracket';
 import StatsPopup from '../../StatsPopup/StatsPopup';
 import LiveDrawCeremony from '../../LiveDraw/LiveDrawCeremony';
@@ -298,6 +298,8 @@ export const TournamentBracket = ({
     const [stageLabels, setStageLabels] = useState([]);
     const [playoffPairs, setPlayoffPairs] = useState([]);
     const [startTournament, setStartTournament] = useState(false);
+    const [isManualBracketSeed, setIsManualBracketSeed] = useState(false);
+    const [isSeedingManualBracket, setIsSeedingManualBracket] = useState(false);
     const reportDismissedRef = useRef(false);
     const [showCastlesModal, setShowCastlesModal] = useState(false);
     const [availableCastles, setAvailableCastles] = useState([]);
@@ -627,8 +629,20 @@ export const TournamentBracket = ({
                 const typeResponse = await authFetch(
                     `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/type.json`
                 );
+                let manualSeedFromDb = false;
                 if (typeResponse.ok) {
                     typeData = await typeResponse.json();
+                    const randomBracketRes = await authFetch(
+                        `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/randomBracket.json`
+                    );
+                    if (randomBracketRes.ok) {
+                        const randomBracket = await randomBracketRes.json();
+                        manualSeedFromDb = tournamentUsesManualBracketSeed({
+                            type: typeData,
+                            randomBracket
+                        });
+                        setIsManualBracketSeed(manualSeedFromDb);
+                    }
                     const scoringModeResponse = await authFetch(
                         `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/scheduleScoringMode.json`
                     );
@@ -865,8 +879,13 @@ export const TournamentBracket = ({
                                       isChampionsLeagueTwoGroup: isChampionsLeagueTwoGroupType(typeData)
                                   })
                         );
+                        if (manualSeedFromDb && normalizedPairs.length === 0) {
+                            setStartTournament(true);
+                        }
                     } else if (typeData === 'league' || typeData === 'swiss' || typeData === 'cs-swiss') {
                         setUsesScheduleView(true);
+                    } else if (manualSeedFromDb) {
+                        setStartTournament(true);
                     }
                 } else {
                     console.log('Failed to fetch playoff pairs');
@@ -944,6 +963,69 @@ export const TournamentBracket = ({
             } else {
                 pair.gameStatus = 'Finished';
             }
+        }
+    };
+
+    const handleManualBracketShuffle = async () => {
+        if (isSeedingManualBracket) {
+            return;
+        }
+        setIsSeedingManualBracket(true);
+        try {
+            const tournamentResponseGET = await authFetch(
+                `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/.json`,
+                { method: 'GET' }
+            );
+            if (!tournamentResponseGET.ok) {
+                throw new Error('Failed to load tournament data');
+            }
+            const data = await tournamentResponseGET.json();
+            playersObj = data.players || playersObj;
+
+            const { playoffPairs: generatedPairs, stageLabels: generatedLabels } = buildManualKickoffBracket(
+                data,
+                playersObj
+            );
+            if (!Array.isArray(generatedPairs) || generatedPairs.length === 0) {
+                alert('Could not generate bracket. Check that confirmed players fill the cup.');
+                return;
+            }
+
+            const normalizedPairs = normalizePlayoffPairs(generatedPairs);
+            const bracketRes = await authFetch(
+                `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/bracket/playoffPairs.json`,
+                {
+                    method: 'PUT',
+                    body: JSON.stringify(normalizedPairs),
+                    headers: { 'Content-Type': 'application/json' }
+                }
+            );
+            if (!bracketRes.ok) {
+                throw new Error('Failed to save bracket to the database');
+            }
+
+            if (Array.isArray(generatedLabels) && generatedLabels.length > 0) {
+                await authFetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/stageLabels.json`, {
+                    method: 'PUT',
+                    body: JSON.stringify(generatedLabels),
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                setStageLabels(generatedLabels);
+            }
+
+            await authFetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/status.json`, {
+                method: 'PUT',
+                body: JSON.stringify('Started!'),
+                headers: { 'Content-Type': 'application/json' }
+            });
+
+            setPlayoffPairs(normalizedPairs);
+            setStartTournament(false);
+        } catch (error) {
+            console.error('Manual bracket seed failed:', error);
+            alert(error.message || 'Failed to seed bracket');
+        } finally {
+            setIsSeedingManualBracket(false);
         }
     };
 
@@ -1068,30 +1150,10 @@ export const TournamentBracket = ({
                 setChampionsGroupLabels(getGroupLabels(prepared.groupCount));
                 setPlayoffPairs([prepared.groupPairs]);
             } else {
-                console.log('Random bracket disabled, skipping spinning wheel');
-                tournamentResponse = await authFetch(
-                    `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/.json`,
-                    {
-                        method: 'PATCH',
-                        body: JSON.stringify({
-                            status: 'Started!'
-                        }),
-                        headers: {
-                            'Content-Type': 'application/json'
-                        }
-                    }
+                console.log(
+                    'Manual bracket seed — roster frozen; use Shuffle & start bracket to generate and save matchups'
                 );
-                try {
-                    if (tournamentResponse.ok) {
-                        console.log('Pairs posted to Firebase successfully');
-                    } else {
-                        console.log('Failed to post pairs to Firebase');
-                    }
-                } catch (error) {
-                    console.error('Error posting pairs to Firebase:', error);
-                }
-
-                // window.location.reload();
+                setIsManualBracketSeed(tournamentUsesManualBracketSeed(data));
             }
         }
     };
@@ -4146,11 +4208,27 @@ export const TournamentBracket = ({
                         Start Tournament
                     </button>
                 )}
-            {startTournament && playoffPairs.length === 0 && (
-                <button onClick={() => shuffleArray(uniquePlayerNames)} className={classes.actionButton}>
-                    Shuffle
-                </button>
-            )}
+            {isManualBracketSeed &&
+                !isLeague &&
+                !isSwiss &&
+                !isChampionsLeague &&
+                playoffPairs.length === 0 &&
+                (startTournament || String(tournamentStatus || '').includes('Started')) &&
+                authCtx.isAdmin && (
+                    <div style={{ textAlign: 'center', margin: '1rem 0' }}>
+                        <p style={{ margin: '0 0 0.75rem', color: 'var(--color-text-muted)' }}>
+                            Standard / manual seed: shuffle opening matchups, then save the bracket to begin play.
+                        </p>
+                        <button
+                            type="button"
+                            className={classes.actionButton}
+                            disabled={isSeedingManualBracket}
+                            onClick={handleManualBracketShuffle}
+                        >
+                            {isSeedingManualBracket ? 'Saving bracket…' : 'Shuffle & start bracket'}
+                        </button>
+                    </div>
+                )}
 
             {isTournamentMetaLoading ? (
                 <h6>Loading tournament view...</h6>
