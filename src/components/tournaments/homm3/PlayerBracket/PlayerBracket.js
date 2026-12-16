@@ -15,8 +15,14 @@ import { getTournamentEntryStars } from '../../../../utils/playerStars';
 import { getGamesPerMatch, normalizeGameType } from '../swissUtils';
 import {
     BracketCompetitiveBadges,
+    BountyPortraitMarker,
     DoublesMembersLine
 } from '../TournamentCompetitiveBadges';
+import {
+    findParticipantByBracketName,
+    formatBountyKickoffTooltip,
+    isBossParticipant
+} from '../../../../utils/tournamentBounty';
 import {
     getDoublesPrimaryNickname,
     isDoublesTournament
@@ -108,7 +114,7 @@ export const PlayerBracket = (props) => {
 
     const rosterEntry =
         playersObj && teamPlayer && teamPlayer !== 'TBD'
-            ? Object.values(playersObj).find((p) => p && p.name === teamPlayer)
+            ? findParticipantByBracketName(playersObj, teamPlayer)
             : null;
     const lookupNickname =
         rosterEntry && isDoublesTournament(featureTournament)
@@ -409,9 +415,14 @@ export const PlayerBracket = (props) => {
             </div>
         );
 
+        const showBountyMarker = rosterEntry && isBossParticipant(rosterEntry);
+
         return (
             <div className={classes.portraitWrap} onClick={handleStreakClick}>
                 {portrait}
+                {showBountyMarker ? (
+                    <BountyPortraitMarker title={formatBountyKickoffTooltip(rosterEntry, featureTournament)} />
+                ) : null}
             </div>
         );
     };
@@ -669,13 +680,7 @@ export const PlayerBracket = (props) => {
                             <div className={classes.playerNameLine}>
                                 {renderPlayerName()}
                                 {!isSourcePairHint && teamPlayer !== 'TBD' && teamPlayer !== 'BYE' ? (
-                                    <BracketCompetitiveBadges
-                                        tournament={featureTournament}
-                                        playersObj={playersObj}
-                                        pair={pair}
-                                        bracketName={teamPlayer}
-                                        playerEntry={rosterEntry}
-                                    />
+                                    <BracketCompetitiveBadges pair={pair} bracketName={teamPlayer} />
                                 ) : null}
                             </div>
                             <DoublesMembersLine player={rosterEntry} tournament={featureTournament} />

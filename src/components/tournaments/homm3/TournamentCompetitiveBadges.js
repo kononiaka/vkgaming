@@ -2,7 +2,6 @@ import {
     bracketSideClaimedBounty,
     getBossBountyLabel,
     isBossParticipant,
-    isBountyModeEnabled,
     resolveBracketSideBoss
 } from '../../../utils/tournamentBounty';
 import { formatDoublesRosterLine, getDoublesMemberNicknames, isDoublesTournament } from '../../../utils/tournamentDoubles';
@@ -11,6 +10,17 @@ import classes from './TournamentCompetitiveBadges.module.css';
 export const BountyBossBadge = ({ label }) => (
     <span className={classes.bountyBoss} title={label || 'Headhunter target'}>
         🎯 Bounty
+    </span>
+);
+
+/** Compact marker overlaid on bracket player portrait (hover shows kick-off / bounty value). */
+export const BountyPortraitMarker = ({ title }) => (
+    <span
+        className={`${classes.bountyPortraitMarker} bounty-portrait-marker`}
+        title={title || 'Headhunter bounty'}
+        aria-label={title || 'Bounty target'}
+    >
+        🎯
     </span>
 );
 
@@ -31,45 +41,30 @@ export const DoublesMembersLine = ({ player, tournament }) => {
     return <span className={classes.doublesMembers}>{members.join(' · ')}</span>;
 };
 
-export const BracketCompetitiveBadges = ({ tournament, playersObj, pair, bracketName, playerEntry }) => {
-    const claimed = bracketSideClaimedBounty(pair, bracketName);
-    const bountyMode = isBountyModeEnabled(tournament);
-    if (!bountyMode && !claimed) {
-        return null;
-    }
-
-    const boss =
-        bountyMode &&
-        (playerEntry && isBossParticipant(playerEntry)
-            ? { label: getBossBountyLabel(playerEntry) }
-            : resolveBracketSideBoss(playersObj, bracketName));
-
-    if (!boss && !claimed) {
+export const BracketCompetitiveBadges = ({ pair, bracketName }) => {
+    if (!bracketSideClaimedBounty(pair, bracketName)) {
         return null;
     }
 
     return (
         <span className={classes.badgeRow}>
-            {boss ? <BountyBossBadge label={boss.label} /> : null}
-            {claimed ? <BountyClaimedBadge /> : null}
+            <BountyClaimedBadge />
         </span>
     );
 };
 
-export const MatchCenterSideLabel = ({ tournament, playersObj, bracketName, pair }) => {
+export const MatchCenterSideLabel = ({ playersObj, bracketName, pair }) => {
     const entry = Object.values(playersObj || {}).find((p) => p?.name === bracketName);
     const line = entry ? formatDoublesRosterLine(entry) : bracketName;
+    const boss = resolveBracketSideBoss(playersObj, bracketName);
 
     return (
         <span className={classes.matchCenterSide}>
             <span className={classes.matchCenterPrimary}>{line}</span>
-            <BracketCompetitiveBadges
-                tournament={tournament}
-                playersObj={playersObj}
-                pair={pair}
-                bracketName={bracketName}
-                playerEntry={entry}
-            />
+            <span className={classes.badgeRow}>
+                {boss ? <BountyBossBadge label={boss.label} /> : null}
+                <BracketCompetitiveBadges pair={pair} bracketName={bracketName} />
+            </span>
         </span>
     );
 };

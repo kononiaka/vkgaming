@@ -2,7 +2,7 @@ import TournamentPlayerChip from './TournamentPlayerChip';
 import MatcherinoEventDetailsCard from '../../Matcherino/MatcherinoEventDetailsCard';
 import { WAITLIST_HOST_NOTE, partitionTournamentRosterEntries } from '../../../utils/tournamentParticipantStatus';
 import { findMatcherinoContributionForPlayer } from '../../../utils/matcherino';
-import { isBountyModeEnabled, isBossParticipant } from '../../../utils/tournamentBounty';
+import { getBossBountyLabel, isBountyModeEnabled, isBossParticipant } from '../../../utils/tournamentBounty';
 import { formatDoublesRosterLine, isDoublesTournament } from '../../../utils/tournamentDoubles';
 import { BountyBossBadge } from './TournamentCompetitiveBadges';
 import classes from './TournamentRosterList.module.css';
@@ -188,7 +188,7 @@ const TournamentRosterList = ({
                                         }
                                         kicking={kickOptions?.kickingPlayerKey === playerKey}
                                     />
-                                    {isBossParticipant(player) ? <BountyBossBadge label={player?.bountyLabel} /> : null}
+                                    {isBossParticipant(player) ? <BountyBossBadge label={getBossBountyLabel(player)} /> : null}
                                     {renderDoublesMeta(player)}
                                 </div>
                                 {renderBountyBossControls(playerKey, player)}
@@ -226,7 +226,7 @@ const TournamentRosterList = ({
                             <li key={playerKey} className={classes.rosterRow}>
                                 <div className={classes.rosterMain}>
                                     <TournamentPlayerChip asListItem={false} player={player} />
-                                    {isBossParticipant(player) ? <BountyBossBadge label={player?.bountyLabel} /> : null}
+                                    {isBossParticipant(player) ? <BountyBossBadge label={getBossBountyLabel(player)} /> : null}
                                     {renderDoublesMeta(player)}
                                 </div>
                                 {renderBountyBossControls(playerKey, player)}
