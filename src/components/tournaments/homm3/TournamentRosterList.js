@@ -23,12 +23,13 @@ const TournamentRosterList = ({
     const matcherinoSupporters = rosterManagement?.matcherinoSupporters || [];
     const slotsFull = Number.isFinite(Number(maxPlayers)) && confirmedCount >= Number(maxPlayers);
     const canManage = Boolean(rosterManagement?.canManage);
+    const canManageBounty = Boolean(rosterManagement?.canManageBounty);
     const rosterActionKey = rosterManagement?.rosterActionKey || null;
     const bountyEnabled = isBountyModeEnabled(tournament);
     const doublesEnabled = isDoublesTournament(tournament);
 
     const renderBountyBossControls = (playerKey, player) => {
-        if (!canManage || !bountyEnabled || !rosterManagement?.onToggleBoss) {
+        if (!canManageBounty || !bountyEnabled || !rosterManagement?.onToggleBoss) {
             return null;
         }
 
@@ -140,7 +141,7 @@ const TournamentRosterList = ({
     return (
         <div className={classes.roster}>
             {canManage ? <p className={classes.hostNote}>{WAITLIST_HOST_NOTE}</p> : null}
-            {canManage && bountyEnabled && rosterManagement?.onToggleBountyMode ? (
+            {canManageBounty && bountyEnabled && rosterManagement?.onToggleBountyMode ? (
                 <label className={classes.formatToggle}>
                     <input
                         type="checkbox"
@@ -150,7 +151,12 @@ const TournamentRosterList = ({
                     Bounty mode (Headhunter) enabled for this cup
                 </label>
             ) : null}
-            {bountyEnabled && !canManage ? (
+            {canManageBounty && bountyEnabled ? (
+                <p className={classes.formatBanner}>
+                    Mark boss targets below before you start the cup — claims happen when a boss loses on the bracket.
+                </p>
+            ) : null}
+            {bountyEnabled && !canManageBounty ? (
                 <p className={classes.formatBanner}>Headhunter bounty mode — boss targets are marked on the bracket.</p>
             ) : null}
             {doublesEnabled ? (

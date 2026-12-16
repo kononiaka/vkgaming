@@ -10,6 +10,19 @@ import {
     normalizeTeamFormat
 } from '../utils/tournamentDoubles';
 import { buildGazetteFacts } from '../utils/gazette';
+import { canLeaveTournament, canManageBountyTargets } from '../api/tournamentRegistration';
+
+describe('bounty target window', () => {
+    test('hosts can mark bosses after registration closes but before start', () => {
+        const cup = { status: 'Registration finished!' };
+        expect(canLeaveTournament(cup)).toBe(false);
+        expect(canManageBountyTargets(cup)).toBe(true);
+    });
+
+    test('bounty edits lock once the cup has started', () => {
+        expect(canManageBountyTargets({ status: 'Started!' })).toBe(false);
+    });
+});
 
 describe('tournament bounty mode', () => {
     const tournament = { id: 'cup-1', bountyMode: true, isPublic: true, status: 'Started!' };

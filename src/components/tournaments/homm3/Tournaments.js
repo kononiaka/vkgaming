@@ -61,6 +61,7 @@ import {
     clearPendingParticipants,
     kickPlayerFromTournament,
     leaveTournament,
+    canManageBountyTargets,
     setParticipantSlotStatus,
     setTournamentBountyMode,
     updateParticipantBountyFields
@@ -732,25 +733,38 @@ const TournamentList = () => {
     const canManageTournamentRoster = (tournament) =>
         (isTournamentCreator(tournament, userNickName) || isAdmin) && canLeaveTournament(tournament);
 
+    const canManageCupBounty = (tournament) =>
+        (isTournamentCreator(tournament, userNickName) || isAdmin) && canManageBountyTargets(tournament);
+
     const buildRosterManagementOptions = (tournament) => {
-        if (!canManageTournamentRoster(tournament)) {
+        const canRoster = canManageTournamentRoster(tournament);
+        const canBounty = canManageCupBounty(tournament);
+        if (!canRoster && !canBounty) {
             return null;
         }
 
         const actionKeyPrefix = `${tournament.id}:`;
         return {
-            canManage: true,
+            canManage: canRoster,
+            canManageBounty: canBounty,
             actionKeyPrefix,
             rosterActionKey,
             matcherinoSupporters: matcherinoSupportersByTournamentId[tournament.id] || [],
-            onConfirm: (playerKey) => handleConfirmParticipantSlot(tournament, playerKey),
-            onDecline: (playerKey, playerName) => handleDeclineWaitlistEntry(tournament, playerKey, playerName),
-            onDemote: (playerKey) => handleDemoteConfirmedParticipant(tournament, playerKey),
-            onClearUnconfirmed: () => handleClearUnconfirmedParticipants(tournament),
-            onToggleBountyMode: (enabled) => handleToggleBountyMode(tournament, enabled),
-            onToggleBoss: (playerKey, _player, isBoss) =>
-                handleToggleParticipantBoss(tournament, playerKey, isBoss),
-            onSetBountyLabel: (playerKey, label) => handleSetParticipantBountyLabel(tournament, playerKey, label)
+            onConfirm: canRoster ? (playerKey) => handleConfirmParticipantSlot(tournament, playerKey) : undefined,
+            onDecline: canRoster
+                ? (playerKey, playerName) => handleDeclineWaitlistEntry(tournament, playerKey, playerName)
+                : undefined,
+            onDemote: canRoster ? (playerKey) => handleDemoteConfirmedParticipant(tournament, playerKey) : undefined,
+            onClearUnconfirmed: canRoster ? () => handleClearUnconfirmedParticipants(tournament) : undefined,
+            onToggleBountyMode: canBounty
+                ? (enabled) => handleToggleBountyMode(tournament, enabled)
+                : undefined,
+            onToggleBoss: canBounty
+                ? (playerKey, _player, isBoss) => handleToggleParticipantBoss(tournament, playerKey, isBoss)
+                : undefined,
+            onSetBountyLabel: canBounty
+                ? (playerKey, label) => handleSetParticipantBountyLabel(tournament, playerKey, label)
+                : undefined
         };
     };
 

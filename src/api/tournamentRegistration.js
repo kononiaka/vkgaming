@@ -26,7 +26,22 @@ export const canLeaveTournament = (tournament) => {
     return isRegistrationOpen(status);
 };
 
+/** Host may assign Headhunter bosses until the cup is Started (includes Registration finished!). */
+export const canManageBountyTargets = (tournament) => {
+    const status = tournament?.status;
+    if (!status || status === 'Started!' || String(status).includes('Finished')) {
+        return false;
+    }
+    return true;
+};
+
 export const setTournamentBountyMode = async (tournamentId, enabled) => {
+    const tournament = await getTournamentData(tournamentId);
+    if (!tournament) {
+        throw new Error('Tournament not found.');
+    }
+    assertHostCanManageBounty(tournament);
+
     const response = await authFetch(
         `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/bountyMode.json`,
         {
@@ -46,7 +61,7 @@ export const updateParticipantBountyFields = async (tournamentId, playerKey, { i
     if (!tournament) {
         throw new Error('Tournament not found.');
     }
-    assertHostCanManageRoster(tournament);
+    assertHostCanManageBounty(tournament);
 
     const players = tournament.players && typeof tournament.players === 'object' ? tournament.players : {};
     if (!players[playerKey]) {
@@ -263,6 +278,12 @@ export const leaveTournament = async (tournamentId, nickname) => {
 const assertHostCanManageRoster = (tournament) => {
     if (!canLeaveTournament(tournament)) {
         throw new Error('The roster can no longer be changed at this tournament stage.');
+    }
+};
+
+const assertHostCanManageBounty = (tournament) => {
+    if (!canManageBountyTargets(tournament)) {
+        throw new Error('Bounty targets can no longer be changed after the tournament has started.');
     }
 };
 
