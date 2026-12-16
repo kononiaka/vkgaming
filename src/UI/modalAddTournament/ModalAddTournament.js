@@ -1617,8 +1617,8 @@ const Bracket = (props) => {
                                     {strictCastlePick ? <PlanBadge tier={advancedSettingsTier} /> : null}
                                 </label>
                                 <p className={classes.fieldHint}>
-                                    When enabled, admins can open the Available Castles panel in the bracket and players
-                                    see castle availability colors while reporting games (11/12 rule).
+                                    When enabled, the castle picker and 11/12 availability grid appear in Report Game, and
+                                    admins can open the Available Castles panel in the bracket.
                                 </p>
                             </div>
                             <div className={classes.field}>
