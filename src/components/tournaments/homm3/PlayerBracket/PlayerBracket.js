@@ -424,15 +424,7 @@ export const PlayerBracket = (props) => {
         ) : (
             <>
                 <span className={classes.leaderboardPlace}>#{leaderboardPosition || '…'} </span>
-                <span>{teamPlayer}</span>
-                <BracketCompetitiveBadges
-                    tournament={featureTournament}
-                    playersObj={playersObj}
-                    pair={pair}
-                    bracketName={teamPlayer}
-                    playerEntry={rosterEntry}
-                />
-                <DoublesMembersLine player={rosterEntry} tournament={featureTournament} />
+                <span className={classes.playerNameText}>{teamPlayer}</span>
             </>
         );
 
@@ -673,7 +665,21 @@ export const PlayerBracket = (props) => {
                                 <span className={classes.providerSlotSpacer} aria-hidden="true" />
                             )}
                         </span>
-                        <div className={classes.playerMeta}>{renderPlayerName()}</div>
+                        <div className={classes.playerMeta}>
+                            <div className={classes.playerNameLine}>
+                                {renderPlayerName()}
+                                {!isSourcePairHint && teamPlayer !== 'TBD' && teamPlayer !== 'BYE' ? (
+                                    <BracketCompetitiveBadges
+                                        tournament={featureTournament}
+                                        playersObj={playersObj}
+                                        pair={pair}
+                                        bracketName={teamPlayer}
+                                        playerEntry={rosterEntry}
+                                    />
+                                ) : null}
+                            </div>
+                            <DoublesMembersLine player={rosterEntry} tournament={featureTournament} />
+                        </div>
                         {renderPortraitStars()}
                     </div>
                 ) : (

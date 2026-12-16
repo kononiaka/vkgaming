@@ -2,6 +2,7 @@ import {
     bracketSideClaimedBounty,
     getBossBountyLabel,
     isBossParticipant,
+    isBountyModeEnabled,
     resolveBracketSideBoss
 } from '../../../utils/tournamentBounty';
 import { formatDoublesRosterLine, getDoublesMemberNicknames, isDoublesTournament } from '../../../utils/tournamentDoubles';
@@ -31,15 +32,26 @@ export const DoublesMembersLine = ({ player, tournament }) => {
 };
 
 export const BracketCompetitiveBadges = ({ tournament, playersObj, pair, bracketName, playerEntry }) => {
+    const claimed = bracketSideClaimedBounty(pair, bracketName);
+    const bountyMode = isBountyModeEnabled(tournament);
+    if (!bountyMode && !claimed) {
+        return null;
+    }
+
     const boss =
-        playerEntry && isBossParticipant(playerEntry)
+        bountyMode &&
+        (playerEntry && isBossParticipant(playerEntry)
             ? { label: getBossBountyLabel(playerEntry) }
-            : resolveBracketSideBoss(playersObj, bracketName);
+            : resolveBracketSideBoss(playersObj, bracketName));
+
+    if (!boss && !claimed) {
+        return null;
+    }
 
     return (
         <span className={classes.badgeRow}>
             {boss ? <BountyBossBadge label={boss.label} /> : null}
-            {bracketSideClaimedBounty(pair, bracketName) ? <BountyClaimedBadge /> : null}
+            {claimed ? <BountyClaimedBadge /> : null}
         </span>
     );
 };

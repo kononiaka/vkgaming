@@ -171,11 +171,27 @@
     color: var(--color-gold);
 }
 
+.playerNameLine {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    width: 100%;
+    flex-wrap: wrap;
+}
+
+.playerNameText {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .playerMeta {
     display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 0.2rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
     min-width: 0;
     flex: 0 1 auto;
     text-align: left;
@@ -272,12 +288,17 @@
 :global(.knockout-players-stack) .playerNameUnder,
 :global(.knockout-players-stack) .playerName {
     font-size: 0.88rem;
-    width: 100%;
-    max-width: none;
     line-height: 1.2;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+:global(.knockout-players-stack) .playerNameText {
+    max-width: 7.5rem;
+}
+
+:global(.knockout-players-stack) .playerNameLine {
+    width: 100%;
 }
 
 :global(.knockout-players-stack) .leaderboardPlace {

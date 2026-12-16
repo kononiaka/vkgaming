@@ -15,6 +15,28 @@ describe('manualKickoffBracket', () => {
         expect(tournamentUsesManualBracketSeed({ type: 'league', randomBracket: false })).toBe(false);
     });
 
+    test('buildManualKickoffBracket pads 3 players to semi bracket with one BYE', () => {
+        const players = makePlayers(['Hunter', 'BossA', 'BossB']);
+        const { playoffPairs, stageLabels } = buildManualKickoffBracket(
+            {
+                type: 'kick-off',
+                maxPlayers: 3,
+                randomBracket: false,
+                tournamentPlayoffGames: '1',
+                tournamentPlayoffGamesFinal: '1',
+                tournamentPlayoffGamesThirdPlace: '1',
+                loserBracket: false
+            },
+            players
+        );
+
+        expect(stageLabels).toEqual(['Semi-final', 'Third Place', 'Final']);
+        expect(playoffPairs[0]).toHaveLength(2);
+        const semiNames = playoffPairs[0].flatMap((pair) => [pair.team1, pair.team2]);
+        expect(semiNames.filter((name) => name !== 'BYE').sort()).toEqual(['BossA', 'BossB', 'Hunter']);
+        expect(semiNames).toContain('BYE');
+    });
+
     test('buildManualKickoffBracket fills first round for 8 players', () => {
         const players = makePlayers(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
         const { playoffPairs, stageLabels } = buildManualKickoffBracket(
