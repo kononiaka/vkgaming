@@ -11,11 +11,7 @@ import {
     isMatchLogWinner,
     namesMatch
 } from '../../../utils/matchLogDetails';
-import {
-    getHomm3SideFlagAlt,
-    getHomm3SideFlagSrc,
-    normalizeHomm3SideColor
-} from '../../../utils/homm3SideFlags';
+import { getHomm3SideFlagAlt, getHomm3SideFlagSrc, normalizeHomm3SideColor } from '../../../utils/homm3SideFlags';
 import classes from './Heroes3.module.css';
 
 const formatScoreDisplay = (score) => {
@@ -54,10 +50,7 @@ const goldChipToneClass = (formattedGold) => {
 const PlayerStatChips = ({ gold, restarts }) => (
     <>
         {gold ? (
-            <span
-                className={`${classes.statChipGold} ${goldChipToneClass(gold)}`}
-                title="Gold bid"
-            >
+            <span className={`${classes.statChipGold} ${goldChipToneClass(gold)}`} title="Gold bid">
                 <span className={classes.statIcon} aria-hidden="true">
                     ⌁
                 </span>
@@ -143,9 +136,7 @@ const MatchLogRow = ({ game, onSelect }) => {
                 <span className={classes.rowDate}>{formatMatchLogListDate(game.date)}</span>
 
                 <div className={classes.rowContext}>
-                    {game.tournamentName ? (
-                        <span className={classes.rowTournament}>{game.tournamentName}</span>
-                    ) : null}
+                    {game.tournamentName ? <span className={classes.rowTournament}>{game.tournamentName}</span> : null}
                     <div className={classes.rowBadges}>
                         {seriesLabel ? <span className={classes.rowBadge}>{seriesLabel}</span> : null}
                         {game.stage ? <span className={classes.rowBadgeMuted}>{game.stage}</span> : null}
@@ -207,9 +198,7 @@ const MatchLogRow = ({ game, onSelect }) => {
                         <div key={map.label} className={classes.mapPanel}>
                             <div className={classes.mapPanelHead}>
                                 <div className={classes.mapPanelTitle}>
-                                    {map.template ? (
-                                        <span className={classes.mapTemplate}>{map.template}</span>
-                                    ) : null}
+                                    {map.template ? <span className={classes.mapTemplate}>{map.template}</span> : null}
                                     <span className={classes.mapLabel}>{map.label}</span>
                                 </div>
                                 {map.mapWinner ? (

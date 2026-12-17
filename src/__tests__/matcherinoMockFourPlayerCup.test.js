@@ -16,10 +16,7 @@ import {
     partitionTournamentRosterEntries,
     tournamentRequiresHostConfirmation
 } from '../utils/tournamentParticipantStatus';
-import {
-    getBracketGenerationPlayerList,
-    validateBracketStartRoster
-} from '../utils/tournamentBracketRoster';
+import { getBracketGenerationPlayerList, validateBracketStartRoster } from '../utils/tournamentBracketRoster';
 import { normalizeMatcherinoUrl } from '../utils/matcherino';
 
 const MOCK_MATCHERINO_URL = 'https://matcherino.com/tournaments/999001';
@@ -63,11 +60,7 @@ describe('mock Matcherino four-player cup (pre-merge smoke)', () => {
         expect(getRequiredTierForTournamentConfig(config)).toBe(HOST_PLAN_TIER_IDS.ALL_ACCESS_20);
         expect(canCreateTournamentWithEntitlements(null, config, false).allowed).toBe(false);
         expect(
-            canCreateTournamentWithEntitlements(
-                { passes: { standard_10: 0, all_access_20: 1 } },
-                config,
-                false
-            ).allowed
+            canCreateTournamentWithEntitlements({ passes: { standard_10: 0, all_access_20: 1 } }, config, false).allowed
         ).toBe(true);
     });
 
@@ -113,9 +106,11 @@ describe('mock Matcherino four-player cup (pre-merge smoke)', () => {
 
         expect(countConfirmedBracketParticipants(players)).toBe(4);
         expect(countPendingBracketParticipants(players)).toBe(0);
-        expect(getBracketGenerationPlayerList(players).map((p) => p.name).sort()).toEqual(
-            [...PLAYER_NICKS].sort()
-        );
+        expect(
+            getBracketGenerationPlayerList(players)
+                .map((p) => p.name)
+                .sort()
+        ).toEqual([...PLAYER_NICKS].sort());
 
         const startOk = validateBracketStartRoster(FOUR_PLAYER_MATCHERINO_CUP, players);
         expect(startOk.valid).toBe(true);

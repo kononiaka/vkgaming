@@ -75,7 +75,10 @@ function parseTargetTournamentIds(raw) {
     }
 
     if (Array.isArray(raw)) {
-        const ids = raw.map(String).map((id) => id.trim()).filter(Boolean);
+        const ids = raw
+            .map(String)
+            .map((id) => id.trim())
+            .filter(Boolean);
         return ids.length > 0 ? ids : null;
     }
 
@@ -136,9 +139,8 @@ async function allocateDonationToLivePrizePools(amount, currency, targetTourname
     const sharePerTournament = prizeShare / liveIds.length;
     const updates = {};
     for (const id of liveIds) {
-        updates[`tournaments/heroes3/${id}/communityFundingUsd`] = admin.database.ServerValue.increment(
-            sharePerTournament
-        );
+        updates[`tournaments/heroes3/${id}/communityFundingUsd`] =
+            admin.database.ServerValue.increment(sharePerTournament);
     }
     await db.ref().update(updates);
     await recordPlatformShare(platformShare);
@@ -176,8 +178,7 @@ function findUserEntryByLobbyNickname(usersData, tipName) {
 
     return (
         Object.entries(usersData || {}).find(
-            ([, user]) =>
-                user?.enteredNickname && String(user.enteredNickname).trim().toLowerCase() === normalised
+            ([, user]) => user?.enteredNickname && String(user.enteredNickname).trim().toLowerCase() === normalised
         ) || null
     );
 }
@@ -328,10 +329,7 @@ async function processMatchedExternalDonation({
     try {
         await recordDonorContribution(userId, parsedAmount, tipCurrency);
     } catch (statsError) {
-        console.error(
-            `Supporter stats update failed for ${provider} tip ${externalId}:`,
-            statsError.message
-        );
+        console.error(`Supporter stats update failed for ${provider} tip ${externalId}:`, statsError.message);
     }
 
     await processedRef.set({
@@ -403,8 +401,7 @@ function pickFirstNumber(...candidates) {
 /** Best-effort parse of BMC donation.created data (schema varies; verify with a test event). */
 function parseBmcDonationPayload(event) {
     const data = event?.data || {};
-    const supporter =
-        data.supporter && typeof data.supporter === 'object' ? data.supporter : null;
+    const supporter = data.supporter && typeof data.supporter === 'object' ? data.supporter : null;
 
     const donorUsername = pickFirstString(
         data.supporter_name,
@@ -667,10 +664,9 @@ async function resolveCountryFromIp(ip) {
     }
 
     try {
-        const response = await fetch(
-            `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,countryCode`,
-            { signal: AbortSignal.timeout(4000) }
-        );
+        const response = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,countryCode`, {
+            signal: AbortSignal.timeout(4000)
+        });
         const data = await response.json();
 
         if (data.status === 'success' && data.countryCode) {
@@ -745,10 +741,7 @@ function fetchHotametaJson(path, { cacheMs = 0 } = {}) {
                                   ? 'resource-exhausted'
                                   : 'unavailable';
                         reject(
-                            new functions.https.HttpsError(
-                                code,
-                                `hotameta responded ${res.statusCode} for ${path}`
-                            )
+                            new functions.https.HttpsError(code, `hotameta responded ${res.statusCode} for ${path}`)
                         );
                         return;
                     }
@@ -759,9 +752,7 @@ function fetchHotametaJson(path, { cacheMs = 0 } = {}) {
                         }
                         resolve(data);
                     } catch (e) {
-                        reject(
-                            new functions.https.HttpsError('internal', 'Failed to parse hotameta response')
-                        );
+                        reject(new functions.https.HttpsError('internal', 'Failed to parse hotameta response'));
                     }
                 });
             })
@@ -832,10 +823,7 @@ exports.hotaWinProb = functions.https.onCall(async (data) => {
     const player1 = typeof data?.player1 === 'string' ? data.player1.trim() : '';
     const player2 = typeof data?.player2 === 'string' ? data.player2.trim() : '';
     if (player1.length < 2 || player2.length < 2) {
-        throw new functions.https.HttpsError(
-            'invalid-argument',
-            'player1 and player2 must be at least 2 characters'
-        );
+        throw new functions.https.HttpsError('invalid-argument', 'player1 and player2 must be at least 2 characters');
     }
 
     const path = `h2h/${encodeURIComponent(player1)}/${encodeURIComponent(player2)}/winprob`;
@@ -942,7 +930,10 @@ exports.refreshAuthToken = functions.https.onCall(async (data) => {
     }
 });
 
-const normalizeAuthEmail = (email) => String(email || '').trim().toLowerCase();
+const normalizeAuthEmail = (email) =>
+    String(email || '')
+        .trim()
+        .toLowerCase();
 
 const findUserByEmail = (usersData, email) => {
     const normalised = normalizeAuthEmail(email);
@@ -1253,10 +1244,7 @@ exports.youtubeAuth = functions.https.onCall(async (data, context) => {
 
             const apiMessage = channelData?.error?.message || channelData?.error?.errors?.[0]?.reason;
             if (apiMessage) {
-                throw new functions.https.HttpsError(
-                    'failed-precondition',
-                    `YouTube API error: ${apiMessage}`
-                );
+                throw new functions.https.HttpsError('failed-precondition', `YouTube API error: ${apiMessage}`);
             }
 
             if (!hasYouTubeScope) {
@@ -1418,7 +1406,17 @@ async function getTwitchAppAccessToken() {
 // ---------------------------------------------------------------------------
 exports.twitchStreamStatus = functions.https.onCall(async (data) => {
     const logins = Array.isArray(data?.logins)
-        ? [...new Set(data.logins.map((login) => String(login || '').trim().toLowerCase()).filter(Boolean))]
+        ? [
+              ...new Set(
+                  data.logins
+                      .map((login) =>
+                          String(login || '')
+                              .trim()
+                              .toLowerCase()
+                      )
+                      .filter(Boolean)
+              )
+          ]
         : [];
 
     if (logins.length === 0) {
@@ -1551,10 +1549,7 @@ exports.deleteAccount = functions.https.onCall(async (data, context) => {
     }
 
     if (userData.enteredNickname !== confirmNickname) {
-        throw new functions.https.HttpsError(
-            'invalid-argument',
-            'Nickname confirmation does not match your account.'
-        );
+        throw new functions.https.HttpsError('invalid-argument', 'Nickname confirmation does not match your account.');
     }
 
     try {
@@ -1586,17 +1581,11 @@ exports.reportBug = functions.https.onCall(async (data, context) => {
     }
 
     if (summary.length < 5 || summary.length > 160) {
-        throw new functions.https.HttpsError(
-            'invalid-argument',
-            'Summary must be between 5 and 160 characters'
-        );
+        throw new functions.https.HttpsError('invalid-argument', 'Summary must be between 5 and 160 characters');
     }
 
     if (description.length < 10 || description.length > 4000) {
-        throw new functions.https.HttpsError(
-            'invalid-argument',
-            'Description must be between 10 and 4000 characters'
-        );
+        throw new functions.https.HttpsError('invalid-argument', 'Description must be between 10 and 4000 characters');
     }
 
     if (steps.length > 2000) {

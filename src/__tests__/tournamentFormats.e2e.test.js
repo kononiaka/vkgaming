@@ -108,7 +108,10 @@ describe('tournament format E2E flows', () => {
         test('standings exclude BYE placeholder for odd player counts', () => {
             const fivePlayers = ['A', 'B', 'C', 'D', 'E'].map((name) => makePlayer(name));
             const round1 = generateSwissRound1Pairings(fivePlayers, 'bo-1');
-            const standings = computeScheduleStandings(round1, fivePlayers.map((player) => player.name));
+            const standings = computeScheduleStandings(
+                round1,
+                fivePlayers.map((player) => player.name)
+            );
 
             expect(standings).toHaveLength(5);
             expect(standings.some((entry) => entry.name === 'BYE')).toBe(false);
@@ -988,17 +991,13 @@ describe('tournament format E2E flows', () => {
                 [{ stage: 'Grand Final', team1: 'A', team2: 'C', winner: 'A' }]
             ];
 
-            expect(
-                resolveThirdPlaceFromPlayoffPairs(doubleElimPairs, { hasLoserBracket: true })
-            ).toBe('B');
+            expect(resolveThirdPlaceFromPlayoffPairs(doubleElimPairs, { hasLoserBracket: true })).toBe('B');
 
             const singleElimPairs = [
                 [{ stage: 'Third Place', team1: 'X', team2: 'Y', winner: 'Y' }],
                 [{ stage: 'Final', team1: 'A', team2: 'B', winner: 'A' }]
             ];
-            expect(
-                resolveThirdPlaceFromPlayoffPairs(singleElimPairs, { hasLoserBracket: false })
-            ).toBe('Y');
+            expect(resolveThirdPlaceFromPlayoffPairs(singleElimPairs, { hasLoserBracket: false })).toBe('Y');
 
             expect(isPlaceholderWinnerName('TBD')).toBe(true);
             expect(isPlaceholderWinnerName('Chester (demo)')).toBe(false);

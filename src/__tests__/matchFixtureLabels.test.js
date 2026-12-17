@@ -74,7 +74,11 @@ describe('matchFixtureLabels', () => {
             'Group B'
         );
         expect(
-            buildMatchStageLabel({ type: 'champions-league-2gs' }, { group: 'B', groupPhase: 2, stage: 'Group B (II)' }, 0)
+            buildMatchStageLabel(
+                { type: 'champions-league-2gs' },
+                { group: 'B', groupPhase: 2, stage: 'Group B (II)' },
+                0
+            )
         ).toBe('Group B (II)');
     });
 

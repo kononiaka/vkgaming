@@ -353,11 +353,7 @@ const Heroes3Games = () => {
                                 {templateSuggestions.length > 0 && (
                                     <ul className={classes.suggestionsList} role="listbox">
                                         {templateSuggestions.map((name, index) => (
-                                            <li
-                                                key={name}
-                                                role="option"
-                                                aria-selected={index === activeTemplateIndex}
-                                            >
+                                            <li key={name} role="option" aria-selected={index === activeTemplateIndex}>
                                                 <button
                                                     type="button"
                                                     className={`${classes.suggestionItem} ${

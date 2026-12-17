@@ -97,9 +97,7 @@ export function normalizeTournamentEntitlementConfig(config = {}) {
     const maxPlayers = Number(maxPlayersRaw);
     const minRatingRaw = config.minRating;
     const minRatingParsed =
-        minRatingRaw === '' || minRatingRaw === null || minRatingRaw === undefined
-            ? null
-            : Number(minRatingRaw);
+        minRatingRaw === '' || minRatingRaw === null || minRatingRaw === undefined ? null : Number(minRatingRaw);
 
     return {
         maxPlayers: Number.isFinite(maxPlayers) ? maxPlayers : 0,

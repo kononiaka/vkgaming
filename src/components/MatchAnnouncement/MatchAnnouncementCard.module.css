@@ -205,7 +205,8 @@
 
     inset: 0;
 
-    background: linear-gradient(180deg, rgba(28, 20, 12, 0.35) 0%, rgba(18, 14, 10, 0.82) 100%),
+    background:
+        linear-gradient(180deg, rgba(28, 20, 12, 0.35) 0%, rgba(18, 14, 10, 0.82) 100%),
         radial-gradient(circle at 50% 42%, transparent 18%, rgba(12, 8, 5, 0.4) 100%);
 }
 

@@ -95,11 +95,7 @@ export const recalculateSitePlayerStars = async ({
 export const freezeTournamentRosterStars = async (
     tournamentId,
     playersObj,
-    {
-        starsByName = null,
-        authFetch = defaultAuthFetch,
-        firebaseUrl = FIREBASE_DATABASE_URL
-    } = {}
+    { starsByName = null, authFetch = defaultAuthFetch, firebaseUrl = FIREBASE_DATABASE_URL } = {}
 ) => {
     if (!tournamentId || !playersObj) {
         return playersObj || {};

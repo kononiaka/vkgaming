@@ -112,9 +112,7 @@ export const collectMatchesFromTournaments = (tournamentsById) => {
             }
             const games = Array.isArray(pair.games) ? pair.games : [];
             const score =
-                pair.score1 != null && pair.score2 != null
-                    ? `${pair.score1}-${pair.score2}`
-                    : pair.score || null;
+                pair.score1 != null && pair.score2 != null ? `${pair.score1}-${pair.score2}` : pair.score || null;
 
             collected.push({
                 id: `bracket:${tournamentId}:${pair.stageIndex ?? 's'}:${pairIndex}:${pair.team1}:${pair.team2}`,
@@ -205,8 +203,7 @@ const matchRichness = (match) => {
     return score;
 };
 
-const preferMatch = (existing, incoming) =>
-    matchRichness(incoming) > matchRichness(existing) ? incoming : existing;
+const preferMatch = (existing, incoming) => (matchRichness(incoming) > matchRichness(existing) ? incoming : existing);
 
 const mergeMatchSources = (gamesById, bracketMatches) => {
     const byKey = new Map();
@@ -303,7 +300,9 @@ const mapOutcomeDedupeKey = (match, subGame, isOpp1) => {
         .trim()
         .toLowerCase();
     return [
-        String(match.tournamentId || match.tournamentName || '').trim().toLowerCase(),
+        String(match.tournamentId || match.tournamentName || '')
+            .trim()
+            .toLowerCase(),
         String(match.opponent1 || '')
             .trim()
             .toLowerCase(),

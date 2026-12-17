@@ -208,9 +208,7 @@ const MatchCenterPage = () => {
                             {match.team1Members?.length > 1 ? (
                                 <span className={classes.memberLine}>{match.team1Members.join(' · ')}</span>
                             ) : null}
-                            {match.team1BountyBoss ? (
-                                <BountyBossBadge label={match.team1BountyBoss.label} />
-                            ) : null}
+                            {match.team1BountyBoss ? <BountyBossBadge label={match.team1BountyBoss.label} /> : null}
                             {match.team1BountyClaimed ? <BountyClaimedBadge /> : null}
                         </span>
                         <span className={classes.vs}>vs</span>
@@ -219,9 +217,7 @@ const MatchCenterPage = () => {
                             {match.team2Members?.length > 1 ? (
                                 <span className={classes.memberLine}>{match.team2Members.join(' · ')}</span>
                             ) : null}
-                            {match.team2BountyBoss ? (
-                                <BountyBossBadge label={match.team2BountyBoss.label} />
-                            ) : null}
+                            {match.team2BountyBoss ? <BountyBossBadge label={match.team2BountyBoss.label} /> : null}
                             {match.team2BountyClaimed ? <BountyClaimedBadge /> : null}
                         </span>
                     </h1>

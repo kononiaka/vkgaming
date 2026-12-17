@@ -1,8 +1,5 @@
 import { PARTICIPANT_STATUS } from '../utils/tournamentParticipantStatus';
-import {
-    getBracketGenerationPlayerList,
-    validateBracketStartRoster
-} from '../utils/tournamentBracketRoster';
+import { getBracketGenerationPlayerList, validateBracketStartRoster } from '../utils/tournamentBracketRoster';
 
 const mkPlayer = (name, status) => (status ? { name, status } : { name });
 
@@ -57,9 +54,7 @@ describe('tournamentBracketRoster', () => {
     });
 
     test('validateBracketStartRoster treats legacy entries without status as confirmed', () => {
-        const players = Object.fromEntries(
-            Array.from({ length: 8 }, (_, i) => [`p${i}`, mkPlayer(`Player${i}`)])
-        );
+        const players = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`p${i}`, mkPlayer(`Player${i}`)]));
         expect(validateBracketStartRoster(kickoffTournament, players).valid).toBe(true);
     });
 

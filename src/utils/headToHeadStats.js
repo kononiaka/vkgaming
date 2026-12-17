@@ -155,12 +155,10 @@ export const fetchKonoplayHeadToHead = async (playerA, playerB, { authFetch, fir
         }
 
         stageGames.forEach((pair) => {
-            if (
-                !(
-                    (pair.team1 === playerA && pair.team2 === playerB) ||
-                    (pair.team1 === playerB && pair.team2 === playerA)
-                )
-            ) {
+            if (!(
+                (pair.team1 === playerA && pair.team2 === playerB) ||
+                (pair.team1 === playerB && pair.team2 === playerA)
+            )) {
                 return;
             }
 

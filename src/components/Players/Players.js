@@ -30,6 +30,10 @@ import PublicLinksField from '../Profile/PublicLinksField';
 import CountryFlag from '../Country/CountryFlag';
 import { resolveCountryCode } from '../../utils/country';
 import { buildPublicLinks } from '../../utils/publicLinks';
+import { fetchSeasons } from '../../api/seasons';
+import { fetchSeasonCupStandings } from '../../api/seasonCupPoints';
+import { SEASON_FINALS_QUALIFY_COUNT } from '../../utils/seasonCupPoints';
+import { suggestSeasonId } from '../../utils/seasonData';
 import {
     deriveBestWorstFaction,
     deriveBestWorstOpponent,
@@ -52,6 +56,15 @@ import factoryImg from '../../image/castles/factory.jpeg';
 import confluxImg from '../../image/castles/conflux.jpeg';
 import coveImg from '../../image/castles/cove.jpeg';
 import kronverkImg from '../../image/castles/kronverk.jpeg';
+
+const buildEmptySeasonCupSummary = (seasonId, seasonName) => ({
+    seasonId,
+    seasonName,
+    rank: null,
+    totalPoints: 0,
+    medals: null,
+    qualifiesForFinals: false
+});
 
 export const ALL_CASTLES = [
     { name: 'Castle', image: castleImg },
@@ -103,6 +116,60 @@ export const PlayerProfileContent = ({
     const [upcomingMatches, setUpcomingMatches] = useState([]);
     const [attendedTournaments, setAttendedTournaments] = useState([]);
     const [hostEntitlements, setHostEntitlements] = useState(null);
+    const [seasonCupSummary, setSeasonCupSummary] = useState(null);
+
+    useEffect(() => {
+        if (!player?.enteredNickname) {
+            setSeasonCupSummary(null);
+            return undefined;
+        }
+
+        let cancelled = false;
+
+        const loadSeasonCupSummary = async () => {
+            try {
+                const seasons = await fetchSeasons();
+                const seasonId =
+                    seasons.find((season) => season.id === suggestSeasonId())?.id || seasons[0]?.id || null;
+                if (!seasonId) {
+                    if (!cancelled) {
+                        setSeasonCupSummary(null);
+                    }
+                    return;
+                }
+                const rows = await fetchSeasonCupStandings(seasonId);
+                const nickname = player.enteredNickname.trim().toLowerCase();
+                const row =
+                    rows.find((entry) => entry.entryKey === nickname || entry.nickname?.toLowerCase() === nickname) ||
+                    null;
+                const seasonName = seasons.find((season) => season.id === seasonId)?.name || seasonId;
+                if (!cancelled) {
+                    setSeasonCupSummary(
+                        row
+                            ? {
+                                  seasonId,
+                                  seasonName,
+                                  rank: row.rank,
+                                  totalPoints: row.totalPoints,
+                                  medals: row.medals,
+                                  qualifiesForFinals: (row.rank ?? 99) <= SEASON_FINALS_QUALIFY_COUNT
+                              }
+                            : buildEmptySeasonCupSummary(seasonId, seasonName)
+                    );
+                }
+            } catch (error) {
+                console.error('Error loading season cup summary:', error);
+                if (!cancelled) {
+                    setSeasonCupSummary(null);
+                }
+            }
+        };
+
+        loadSeasonCupSummary();
+        return () => {
+            cancelled = true;
+        };
+    }, [player?.enteredNickname]);
 
     useEffect(() => {
         if (!player?.enteredNickname) {
@@ -706,9 +773,7 @@ export const PlayerProfileContent = ({
     const publicLinks = buildPublicLinks(player);
 
     return (
-        <div
-            className={`${classes.playerContainer}${settingsSlot ? ` ${classes.playerContainerOwner}` : ''}`}
-        >
+        <div className={`${classes.playerContainer}${settingsSlot ? ` ${classes.playerContainerOwner}` : ''}`}>
             {player ? (
                 <>
                     <h2 className={classes.header}>{title}</h2>
@@ -849,6 +914,38 @@ export const PlayerProfileContent = ({
                                         <span className={classes.statusValue}>{overallWinRate}%</span>
                                     </div>
                                 )}
+                                {seasonCupSummary ? (
+                                    <>
+                                        <div className={classes.statusItem}>
+                                            <span className={classes.statusLabel}>Season cup rank</span>
+                                            <span className={classes.statusValue}>
+                                                {seasonCupSummary.rank != null
+                                                    ? `#${seasonCupSummary.rank}`
+                                                    : 'Unranked'}
+                                            </span>
+                                        </div>
+                                        <div className={classes.statusItem}>
+                                            <span className={classes.statusLabel}>Cup points</span>
+                                            <span className={classes.statusValue}>
+                                                {seasonCupSummary.totalPoints ?? 0}
+                                            </span>
+                                        </div>
+                                        <div className={classes.statusItem}>
+                                            <span className={classes.statusLabel}>Season medals</span>
+                                            <span className={classes.statusValue}>
+                                                {seasonCupSummary.medals
+                                                    ? `🥇${seasonCupSummary.medals.gold ?? 0} 🥈${seasonCupSummary.medals.silver ?? 0} 🥉${seasonCupSummary.medals.bronze ?? 0}`
+                                                    : '—'}
+                                            </span>
+                                        </div>
+                                        {seasonCupSummary.qualifiesForFinals ? (
+                                            <div className={classes.statusItem}>
+                                                <span className={classes.statusLabel}>Season finals</span>
+                                                <span className={classes.statusValue}>Qualified (Top 8)</span>
+                                            </div>
+                                        ) : null}
+                                    </>
+                                ) : null}
                             </div>
                         </div>
                     </div>
@@ -1040,8 +1137,8 @@ export const PlayerProfileContent = ({
                                 <div className={`${classes.castleCard} ${classes.worst}`}>
                                     <div className={classes.castleName}>Cup sample</div>
                                     <div className={classes.castleStats}>
-                                        {tournamentCastleSummary.mapCount} maps ·{' '}
-                                        {tournamentCastleSummary.rows.length} castles
+                                        {tournamentCastleSummary.mapCount} maps · {tournamentCastleSummary.rows.length}{' '}
+                                        castles
                                     </div>
                                 </div>
                             </div>

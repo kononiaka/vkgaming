@@ -8,6 +8,8 @@
         "@testing-library/jest-dom": "^5.16.5",
         "@testing-library/react": "^13.4.0",
         "@testing-library/user-event": "^13.5.0",
+        "baseline-browser-mapping": "^2.11.44",
+        "caniuse-lite": "^1.0.30001834",
         "chart.js": "^4.5.0",
         "chartjs-plugin-datalabels": "^2.2.0",
         "flag-icons": "^7.5.0",
@@ -32,13 +34,10 @@
         "eject": "react-scripts eject",
         "deploy": "npm run deploy:github-root",
         "deploy:github-root": "npm run build&&gh-pages -d build -r https://github.com/kononiaka/kononiaka.github.io.git -b main -f",
-        "deploy:retire-vkgaming": "node scripts/retire-vkgaming-path.js"
-    },
-    "eslintConfig": {
-        "extends": [
-            "react-app",
-            "react-app/jest"
-        ]
+        "deploy:retire-vkgaming": "node scripts/retire-vkgaming-path.js",
+        "format": "prettier --write \"src/**/*.{js,jsx,css,json}\" \"functions/**/*.js\" \".eslintrc.json\" \".prettierrc\"",
+        "format:check": "prettier --check \"src/**/*.{js,jsx,css,json}\" \"functions/**/*.js\" \".eslintrc.json\" \".prettierrc\"",
+        "postinstall": "patch-package"
     },
     "browserslist": {
         "production": [
@@ -71,6 +70,7 @@
         "gh-pages": "^5.0.0",
         "globals": "^15.11.0",
         "jest": "^27.5.1",
+        "patch-package": "^8.0.1",
         "prettier": "latest",
         "typescript": "^4.9.5"
     }

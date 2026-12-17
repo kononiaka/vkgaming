@@ -5,8 +5,7 @@ import classes from './Rules.module.css';
 const rules = [
     {
         title: 'Registration',
-        body:
-            'Sign in with Twitch or YouTube, set your profile nickname to match your in-game lobby name, and use one Konoplay account per person. Rosters and player lists may show a small icon for the platform you used to sign in (not your public stream links).'
+        body: 'Sign in with Twitch or YouTube, set your profile nickname to match your in-game lobby name, and use one Konoplay account per person. Rosters and player lists may show a small icon for the platform you used to sign in (not your public stream links).'
     },
     {
         title: 'Reporting results',
@@ -39,13 +38,11 @@ const rules = [
     },
     {
         title: 'Streams',
-        body:
-            'Streaming is encouraged. VOD links may be added to match reports in a future update. On platform-themed cups, streaming on the platform you signed in with is encouraged when you can.'
+        body: 'Streaming is encouraged. VOD links may be added to match reports in a future update. On platform-themed cups, streaming on the platform you signed in with is encouraged when you can.'
     },
     {
         title: 'Platform cups',
-        body:
-            'Some cups are advertised as Twitch vs YouTube (or one platform only). The tournament description is the source of truth. Register only if your Konoplay login platform matches the side you are playing for. Using a different provider or a second account to join the wrong side may lead to removal by the organizer. Side rules are enforced by organizers until automated checks exist on the site.'
+        body: 'Some cups are advertised as Twitch vs YouTube (or one platform only). The tournament description is the source of truth. Register only if your Konoplay login platform matches the side you are playing for. Using a different provider or a second account to join the wrong side may lead to removal by the organizer. Side rules are enforced by organizers until automated checks exist on the site.'
     },
     {
         title: 'Country flags',
@@ -65,8 +62,8 @@ const rules = [
         title: 'Privacy',
         body: (
             <>
-                See the full <Link to="/privacy">Privacy Policy</Link>. Contact the organizer via <Link to="/help">Help</Link>{' '}
-                to request account removal.
+                See the full <Link to="/privacy">Privacy Policy</Link>. Contact the organizer via{' '}
+                <Link to="/help">Help</Link> to request account removal.
             </>
         )
     }

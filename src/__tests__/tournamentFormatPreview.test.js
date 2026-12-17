@@ -1,7 +1,4 @@
-import {
-    buildTournamentFormatPreview,
-    getKnockoutRoundColumns
-} from '../utils/tournamentFormatPreview';
+import { buildTournamentFormatPreview, getKnockoutRoundColumns } from '../utils/tournamentFormatPreview';
 import { CHAMPIONS_LEAGUE_TWO_GROUP_TYPE } from '../components/tournaments/homm3/championsLeagueUtils';
 
 describe('tournamentFormatPreview', () => {

@@ -45,7 +45,7 @@ function marbleRng(seed, tick, marbleId, salt = 0) {
     return mulberry32((seed ^ tick ^ hashId(marbleId) ^ salt) >>> 0);
 }
 
-const combinePhysicsSeed = (drawSeed, visualSeed = 0) => ((drawSeed ^ (visualSeed >>> 0)) >>> 0);
+const combinePhysicsSeed = (drawSeed, visualSeed = 0) => (drawSeed ^ (visualSeed >>> 0)) >>> 0;
 
 export function markMarbleFinished(world, marble) {
     if (marble.finished) {
@@ -275,14 +275,18 @@ function resolveMarbleCollisions(marbles, seed, tick) {
  * @param {number} seed
  * @param {{ forceFinish?: boolean }} options
  */
-export function stepMarbleRaceWorld(world, tick, seed = combinePhysicsSeed(world.seed, world.visualSeed), options = {}) {
+export function stepMarbleRaceWorld(
+    world,
+    tick,
+    seed = combinePhysicsSeed(world.seed, world.visualSeed),
+    options = {}
+) {
     if (options.forceFinish) {
         forceFinishStep(world, seed, tick);
         return;
     }
 
-    const paddleX =
-        MARBLE_TRACK_WIDTH / 2 + Math.sin(tick * 0.045) * (MARBLE_TRACK_WIDTH / 2 - 40);
+    const paddleX = MARBLE_TRACK_WIDTH / 2 + Math.sin(tick * 0.045) * (MARBLE_TRACK_WIDTH / 2 - 40);
 
     for (const marble of world.marbles) {
         if (marble.finished) {

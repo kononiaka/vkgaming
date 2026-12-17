@@ -4,38 +4,7 @@ import { getAvatar, lookForUserId, fetchCastlesList, getPairProgress, savePairPr
 import { calculateAvailableCastlesFromBracket } from '../../../utils/tournamentBracketNavigation';
 import { getGamesPerMatch, normalizeGameType } from './swissUtils';
 import HotaMatchRegulations from './HotaMatchRegulations';
-
-const getMatchFormatLabel = (type) => {
-    const normalized = normalizeGameType(type);
-    if (normalized === 'bo-5') {
-        return 'BO5';
-    }
-    if (normalized === 'bo-3') {
-        return 'BO3';
-    }
-    if (normalized === 'bo-2') {
-        return 'BO2';
-    }
-    return 'BO1';
-};
-
-/** Hide a series game slot that isn't needed yet, or whose previous game isn't finished. */
-const isSeriesGameHidden = (game, idx, score1, score2, requiredWins, gameResults = []) => {
-    // Sequential: don't show Game N+1 until Game N has a winner
-    if (idx > 0) {
-        const previous = gameResults[idx - 1];
-        if (!previous?.winner) {
-            return true;
-        }
-    }
-
-    // Best-of padding: hide unused trailing games once the series is decided
-    return (
-        (!game.castle1 && !game.castle2 && !game.winner && Math.max(score1, score2) >= requiredWins) ||
-        idx >= Math.min(score1, score2) + requiredWins
-    );
-};
-// Import local castle images
+import { getMatchFormatLabel, isSeriesGameHidden } from './reportGameModalUtils';
 import castleImg from '../../../image/castles/castle.jpeg';
 import rampartImg from '../../../image/castles/rampart.jpeg';
 import towerImg from '../../../image/castles/tower.jpeg';
@@ -51,6 +20,21 @@ import kronverkImg from '../../../image/castles/kronverk.jpeg';
 import redFlagImg from '../../../image/flags/red.jpg';
 import blueFlagImg from '../../../image/flags/blue.jpg';
 import goldImg from '../../../image/gold-removebg.png';
+
+const HOTA_REPORT_CASTLES = [
+    'Castle-Замок',
+    'Rampart-Оплот',
+    'Tower-Башня',
+    'Inferno-Инферно',
+    'Necropolis-Некрополис',
+    'Dungeon-Подземелье',
+    'Stronghold-Цитадель',
+    'Fortress-Болото',
+    'Conflux-Сопряжение',
+    'Cove-Пиратская бухта',
+    'Factory-Фабрика',
+    'Kronverk-Кронверк'
+];
 
 const ReportGameModal = ({
     pair,
@@ -210,27 +194,13 @@ const ReportGameModal = ({
                 }))
             );
         }
-    }, [progressLoaded, pair.type]);
+    }, [progressLoaded, pair.type, initial]);
 
     const bestOf = getGamesPerMatch(normalizeGameType(pair.type));
     const requiredWins = Math.floor(bestOf / 2) + 1;
     const isSeriesMatch = bestOf > 1;
 
-    // Available castles - using database format with Russian names
-    const castles = [
-        'Castle-Замок',
-        'Rampart-Оплот',
-        'Tower-Башня',
-        'Inferno-Инферно',
-        'Necropolis-Некрополис',
-        'Dungeon-Подземелье',
-        'Stronghold-Цитадель',
-        'Fortress-Болото',
-        'Conflux-Сопряжение',
-        'Cove-Пиратская бухта',
-        'Factory-Фабрика',
-        'Kronverk-Кронверк'
-    ];
+    const castles = HOTA_REPORT_CASTLES;
 
     // Map castle names to imported images
     const getCastleImageUrl = (castleName) => {
@@ -427,7 +397,7 @@ const ReportGameModal = ({
                 }
             }
         }
-    }, [pair]);
+    }, [pair, bestOf, isSeriesMatch]);
 
     // Calculate available castles when playoffPairs changes
     React.useEffect(() => {
@@ -524,7 +494,7 @@ const ReportGameModal = ({
             }
         };
         fetchAndCalculate();
-    }, [playoffPairs, pair, strictCastlePick]);
+    }, [playoffPairs, pair, strictCastlePick, isSeriesMatch, castles]);
 
     // Reset castle marks when pair changes (new game opened)
     React.useEffect(() => {

@@ -1,11 +1,7 @@
 import { useContext, useEffect } from 'react';
 
 import AuthContext from '../../store/auth-context';
-import {
-    DEFAULT_PRODUCTION_SITE,
-    getTwitchRedirectUri,
-    getYouTubeRedirectUri
-} from '../../utils/appBasePath';
+import { DEFAULT_PRODUCTION_SITE, getTwitchRedirectUri, getYouTubeRedirectUri } from '../../utils/appBasePath';
 
 import classes from './AuthForm.module.css';
 
@@ -63,12 +59,7 @@ const AuthForm = () => {
         sessionStorage.setItem('youtube_oauth_state', state);
 
         const redirectUri = getYouTubeRedirectUri();
-        const scope = [
-            'openid',
-            'email',
-            'profile',
-            'https://www.googleapis.com/auth/youtube.readonly'
-        ].join(' ');
+        const scope = ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/youtube.readonly'].join(' ');
         const params = new URLSearchParams({
             client_id: YOUTUBE_OAUTH_CLIENT_ID,
             redirect_uri: redirectUri,

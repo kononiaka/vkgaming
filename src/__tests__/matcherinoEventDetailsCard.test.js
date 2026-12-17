@@ -30,9 +30,7 @@ describe('MatcherinoEventDetailsCard', () => {
             expect(screen.getByText('External Matcherino Event Overview')).toBeInTheDocument();
         });
         expect(screen.getByText('Winter Cup')).toBeInTheDocument();
-        expect(
-            screen.getByText(/Crowdfunding and payouts are managed externally on Matcherino/i)
-        ).toBeInTheDocument();
+        expect(screen.getByText(/Crowdfunding and payouts are managed externally on Matcherino/i)).toBeInTheDocument();
         expect(
             screen.getByText(/Players need a Matcherino account to receive prize payouts after the tournament/i)
         ).toBeInTheDocument();

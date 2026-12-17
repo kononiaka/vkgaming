@@ -221,6 +221,13 @@
     text-transform: uppercase;
 }
 
+.seasonPointsRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem 1rem;
+    margin-top: 0.35rem;
+}
+
 .seasonAssign select {
     min-width: 11rem;
     padding: 0.28rem 0.5rem;

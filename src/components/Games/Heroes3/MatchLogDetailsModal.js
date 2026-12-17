@@ -108,7 +108,10 @@ const MatchLogDetailsModal = ({ game, bracketContext = null, usersData = {}, onC
                                     {mapRow.restart1 || mapRow.restart2 ? (
                                         <p className={classes.mapMeta}>
                                             Restarts:{' '}
-                                            {[mapRow.restart1 && `P1 ${mapRow.restart1}`, mapRow.restart2 && `P2 ${mapRow.restart2}`]
+                                            {[
+                                                mapRow.restart1 && `P1 ${mapRow.restart1}`,
+                                                mapRow.restart2 && `P2 ${mapRow.restart2}`
+                                            ]
                                                 .filter(Boolean)
                                                 .join(' · ')}
                                         </p>

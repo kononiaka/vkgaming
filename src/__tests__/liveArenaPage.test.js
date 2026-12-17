@@ -93,9 +93,7 @@ describe('LiveArenaPage polish', () => {
             expect(screen.getByText('No Twitch broadcast detected')).toBeInTheDocument();
         });
 
-        expect(
-            screen.getByText(/Link your Twitch account via sign-in to enable Watch buttons/)
-        ).toBeInTheDocument();
+        expect(screen.getByText(/Link your Twitch account via sign-in to enable Watch buttons/)).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Cup bracket' })).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Match details' })).toBeInTheDocument();
     });

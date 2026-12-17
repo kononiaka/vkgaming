@@ -89,7 +89,9 @@ const DonationTargetPicker = ({ selectedIds, onSelectionChange, isLogged = false
         <section
             className={`${classes.panel} ${variant === 'sidebar' ? classes.panelSidebar : ''}`}
             aria-label="Choose cups to support"
-        >            <div className={classes.panelHeader}>
+        >
+            {' '}
+            <div className={classes.panelHeader}>
                 <div>
                     <h2 className={classes.title}>Choose cups to support</h2>
                     <p className={classes.subtitle}>90% of your donation is split equally among the selected cups.</p>
@@ -105,7 +107,6 @@ const DonationTargetPicker = ({ selectedIds, onSelectionChange, isLogged = false
                     </div>
                 ) : null}
             </div>
-
             {loading ? (
                 <p className={classes.loading}>Loading tournaments…</p>
             ) : entries.length === 0 ? (
@@ -157,7 +158,6 @@ const DonationTargetPicker = ({ selectedIds, onSelectionChange, isLogged = false
                     })}
                 </div>
             )}
-
             {!loading && entries.length > 0 && selectedIds.length === 0 ? (
                 <p className={classes.warning}>Select at least one cup before donating.</p>
             ) : null}

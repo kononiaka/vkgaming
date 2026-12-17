@@ -21,11 +21,7 @@ const HostPlansEntry = ({ variant = 'card' }) => {
                     </p>
                 )}
             </div>
-            <button
-                type="button"
-                className={classes.btn}
-                onClick={() => openHostPlanModal()}
-            >
+            <button type="button" className={classes.btn} onClick={() => openHostPlanModal()}>
                 {isCompact ? 'Open host plans' : 'Host plans / passes'}
             </button>
         </section>

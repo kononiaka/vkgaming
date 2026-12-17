@@ -2,18 +2,9 @@ const functions = require('firebase-functions');
 const admin = require('firebase-admin');
 const crypto = require('crypto');
 
-const {
-    getTelegramConfig,
-    getTelegramBotUsername,
-    isBotConfigured,
-    sendTelegramDirectMessage
-} = require('./telegram');
+const { getTelegramConfig, getTelegramBotUsername, isBotConfigured, sendTelegramDirectMessage } = require('./telegram');
 
-const {
-    linkTelegramAccount,
-    unlinkTelegramAccount,
-    buildLinkWelcomeMessage
-} = require('./telegramUserNotifications');
+const { linkTelegramAccount, unlinkTelegramAccount, buildLinkWelcomeMessage } = require('./telegramUserNotifications');
 
 const db = admin.database();
 const LINK_TOKEN_TTL_MS = 15 * 60 * 1000;

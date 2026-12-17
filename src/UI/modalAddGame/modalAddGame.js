@@ -79,8 +79,7 @@ function AddGameModal(props) {
             setTournaments(tournamentNames);
         };
         fetchData();
-        console.log('tournaments', tournaments);
-    }, []); // The empty array [] ensures this effect runs once when the component mounts
+    }, []);
 
     const handleOpponent1Change = (event) => {
         setOpponent1(event.target.value);
@@ -236,8 +235,7 @@ function AddGameModal(props) {
                         <>
                             <label htmlFor="tournamentId">Tournament Name:</label>
                             <select id="tournamentId" value={tournamentId} onChange={handleTournamentIdChange}>
-                                //TODO list tournament
-                                <option value="">Select a tournament</option> {/* Default empty option */}
+                                <option value="">Select a tournament</option>
                                 {tournaments.map((tournament) => (
                                     <option key={tournament.id} value={tournament.id}>
                                         {tournament.name}

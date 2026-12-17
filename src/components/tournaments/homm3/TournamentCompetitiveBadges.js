@@ -1,10 +1,9 @@
+import { bracketSideClaimedBounty, resolveBracketSideBoss } from '../../../utils/tournamentBounty';
 import {
-    bracketSideClaimedBounty,
-    getBossBountyLabel,
-    isBossParticipant,
-    resolveBracketSideBoss
-} from '../../../utils/tournamentBounty';
-import { formatDoublesRosterLine, getDoublesMemberNicknames, isDoublesTournament } from '../../../utils/tournamentDoubles';
+    formatDoublesRosterLine,
+    getDoublesMemberNicknames,
+    isDoublesTournament
+} from '../../../utils/tournamentDoubles';
 import classes from './TournamentCompetitiveBadges.module.css';
 
 export const BountyBossBadge = ({ label }) => (

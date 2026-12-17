@@ -139,8 +139,8 @@ const TournamentRegistrationModal = ({
                             ? 'Registering…'
                             : usesWaitlist
                               ? ratingEligibility?.kind === 'unranked'
-                                ? 'Join waitlist (unverified)'
-                                : 'Join waitlist'
+                                  ? 'Join waitlist (unverified)'
+                                  : 'Join waitlist'
                               : 'Register'}
                     </button>
                 </div>

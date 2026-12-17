@@ -44,8 +44,7 @@ export const isNamedTournamentParticipant = (player) => {
 
 /** Only confirmed (or legacy missing status) players seed brackets. */
 export const isConfirmedBracketParticipant = (player) =>
-    isNamedTournamentParticipant(player) &&
-    getEffectiveParticipantStatus(player) === PARTICIPANT_STATUS.CONFIRMED;
+    isNamedTournamentParticipant(player) && getEffectiveParticipantStatus(player) === PARTICIPANT_STATUS.CONFIRMED;
 
 export const getConfirmedBracketParticipants = (playersObj) => {
     const source = playersObj && typeof playersObj === 'object' ? playersObj : {};
@@ -54,20 +53,16 @@ export const getConfirmedBracketParticipants = (playersObj) => {
 
 export const getConfirmedBracketParticipantsObject = (playersObj) => {
     const source = playersObj && typeof playersObj === 'object' ? playersObj : {};
-    return Object.fromEntries(
-        Object.entries(source).filter(([, player]) => isConfirmedBracketParticipant(player))
-    );
+    return Object.fromEntries(Object.entries(source).filter(([, player]) => isConfirmedBracketParticipant(player)));
 };
 
-export const countConfirmedBracketParticipants = (playersObj) =>
-    getConfirmedBracketParticipants(playersObj).length;
+export const countConfirmedBracketParticipants = (playersObj) => getConfirmedBracketParticipants(playersObj).length;
 
 export const countPendingBracketParticipants = (playersObj) => {
     const source = playersObj && typeof playersObj === 'object' ? playersObj : {};
     return Object.values(source).filter(
         (player) =>
-            isNamedTournamentParticipant(player) &&
-            getEffectiveParticipantStatus(player) === PARTICIPANT_STATUS.PENDING
+            isNamedTournamentParticipant(player) && getEffectiveParticipantStatus(player) === PARTICIPANT_STATUS.PENDING
     ).length;
 };
 

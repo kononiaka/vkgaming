@@ -13,20 +13,13 @@ import { resolveAuthProvider } from '../../../../utils/authProvider';
 import classes from './PlayerBracket.module.css';
 import { getTournamentEntryStars } from '../../../../utils/playerStars';
 import { getGamesPerMatch, normalizeGameType } from '../swissUtils';
-import {
-    BracketCompetitiveBadges,
-    BountyPortraitMarker,
-    DoublesMembersLine
-} from '../TournamentCompetitiveBadges';
+import { BracketCompetitiveBadges, BountyPortraitMarker, DoublesMembersLine } from '../TournamentCompetitiveBadges';
 import {
     findParticipantByBracketName,
     formatBountyKickoffTooltip,
     isBossParticipant
 } from '../../../../utils/tournamentBounty';
-import {
-    getDoublesPrimaryNickname,
-    isDoublesTournament
-} from '../../../../utils/tournamentDoubles';
+import { getDoublesPrimaryNickname, isDoublesTournament } from '../../../../utils/tournamentDoubles';
 
 // Import local castle images
 import castleImg from '../../../../image/castles/castle.jpeg';
@@ -47,7 +40,6 @@ export const PlayerBracket = (props) => {
         pair,
         team,
         pairIndex,
-        hasTruthyPlayers,
         stageIndex,
         setPlayoffPairs: _setPlayoffPairs,
         handleCastleChange: _handleCastleChange,
@@ -113,13 +105,9 @@ export const PlayerBracket = (props) => {
     const detailedPanelRef = useRef(null);
 
     const rosterEntry =
-        playersObj && teamPlayer && teamPlayer !== 'TBD'
-            ? findParticipantByBracketName(playersObj, teamPlayer)
-            : null;
+        playersObj && teamPlayer && teamPlayer !== 'TBD' ? findParticipantByBracketName(playersObj, teamPlayer) : null;
     const lookupNickname =
-        rosterEntry && isDoublesTournament(featureTournament)
-            ? getDoublesPrimaryNickname(rosterEntry)
-            : teamPlayer;
+        rosterEntry && isDoublesTournament(featureTournament) ? getDoublesPrimaryNickname(rosterEntry) : teamPlayer;
 
     // Fetch player avatar and userId
     useEffect(() => {

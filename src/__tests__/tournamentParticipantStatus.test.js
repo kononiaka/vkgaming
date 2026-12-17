@@ -31,7 +31,10 @@ describe('tournamentParticipantStatus', () => {
     test('free cups and privileged registrations stay confirmed', () => {
         expect(resolveInitialParticipantStatus({})).toBe(PARTICIPANT_STATUS.CONFIRMED);
         expect(
-            resolveInitialParticipantStatus({ matcherinoUrl: 'https://matcherino.com/t/x' }, { privilegedRegistration: true })
+            resolveInitialParticipantStatus(
+                { matcherinoUrl: 'https://matcherino.com/t/x' },
+                { privilegedRegistration: true }
+            )
         ).toBe(PARTICIPANT_STATUS.CONFIRMED);
     });
 

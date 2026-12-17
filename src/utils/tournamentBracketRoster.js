@@ -17,11 +17,9 @@ import {
 } from './tournamentParticipantStatus';
 
 /** Player list used when generating brackets or starting schedule tournaments. */
-export const getBracketGenerationPlayerList = (playersObj) =>
-    getConfirmedBracketParticipants(playersObj);
+export const getBracketGenerationPlayerList = (playersObj) => getConfirmedBracketParticipants(playersObj);
 
-const pendingSuffix = (pendingCount) =>
-    pendingCount > 0 ? ` (${pendingCount} still on the waitlist)` : '';
+const pendingSuffix = (pendingCount) => (pendingCount > 0 ? ` (${pendingCount} still on the waitlist)` : '');
 
 export const validateBracketStartRoster = (tournamentData, playersObj) => {
     const type = tournamentData?.type;

@@ -36,7 +36,7 @@ const Layout = (props) => {
             return;
         }
         showSetAddTournament(true);
-    }, [authCtx.setNotificationShown, authCtx.userNickName]);
+    }, [authCtx]);
 
     const openHostPlanModal = useCallback((options) => {
         setHostPlanModalState({
@@ -56,14 +56,9 @@ const Layout = (props) => {
         [openHostPlanModal]
     );
 
-    const hostPlanModalContextValue = useMemo(
-        () => ({ openHostPlanModal }),
-        [openHostPlanModal]
-    );
+    const hostPlanModalContextValue = useMemo(() => ({ openHostPlanModal }), [openHostPlanModal]);
 
-    const addTournamentHint = authCtx.isAdmin
-        ? 'Create a new tournament (admin)'
-        : 'Create a tournament';
+    const addTournamentHint = authCtx.isAdmin ? 'Create a new tournament (admin)' : 'Create a tournament';
 
     const addTournamentValue = useMemo(
         () => ({
@@ -82,52 +77,56 @@ const Layout = (props) => {
         <AddGameContext.Provider value={addGameValue}>
             <AddTournamentContext.Provider value={addTournamentValue}>
                 <HostPlanModalContext.Provider value={hostPlanModalContextValue}>
-                <Fragment>
-                    <div className={classes.siteChrome}>
-                        <MainHeader />
-                        <DonatorsBar />
-                    </div>
-                    <main className={classes.mainContent}>{props.children}</main>
-                    <footer className={classes.siteFooter}>
-                        <span className={classes.footerLine}>
-                            Konoplay does not process payments or hold prize funds — cups use external Matcherino
-                            bounties; optional creator tips use{' '}
-                            <Link to="/support">Support</Link> links (Buy Me a Coffee &amp; Donation Alerts).
-                        </span>
-                        <span className={classes.footerLine}>
-                            <Link to="/terms">Terms</Link>
-                            {' · '}
-                            <Link to="/privacy">Privacy</Link>
-                            {' · '}
-                            <Link to="/help">Help</Link>
-                            {' · '}
-                            <a href="mailto:kononiaka.vladimir@gmail.com">Organizer</a>
-                            {' · '}
-                            Site by{' '}
-                            <a href="https://www.facebook.com/groups/grafwebstudio" target="_blank" rel="noreferrer">
-                                Graf Studio
-                            </a>
-                        </span>
-                    </footer>
+                    <Fragment>
+                        <div className={classes.siteChrome}>
+                            <MainHeader />
+                            <DonatorsBar />
+                        </div>
+                        <main className={classes.mainContent}>{props.children}</main>
+                        <footer className={classes.siteFooter}>
+                            <span className={classes.footerLine}>
+                                Konoplay does not process payments or hold prize funds — cups use external Matcherino
+                                bounties; optional creator tips use <Link to="/support">Support</Link> links (Buy Me a
+                                Coffee &amp; Donation Alerts).
+                            </span>
+                            <span className={classes.footerLine}>
+                                <Link to="/terms">Terms</Link>
+                                {' · '}
+                                <Link to="/privacy">Privacy</Link>
+                                {' · '}
+                                <Link to="/help">Help</Link>
+                                {' · '}
+                                <a href="mailto:kononiaka.vladimir@gmail.com">Organizer</a>
+                                {' · '}
+                                Site by{' '}
+                                <a
+                                    href="https://www.facebook.com/groups/grafwebstudio"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    Graf Studio
+                                </a>
+                            </span>
+                        </footer>
 
-                    {showAddGame && <ModalAddGame onClose={handleModalClose} addGame />}
-                    {showAddTournament && (
-                        <ModalAddTournament
-                            onClose={handleModalClose}
-                            addTournament
-                            onOpenUpgradeModal={handleOpenHostUpgradeModal}
-                        />
-                    )}
+                        {showAddGame && <ModalAddGame onClose={handleModalClose} addGame />}
+                        {showAddTournament && (
+                            <ModalAddTournament
+                                onClose={handleModalClose}
+                                addTournament
+                                onOpenUpgradeModal={handleOpenHostUpgradeModal}
+                            />
+                        )}
 
-                    {hostPlanModalState.open ? (
-                        <HostPlanModal
-                            onClose={handleCloseHostPlanModal}
-                            highlightTier={hostPlanModalState.highlightTier}
-                        />
-                    ) : null}
+                        {hostPlanModalState.open ? (
+                            <HostPlanModal
+                                onClose={handleCloseHostPlanModal}
+                                highlightTier={hostPlanModalState.highlightTier}
+                            />
+                        ) : null}
 
-                    <Notification />
-                </Fragment>
+                        <Notification />
+                    </Fragment>
                 </HostPlanModalContext.Provider>
             </AddTournamentContext.Provider>
         </AddGameContext.Provider>

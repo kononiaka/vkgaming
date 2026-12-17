@@ -5,8 +5,7 @@ export const TEAM_FORMAT_2V2 = '2v2';
 
 export const normalizeTeamFormat = (raw) => (raw === TEAM_FORMAT_2V2 ? TEAM_FORMAT_2V2 : TEAM_FORMAT_1V1);
 
-export const isDoublesTournament = (tournament) =>
-    normalizeTeamFormat(tournament?.teamFormat) === TEAM_FORMAT_2V2;
+export const isDoublesTournament = (tournament) => normalizeTeamFormat(tournament?.teamFormat) === TEAM_FORMAT_2V2;
 
 export const getDoublesBracketLabel = (player) => {
     if (!player) {

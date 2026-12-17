@@ -188,7 +188,7 @@ const Videos = () => {
 
     useEffect(() => {
         fetchVideos();
-    }, []);
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps -- load YouTube feed once on mount
 
     useEffect(() => {
         window.localStorage.setItem(HIDDEN_VIDEOS_STORAGE_KEY, JSON.stringify(hiddenVideoIds));

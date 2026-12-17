@@ -17,7 +17,6 @@ import {
     DRAW_MODES,
     createIdleDrawState,
     getLiveDrawParticipants,
-    liveDrawRosterKey,
     pairsFromPartialReveal,
     resolveDrawMode,
     buildKickoffPairsFromSeedOrder
@@ -60,8 +59,8 @@ const LiveDrawCeremony = ({
     const onStartTournamentRef = useRef(onStartTournament);
 
     const drawMode = useMemo(() => resolveDrawMode(tournament), [tournament]);
-    const rosterDrawKey = useMemo(() => liveDrawRosterKey(players), [players]);
-    const participants = useMemo(() => getLiveDrawParticipants(players), [rosterDrawKey]);
+    const participants = useMemo(() => getLiveDrawParticipants(players), [players]);
+    const participantIds = useMemo(() => participants.map((p) => p.id), [participants]);
     const playersById = useMemo(() => {
         const map = {};
         participants.forEach((entry) => {
@@ -91,7 +90,7 @@ const LiveDrawCeremony = ({
 
     useEffect(() => {
         lastRevealToastCountRef.current = drawState?.revealedCount ?? 0;
-    }, [drawSessionKey]);
+    }, [drawSessionKey]); // eslint-disable-line react-hooks/exhaustive-deps -- sync ref only on session change
 
     useEffect(() => {
         const count = drawState?.revealedCount || 0;
@@ -122,7 +121,7 @@ const LiveDrawCeremony = ({
             revealPopupTimerRef.current = null;
             setRevealPopup(null);
         }, REVEAL_POPUP_MS);
-    }, [drawState?.revealedCount, drawState?.status, drawSessionKey]);
+    }, [drawState?.revealedCount, drawState?.seedOrder, drawState?.status, drawSessionKey]);
 
     useEffect(
         () => () => {
@@ -162,12 +161,7 @@ const LiveDrawCeremony = ({
         if (!drawState?.seedOrder?.length || !templatePairs.length) {
             return templatePairs;
         }
-        return pairsFromPartialReveal(
-            templatePairs,
-            drawState.seedOrder,
-            playersById,
-            drawState.revealedCount || 0
-        );
+        return pairsFromPartialReveal(templatePairs, drawState.seedOrder, playersById, drawState.revealedCount || 0);
     }, [drawState, templatePairs, playersById]);
 
     const applyDrawState = useCallback(
@@ -243,7 +237,7 @@ const LiveDrawCeremony = ({
                     }
                 }
             });
-    }, [applyDrawState, finishDraw, tournamentId]);
+    }, [applyDrawState, tournamentId]);
 
     const scheduleRevealCount = useCallback(
         (targetCount) => {
@@ -446,13 +440,10 @@ const LiveDrawCeremony = ({
     }, [applyDrawState, drawMode, drawRunsLocalOnly, isHost, tournamentId]);
 
     if (presentationMode === 'champions-league') {
-        return (
-            <SpinningWheel players={players} onStartTournament={onStartTournament} mode="champions-league" />
-        );
+        return <SpinningWheel players={players} onStartTournament={onStartTournament} mode="champions-league" />;
     }
 
     const status = drawState?.status || 'idle';
-    const participantIds = useMemo(() => participants.map((p) => p.id), [participants]);
     const seedOrderLength = drawState?.seedOrder?.length || 0;
     const allRevealed =
         seedOrderLength > 0 && (drawState?.revealedCount || 0) >= seedOrderLength && status === 'drawing';
@@ -495,7 +486,11 @@ const LiveDrawCeremony = ({
                             </button>
                         ) : null}
                         {allRevealed ? (
-                            <button type="button" className={classes.primaryBtn} onClick={handleStartTournamentFromDraw}>
+                            <button
+                                type="button"
+                                className={classes.primaryBtn}
+                                onClick={handleStartTournamentFromDraw}
+                            >
                                 Start tournament
                             </button>
                         ) : null}
@@ -515,42 +510,45 @@ const LiveDrawCeremony = ({
                         <LiveDrawRevealPopup key={revealPopup.key} name={revealPopup.name} stars={revealPopup.stars} />
                     ) : null}
                     <div className={classes.layout}>
-                    <div className={classes.stagePanel}>
-                        {status === 'drawing' && drawMode === DRAW_MODES.MARBLES ? (
-                            <LiveMarbleRaceStage
-                                seed={drawState.seed}
-                                seedOrder={drawState.seedOrder || []}
-                                participantIds={participantIds}
-                                revealedCount={drawState.revealedCount || 0}
-                                playersById={playersById}
-                                onFinishIndex={isHost ? handleMarbleReveal : undefined}
-                                pauseRace={allRevealed}
-                            />
-                        ) : null}
-                        {status === 'drawing' && drawMode === DRAW_MODES.WHEEL ? (
-                            <LiveWheelDrawStage
-                                seed={drawState.seed}
-                                seedOrder={drawState.seedOrder || []}
-                                revealedCount={drawState.revealedCount || 0}
-                                playersById={playersById}
-                                isHost={isHost}
-                                autoDraw={autoDraw}
-                                spinDurationSec={spinDurationSec}
-                                onRevealNext={handleRevealNext}
-                            />
-                        ) : null}
-                        {allRevealed ? (
-                            <p className={classes.subtitle}>
-                                Bracket order is set — the last player was placed automatically. Start the tournament
-                                when you are ready
-                                {drawMode === DRAW_MODES.MARBLES ? ', or re-run the draw for a new race' : ', or re-run the draw'}.
-                            </p>
-                        ) : null}
-                        {status === 'completed' ? (
-                            <p className={classes.subtitle}>Draw complete — bracket is live.</p>
-                        ) : null}
-                    </div>
-                    <LiveDrawBracketPreview pairs={previewPairs} starsByName={starsByName} />
+                        <div className={classes.stagePanel}>
+                            {status === 'drawing' && drawMode === DRAW_MODES.MARBLES ? (
+                                <LiveMarbleRaceStage
+                                    seed={drawState.seed}
+                                    seedOrder={drawState.seedOrder || []}
+                                    participantIds={participantIds}
+                                    revealedCount={drawState.revealedCount || 0}
+                                    playersById={playersById}
+                                    onFinishIndex={isHost ? handleMarbleReveal : undefined}
+                                    pauseRace={allRevealed}
+                                />
+                            ) : null}
+                            {status === 'drawing' && drawMode === DRAW_MODES.WHEEL ? (
+                                <LiveWheelDrawStage
+                                    seed={drawState.seed}
+                                    seedOrder={drawState.seedOrder || []}
+                                    revealedCount={drawState.revealedCount || 0}
+                                    playersById={playersById}
+                                    isHost={isHost}
+                                    autoDraw={autoDraw}
+                                    spinDurationSec={spinDurationSec}
+                                    onRevealNext={handleRevealNext}
+                                />
+                            ) : null}
+                            {allRevealed ? (
+                                <p className={classes.subtitle}>
+                                    Bracket order is set — the last player was placed automatically. Start the
+                                    tournament when you are ready
+                                    {drawMode === DRAW_MODES.MARBLES
+                                        ? ', or re-run the draw for a new race'
+                                        : ', or re-run the draw'}
+                                    .
+                                </p>
+                            ) : null}
+                            {status === 'completed' ? (
+                                <p className={classes.subtitle}>Draw complete — bracket is live.</p>
+                            ) : null}
+                        </div>
+                        <LiveDrawBracketPreview pairs={previewPairs} starsByName={starsByName} />
                     </div>
                 </div>
             )}

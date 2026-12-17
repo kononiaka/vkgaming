@@ -153,7 +153,9 @@ export const collectMatchLogTemplateStrings = (game) => {
 };
 
 export const matchLogIncludesTemplate = (game, templateQuery) => {
-    const query = String(templateQuery || '').trim().toLowerCase();
+    const query = String(templateQuery || '')
+        .trim()
+        .toLowerCase();
     if (!query) {
         return true;
     }
@@ -286,8 +288,7 @@ export const buildMatchLogExpandedMaps = (game) => {
                 isNested ? mapGame.restart2_111 : source.restart2_111,
                 isNested ? mapGame.restart2_112 : source.restart2_112
             ),
-            mapWinner:
-                (isNested ? mapGame.gameWinner || mapGame.winner : null) || game.winner || ''
+            mapWinner: (isNested ? mapGame.gameWinner || mapGame.winner : null) || game.winner || ''
         };
     };
 
@@ -313,11 +314,7 @@ export const buildMatchLogRowTags = (game) => {
     const maps = Array.isArray(game.games) ? game.games : [];
     const hasGold = maps.some((mapGame) => mapGame.gold1 != null || mapGame.gold2 != null);
     const hasRestarts = maps.some(
-        (mapGame) =>
-            mapGame.restart1_111 ||
-            mapGame.restart1_112 ||
-            mapGame.restart2_111 ||
-            mapGame.restart2_112
+        (mapGame) => mapGame.restart1_111 || mapGame.restart1_112 || mapGame.restart2_111 || mapGame.restart2_112
     );
 
     if (maps.length > 1) {

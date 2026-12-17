@@ -26,8 +26,7 @@ export const hotaWinProbNameCandidates = (name) => {
     return candidates;
 };
 
-export const canFetchHotaWinProb = (team1, team2) =>
-    !isPlaceholder(team1) && !isPlaceholder(team2) && team1 !== team2;
+export const canFetchHotaWinProb = (team1, team2) => !isPlaceholder(team1) && !isPlaceholder(team2) && team1 !== team2;
 
 export const formatHotaWinProbPercents = (winprob) => {
     const pA = Number(winprob?.p_a);

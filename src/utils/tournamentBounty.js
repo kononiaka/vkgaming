@@ -10,9 +10,7 @@ export const findParticipantByBracketName = (playersObj, bracketName) => {
         return null;
     }
     const players = playersObj && typeof playersObj === 'object' ? playersObj : {};
-    return (
-        Object.values(players).find((player) => player && String(player.name || '').trim() === target) || null
-    );
+    return Object.values(players).find((player) => player && String(player.name || '').trim() === target) || null;
 };
 
 export const isBossParticipant = (player) => Boolean(player?.isBossTarget || player?.bossTarget);
@@ -92,11 +90,7 @@ export const applyBountyClaimOnMatchFinish = (tournament, pair, playersObj) => {
     }
 
     const winnerEntry = findParticipantByBracketName(playersObj, winnerName);
-    const bountyClaimedBy =
-        winnerEntry?.siteUserId ||
-        winnerEntry?.registeredUid ||
-        winnerEntry?.name ||
-        winnerName;
+    const bountyClaimedBy = winnerEntry?.siteUserId || winnerEntry?.registeredUid || winnerEntry?.name || winnerName;
 
     return {
         bountyClaimed: true,

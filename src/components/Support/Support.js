@@ -117,12 +117,7 @@ const Support = () => {
                         <h2 className={classes.sectionTitle}>Other</h2>
                         <p className={classes.sectionNote}>Direct transfer via MonoBank (personal support).</p>
                         <div className={classes.actionRow}>
-                            <a
-                                href={MONOBANK_URL}
-                                target="_blank"
-                                rel="noreferrer"
-                                className={classes.secondaryBtn}
-                            >
+                            <a href={MONOBANK_URL} target="_blank" rel="noreferrer" className={classes.secondaryBtn}>
                                 Donate via MonoBank
                             </a>
                         </div>

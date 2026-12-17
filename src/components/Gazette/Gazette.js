@@ -118,7 +118,11 @@ const GazettePlayer = ({ name, stars, color, avatar, align }) => {
             {avatar ? (
                 <img src={avatar} alt="" className={classes.matchAvatarImg} />
             ) : (
-                <span>{String(name || '?').charAt(0).toUpperCase()}</span>
+                <span>
+                    {String(name || '?')
+                        .charAt(0)
+                        .toUpperCase()}
+                </span>
             )}
         </div>
     );
@@ -157,11 +161,7 @@ const GazettePlayer = ({ name, stars, color, avatar, align }) => {
         </div>
     );
 
-    return (
-        <div className={`${classes.matchPlayer} ${align === 'end' ? classes.matchPlayerEnd : ''}`}>
-            {pill}
-        </div>
-    );
+    return <div className={`${classes.matchPlayer} ${align === 'end' ? classes.matchPlayerEnd : ''}`}>{pill}</div>;
 };
 
 const GazetteArt = ({ issue, fallbackSrc }) => {
@@ -308,8 +308,8 @@ const Gazette = ({ variant = 'home' }) => {
         ? selectedArchive
         : isPage && isAdmin
           ? draftMatchesTopic
-            ? draft
-            : topicPreview || draft || publicIssue
+              ? draft
+              : topicPreview || draft || publicIssue
           : frontPage || publicIssue;
     const viewing = resolveGazetteIssue(stored, facts);
     const topics = recentGazetteEvents(facts?.events).slice(0, TOPIC_LIMIT);
@@ -546,12 +546,15 @@ const Gazette = ({ variant = 'home' }) => {
     const artSrc = ART_SRC[viewing?.artKey] || konoplayCrest;
     const sectionLabel = gazetteSectionLabel(viewing?.story);
     const headlineKicker =
-        viewing && !editingPaper
-            ? gazetteHeadlineKicker(viewing.story, findGazetteEvent(facts, viewing.eventId))
-            : '';
+        viewing && !editingPaper ? gazetteHeadlineKicker(viewing.story, findGazetteEvent(facts, viewing.eventId)) : '';
     const newsMessage = viewingArchive
         ? 'This is a past issue. Choose On the stands to see what’s published, or pick a topic below to return to the desk.'
-        : isPage && isAdmin && selectedEventId && !draftMatchesTopic && topicPreview?.story && topicPreview.story !== 'idle'
+        : isPage &&
+            isAdmin &&
+            selectedEventId &&
+            !draftMatchesTopic &&
+            topicPreview?.story &&
+            topicPreview.story !== 'idle'
           ? 'This is a preview of the selected topic. Generate this story to make it the draft.'
           : draft && newsCount
             ? 'Draft ready. Publish to put it on the stands.'
@@ -589,9 +592,7 @@ const Gazette = ({ variant = 'home' }) => {
                                 </label>
                             ) : (
                                 <>
-                                    {headlineKicker ? (
-                                        <p className={classes.headlineKicker}>{headlineKicker}</p>
-                                    ) : null}
+                                    {headlineKicker ? <p className={classes.headlineKicker}>{headlineKicker}</p> : null}
                                     <h2 className={classes.headline}>{viewing.headline}</h2>
                                 </>
                             )}
@@ -627,7 +628,7 @@ const Gazette = ({ variant = 'home' }) => {
                     )}
                 </article>
             </div>
-            {!isPage && ((frontPage || publicIssue) || (isAdmin && newsCount)) ? (
+            {!isPage && (frontPage || publicIssue || (isAdmin && newsCount)) ? (
                 <div className={classes.footerStrip}>
                     {!isPage && (frontPage || publicIssue) ? (
                         <p className={classes.archiveHomeLink}>
@@ -655,11 +656,11 @@ const Gazette = ({ variant = 'home' }) => {
                             const issueKey = issue.id || `issue-${index}`;
                             const isCurrent = Boolean(
                                 published &&
-                                    (issue.id === published.id ||
-                                        (issue.id === 'current' && !published.id) ||
-                                        (issue.eventId &&
-                                            issue.eventId === published.eventId &&
-                                            issue.publishedAt === published.publishedAt))
+                                (issue.id === published.id ||
+                                    (issue.id === 'current' && !published.id) ||
+                                    (issue.eventId &&
+                                        issue.eventId === published.eventId &&
+                                        issue.publishedAt === published.publishedAt))
                             );
                             const href =
                                 isCurrent || !issue.id || issue.id === 'current'

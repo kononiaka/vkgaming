@@ -1,10 +1,6 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import AuthContext from '../store/auth-context';
-import {
-    DEMO_VIEW_MODE_STORAGE_KEY,
-    DEMO_VIEW_MODES,
-    readStoredDemoViewMode
-} from '../utils/tournamentDemo';
+import { DEMO_VIEW_MODE_STORAGE_KEY, DEMO_VIEW_MODES, readStoredDemoViewMode } from '../utils/tournamentDemo';
 
 const DemoViewModeContext = createContext({
     mode: DEMO_VIEW_MODES.LIVE,
@@ -18,8 +14,7 @@ export const DemoViewModeProvider = ({ children }) => {
     const [mode, setModeState] = useState(() => readStoredDemoViewMode());
 
     const setDemoViewMode = useCallback((nextMode) => {
-        const resolved =
-            nextMode === DEMO_VIEW_MODES.DEMO ? DEMO_VIEW_MODES.DEMO : DEMO_VIEW_MODES.LIVE;
+        const resolved = nextMode === DEMO_VIEW_MODES.DEMO ? DEMO_VIEW_MODES.DEMO : DEMO_VIEW_MODES.LIVE;
         setModeState(resolved);
         try {
             window.localStorage.setItem(DEMO_VIEW_MODE_STORAGE_KEY, resolved);

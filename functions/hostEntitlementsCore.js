@@ -97,8 +97,7 @@ async function decrementPassField(db, uid, passKey) {
 }
 
 function entitlementConfigFromTournament(tournament) {
-    const matcherino =
-        typeof tournament?.matcherinoUrl === 'string' ? tournament.matcherinoUrl.trim() : '';
+    const matcherino = typeof tournament?.matcherinoUrl === 'string' ? tournament.matcherinoUrl.trim() : '';
     const waitlistMode = tournament?.requireHostConfirmation === true || matcherino.length > 0;
 
     return normalizeTournamentEntitlementConfig({
@@ -174,9 +173,7 @@ async function consumeHostEntitlementsForCreate(db, uid, tournament, isAdmin = f
     }
 
     const consumptionSource =
-        consumeField === 'standard_10'
-            ? HOST_PLAN_TIER_IDS.STANDARD_10
-            : HOST_PLAN_TIER_IDS.ALL_ACCESS_20;
+        consumeField === 'standard_10' ? HOST_PLAN_TIER_IDS.STANDARD_10 : HOST_PLAN_TIER_IDS.ALL_ACCESS_20;
 
     return { ok: true, hostPlanTier: consumptionSource, passConsumed: consumeField };
 }

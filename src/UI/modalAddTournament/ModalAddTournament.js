@@ -37,6 +37,9 @@ import { getFirebaseUid } from '../../api/authFetch';
 import { normalizeMatcherinoUrl } from '../../utils/matcherino';
 import { DRAW_MODES, createIdleDrawState } from '../../utils/liveDraw';
 import { addCreatorToTournament } from '../../api/tournamentRegistration';
+import { createSeason, fetchSeasons } from '../../api/seasons';
+import { nextAvailableSeasonId, suggestSeasonName } from '../../utils/seasonData';
+import { SEASON_POINTS_PRESETS } from '../../utils/seasonCupPoints';
 import {
     CS_SWISS_SIZES,
     isCsSwissSize,
@@ -56,10 +59,7 @@ import { fromDatetimeLocalValue } from '../../components/tournaments/homm3/match
 import TournamentFormatPreview from './TournamentFormatPreview';
 import { normalizeTournamentMinRating } from '../../utils/tournamentMinRating';
 import { useHostPlanModal } from '../../context/host-plan-modal-context';
-import {
-    createHomm3TournamentViaFunction,
-    shouldUseServerTournamentCreate
-} from '../../api/createHomm3Tournament';
+import { createHomm3TournamentViaFunction, shouldUseServerTournamentCreate } from '../../api/createHomm3Tournament';
 import { PLATFORM_CUP_MODES, PLATFORM_CUP_MODE_LABELS } from '../../utils/platformCup';
 import { HOTA_TEMPLATE_PRESET_IDS } from '../../constants/hotaPresets';
 import {
@@ -104,6 +104,8 @@ const getDefaultTournamentDate = () => {
     return `${year}-${month}-${day}T${hours}:${roundedMinutes}`;
 };
 
+const ADD_NEW_SEASON_VALUE = '__add_new_season__';
+
 const Bracket = (props) => {
     const [isSaving, setIsSaving] = useState(false);
     const [date, setDate] = useState(getDefaultTournamentDate);
@@ -112,6 +114,14 @@ const Bracket = (props) => {
     const [tournamentType, setTournamentType] = useState('kick-off');
     const [isPublicTournament, setIsPublicTournament] = useState(true);
     const [isDemoCup, setIsDemoCup] = useState(false);
+    const [seasonOptions, setSeasonOptions] = useState([]);
+    const [seasonId, setSeasonId] = useState('');
+    const [awardsSeasonPoints, setAwardsSeasonPoints] = useState(true);
+    const [seasonPointsPreset, setSeasonPointsPreset] = useState(SEASON_POINTS_PRESETS.FAST_CUP_STANDARD);
+    const [addingNewSeason, setAddingNewSeason] = useState(false);
+    const [newSeasonName, setNewSeasonName] = useState('');
+    const [newSeasonSaving, setNewSeasonSaving] = useState(false);
+    const [newSeasonError, setNewSeasonError] = useState('');
     const [loserBracket, setLoserBracket] = useState(false);
     const [drawSeedingMode, setDrawSeedingMode] = useState(DRAW_MODES.WHEEL);
     const [strictCastlePick, setStrictCastlePick] = useState(false);
@@ -181,8 +191,7 @@ const Bracket = (props) => {
         loserBracket && maxPlayers !== '' && Number.isFinite(parsedMaxPlayers) && !isDoubleElimSize(parsedMaxPlayers);
     const parsedMinRatingInput = minRating.trim() === '' ? null : Number(minRating);
     const minRatingInvalid =
-        minRating.trim() !== '' &&
-        (!Number.isFinite(parsedMinRatingInput) || parsedMinRatingInput < 0);
+        minRating.trim() !== '' && (!Number.isFinite(parsedMinRatingInput) || parsedMinRatingInput < 0);
 
     const tournamentTypeOptions = [
         { value: 'kick-off', label: 'Kick-off', baselineTier: getBaselineTierForTournamentType('kick-off') },
@@ -268,10 +277,7 @@ const Bracket = (props) => {
         ]
     );
 
-    const requiredPlanTier = useMemo(
-        () => getRequiredTierForTournamentConfig(entitlementConfig),
-        [entitlementConfig]
-    );
+    const requiredPlanTier = useMemo(() => getRequiredTierForTournamentConfig(entitlementConfig), [entitlementConfig]);
 
     /** Tier badges for Basics only — exclude HotA rules and other advanced toggles. */
     const maxPlayersBadgeTier = useMemo(
@@ -286,25 +292,13 @@ const Bracket = (props) => {
                     minRating: null
                 })
             ),
-        [
-            previewMaxPlayers,
-            parsedMaxPlayers,
-            tournamentType,
-            trimmedMatcherinoUrl,
-            isKickOff,
-            loserBracket
-        ]
+        [previewMaxPlayers, parsedMaxPlayers, tournamentType, trimmedMatcherinoUrl, isKickOff, loserBracket]
     );
 
     const tournamentTypeBadgeTier = getBaselineTierForTournamentType(tournamentType);
 
     const creationEntitlement = useMemo(
-        () =>
-            getTournamentCreationEntitlementState(
-                hostEntitlements,
-                entitlementConfig,
-                authCtx.isAdmin === true
-            ),
+        () => getTournamentCreationEntitlementState(hostEntitlements, entitlementConfig, authCtx.isAdmin === true),
         [hostEntitlements, entitlementConfig, authCtx.isAdmin]
     );
 
@@ -334,6 +328,75 @@ const Bracket = (props) => {
         reloadEntitlements();
     }, [reloadEntitlements]);
 
+    useEffect(() => {
+        let cancelled = false;
+        fetchSeasons()
+            .then((seasons) => {
+                if (cancelled) {
+                    return;
+                }
+                setSeasonOptions(seasons);
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setSeasonOptions([]);
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    useEffect(() => {
+        if (isDemoCup) {
+            setAwardsSeasonPoints(false);
+        }
+    }, [isDemoCup]);
+
+    const seasonSelectValue = addingNewSeason ? ADD_NEW_SEASON_VALUE : seasonId;
+
+    const handleSeasonSelectChange = (value) => {
+        setNewSeasonError('');
+        if (value === ADD_NEW_SEASON_VALUE) {
+            const nextId = nextAvailableSeasonId(seasonOptions.map((season) => season.id));
+            setAddingNewSeason(true);
+            setSeasonId('');
+            setNewSeasonName(suggestSeasonName(nextId));
+            return;
+        }
+        setAddingNewSeason(false);
+        setSeasonId(value);
+    };
+
+    const handleCreateNewSeason = async (event) => {
+        event.preventDefault();
+        const name = newSeasonName.trim();
+        if (!name) {
+            setNewSeasonError('Season name is required.');
+            return;
+        }
+        const nextId = nextAvailableSeasonId(seasonOptions.map((season) => season.id));
+        setNewSeasonSaving(true);
+        setNewSeasonError('');
+        try {
+            const created = await createSeason({
+                seasonId: nextId,
+                name,
+                createdBy: authCtx.userNickName || null,
+                createdByUid: firebaseUid
+            });
+            setSeasonOptions((prev) => [...prev, created].sort((a, b) => String(a.name).localeCompare(String(b.name))));
+            setSeasonId(created.id);
+            setAddingNewSeason(false);
+            window.dispatchEvent(new Event('konoplay:season-created'));
+            authCtx.setNotificationShown(true, `Season “${created.name}” created.`, 'success', 5);
+        } catch (error) {
+            setNewSeasonError(error.message || 'Could not create the season.');
+        } finally {
+            setNewSeasonSaving(false);
+        }
+    };
+
     const formValidationOk =
         isMaxPlayersValid &&
         tournamentName.trim() !== '' &&
@@ -362,17 +425,9 @@ const Bracket = (props) => {
     const hotaMatchRegulationsTier = HOST_PLAN_TIER_IDS.STANDARD_10;
 
     const hostPlanUiLocks = useMemo(() => {
-        const canUseAllAccess = hasHostTierAccess(
-            hostEntitlements,
-            HOST_PLAN_TIER_IDS.ALL_ACCESS_20,
-            isSiteAdmin
-        );
+        const canUseAllAccess = hasHostTierAccess(hostEntitlements, HOST_PLAN_TIER_IDS.ALL_ACCESS_20, isSiteAdmin);
         const canUseAdvancedSettings = hasHostTierAccess(hostEntitlements, advancedSettingsTier, isSiteAdmin);
-        const canUseHotaMatchRegulations = hasHostTierAccess(
-            hostEntitlements,
-            hotaMatchRegulationsTier,
-            isSiteAdmin
-        );
+        const canUseHotaMatchRegulations = hasHostTierAccess(hostEntitlements, hotaMatchRegulationsTier, isSiteAdmin);
 
         const isTypeOptionLocked = (type) =>
             !isSiteAdmin && !canSelectTournamentTypeBaseline(hostEntitlements, type, false);
@@ -387,7 +442,7 @@ const Bracket = (props) => {
             isTypeOptionLocked,
             isKickOffPlayerCountLocked
         };
-    }, [hostEntitlements, isSiteAdmin, advancedSettingsTier]);
+    }, [hostEntitlements, isSiteAdmin, advancedSettingsTier, hotaMatchRegulationsTier]);
 
     const applyHotaRulesToForm = useCallback((applied) => {
         setTemplatePreset(applied.templatePreset);
@@ -484,12 +539,7 @@ const Bracket = (props) => {
         }
         applyHotaRulesToForm(applyHotaTemplatePreset(HOTA_TEMPLATE_PRESET_IDS.JC_CLASSIC));
         hotaRulesDefaultedRef.current = true;
-    }, [
-        entitlementsLoading,
-        hostPlanUiLocks.canUseHotaMatchRegulations,
-        hotaRulesFormState,
-        applyHotaRulesToForm
-    ]);
+    }, [entitlementsLoading, hostPlanUiLocks.canUseHotaMatchRegulations, hotaRulesFormState, applyHotaRulesToForm]);
 
     const hotaPresetOptions = useMemo(() => listHotaTemplatePresetOptions(), []);
 
@@ -743,10 +793,7 @@ const Bracket = (props) => {
                 showFinalAndThirdPlace && !(isKickOff && loserBracket)
                     ? tournamentPlayoffGamesThirdPlace.current.value
                     : tournamentPlayoffGames.current.value,
-            randomBracket:
-                isLeague || isSwiss
-                    ? false
-                    : showBracketOptions && drawSeedingMode !== DRAW_MODES.MANUAL,
+            randomBracket: isLeague || isSwiss ? false : showBracketOptions && drawSeedingMode !== DRAW_MODES.MANUAL,
             drawMode:
                 isLeague || isSwiss || drawSeedingMode === DRAW_MODES.MANUAL
                     ? null
@@ -778,10 +825,7 @@ const Bracket = (props) => {
         };
 
         const normalizedPlatformCupMode = platformCupMode.trim();
-        if (
-            normalizedPlatformCupMode &&
-            Object.values(PLATFORM_CUP_MODES).includes(normalizedPlatformCupMode)
-        ) {
+        if (normalizedPlatformCupMode && Object.values(PLATFORM_CUP_MODES).includes(normalizedPlatformCupMode)) {
             objTournament.platformCupMode = normalizedPlatformCupMode;
         }
 
@@ -792,6 +836,13 @@ const Bracket = (props) => {
         if (isSiteAdmin && isDemoCup) {
             objTournament.isDemoCup = true;
         }
+
+        const trimmedSeasonId = seasonId.trim();
+        if (trimmedSeasonId) {
+            objTournament.seasonId = trimmedSeasonId;
+        }
+        objTournament.awardsSeasonPoints = isDemoCup ? false : awardsSeasonPoints;
+        objTournament.seasonPointsPreset = seasonPointsPreset;
 
         if (isSiteAdmin || hostPlanUiLocks.canUseHotaMatchRegulations) {
             Object.assign(
@@ -907,7 +958,12 @@ const Bracket = (props) => {
                 } catch (registerError) {
                     console.error('Could not auto-register tournament creator:', registerError);
                 }
-                authCtx.setNotificationShown(true, `Tournament "${name}" created — registration is open.`, 'success', 6);
+                authCtx.setNotificationShown(
+                    true,
+                    `Tournament "${name}" created — registration is open.`,
+                    'success',
+                    6
+                );
                 props.onClose();
                 window.location.href = `/tournaments/homm3/${tournamentId}?status=registration`;
                 return;
@@ -925,8 +981,7 @@ const Bracket = (props) => {
         }
     };
 
-    const hotaFormLocked =
-        !entitlementsLoading && !isSiteAdmin && !hostPlanUiLocks.canUseHotaMatchRegulations;
+    const hotaFormLocked = !entitlementsLoading && !isSiteAdmin && !hostPlanUiLocks.canUseHotaMatchRegulations;
 
     return (
         <Modal onClick={props.onClose} addTournament={props.addTournament}>
@@ -965,10 +1020,7 @@ const Bracket = (props) => {
                                 </>
                             ) : (
                                 <>
-                                    Passes:{' '}
-                                    <strong>
-                                        {passBalances.standard_10}× $10 Standard
-                                    </strong>
+                                    Passes: <strong>{passBalances.standard_10}× $10 Standard</strong>
                                     {' · '}
                                     <strong>{passBalances.all_access_20}× $20 All-Access</strong>
                                 </>
@@ -976,8 +1028,8 @@ const Bracket = (props) => {
                             {!authCtx.isAdmin && !hasPro && requiredPlanTier !== HOST_PLAN_TIER_IDS.FREE ? (
                                 <>
                                     {' '}
-                                    — this setup needs{' '}
-                                    <strong>{HOST_PLAN_BADGE_LABELS[requiredPlanTier]}</strong> or Pro.
+                                    — this setup needs <strong>{HOST_PLAN_BADGE_LABELS[requiredPlanTier]}</strong> or
+                                    Pro.
                                 </>
                             ) : null}
                         </p>
@@ -1022,11 +1074,7 @@ const Bracket = (props) => {
                                     {tournamentTypeOptions.map((option) => {
                                         const locked = hostPlanUiLocks.isTypeOptionLocked(option.value);
                                         return (
-                                            <option
-                                                key={option.value}
-                                                value={option.value}
-                                                disabled={locked}
-                                            >
+                                            <option key={option.value} value={option.value} disabled={locked}>
                                                 {option.label}
                                                 {option.baselineTier !== HOST_PLAN_TIER_IDS.FREE
                                                     ? ` — ${HOST_PLAN_BADGE_LABELS[option.baselineTier]}`
@@ -1102,11 +1150,7 @@ const Bracket = (props) => {
                                                     Number(option.value)
                                                 );
                                                 return (
-                                                    <option
-                                                        key={option.value}
-                                                        value={option.value}
-                                                        disabled={locked}
-                                                    >
+                                                    <option key={option.value} value={option.value} disabled={locked}>
                                                         {option.label}
                                                         {locked ? ' — pass required' : ''}
                                                     </option>
@@ -1169,6 +1213,65 @@ const Bracket = (props) => {
                                     />
                                 </div>
                             </div>
+                            <div className={`${classes.field} ${classes.fieldWide}`}>
+                                <label className={classes.label} htmlFor="tournamentSeasonId">
+                                    Season
+                                </label>
+                                <select
+                                    id="tournamentSeasonId"
+                                    className={classes.select}
+                                    value={seasonSelectValue}
+                                    onChange={(event) => handleSeasonSelectChange(event.target.value)}
+                                >
+                                    <option value={ADD_NEW_SEASON_VALUE}>Add new season</option>
+                                    <option value="">No season</option>
+                                    {seasonOptions.map((season) => (
+                                        <option key={season.id} value={season.id}>
+                                            {season.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <p className={classes.fieldHint}>
+                                    Optional. Finished cups in a season feed Road to Championship standings.
+                                </p>
+                                {addingNewSeason ? (
+                                    <form className={classes.newSeasonForm} onSubmit={handleCreateNewSeason}>
+                                        <label className={classes.label} htmlFor="newSeasonName">
+                                            New season name
+                                        </label>
+                                        <input
+                                            id="newSeasonName"
+                                            className={classes.input}
+                                            value={newSeasonName}
+                                            onChange={(event) => setNewSeasonName(event.target.value)}
+                                            placeholder="e.g. 2026 Season 2"
+                                            autoComplete="off"
+                                            required
+                                        />
+                                        <div className={classes.newSeasonActions}>
+                                            <button
+                                                type="submit"
+                                                className={classes.secondaryBtn}
+                                                disabled={newSeasonSaving}
+                                            >
+                                                {newSeasonSaving ? 'Creating…' : 'Create season'}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={classes.textBtn}
+                                                disabled={newSeasonSaving}
+                                                onClick={() => {
+                                                    setAddingNewSeason(false);
+                                                    setNewSeasonError('');
+                                                }}
+                                            >
+                                                Cancel
+                                            </button>
+                                        </div>
+                                        {newSeasonError ? <p className={classes.fieldError}>{newSeasonError}</p> : null}
+                                    </form>
+                                ) : null}
+                            </div>
                         </div>
                     </section>
 
@@ -1190,11 +1293,7 @@ const Bracket = (props) => {
                                     (Standard pass, All-Access, or Pro). You can still create kick-off cups without this
                                     section.
                                 </p>
-                                <button
-                                    type="button"
-                                    className={classes.upgradeBtn}
-                                    onClick={handleOpenHotaUpgrade}
-                                >
+                                <button type="button" className={classes.upgradeBtn} onClick={handleOpenHotaUpgrade}>
                                     View host plans / passes
                                 </button>
                             </div>
@@ -1252,9 +1351,7 @@ const Bracket = (props) => {
                                         }}
                                         placeholder="12-6-2"
                                     />
-                                    <p className={classes.fieldHint}>
-                                        Whole game, main phase, deathmatch (minutes).
-                                    </p>
+                                    <p className={classes.fieldHint}>Whole game, main phase, deathmatch (minutes).</p>
                                 </div>
                                 <div className={classes.field}>
                                     <label className={classes.label} htmlFor="hotaRestartRule">
@@ -1405,14 +1502,13 @@ const Bracket = (props) => {
                                     defaultValue="1"
                                     ref={tournamentPlayoffGamesFinal}
                                 >
-                                    {(isChampionsLeague
-                                        ? knockoutGameCountOptions
-                                        : playoffGameCountOptions
-                                    ).map((option) => (
-                                        <option key={option.value} value={option.value}>
-                                            {option.label}
-                                        </option>
-                                    ))}
+                                    {(isChampionsLeague ? knockoutGameCountOptions : playoffGameCountOptions).map(
+                                        (option) => (
+                                            <option key={option.value} value={option.value}>
+                                                {option.label}
+                                            </option>
+                                        )
+                                    )}
                                 </select>
                             </div>
                             <div
@@ -1421,9 +1517,7 @@ const Bracket = (props) => {
                                 }`}
                             >
                                 <label className={classes.label} htmlFor="tournamentPlayoffGamesThirdPlace">
-                                    {isAnyChampionsLeague || isCsSwiss
-                                        ? 'Third place match type'
-                                        : 'Third place games'}
+                                    {isAnyChampionsLeague || isCsSwiss ? 'Third place match type' : 'Third place games'}
                                 </label>
                                 <select
                                     id="tournamentPlayoffGamesThirdPlace"
@@ -1431,14 +1525,13 @@ const Bracket = (props) => {
                                     defaultValue="1"
                                     ref={tournamentPlayoffGamesThirdPlace}
                                 >
-                                    {(isChampionsLeague
-                                        ? knockoutGameCountOptions
-                                        : playoffGameCountOptions
-                                    ).map((option) => (
-                                        <option key={option.value} value={option.value}>
-                                            {option.label}
-                                        </option>
-                                    ))}
+                                    {(isChampionsLeague ? knockoutGameCountOptions : playoffGameCountOptions).map(
+                                        (option) => (
+                                            <option key={option.value} value={option.value}>
+                                                {option.label}
+                                            </option>
+                                        )
+                                    )}
                                 </select>
                             </div>
                             <div
@@ -1651,6 +1744,42 @@ const Bracket = (props) => {
                     </section>
 
                     <section className={classes.section}>
+                        <h3 className={classes.sectionTitle}>Season cup points</h3>
+                        <div className={classes.fieldGrid}>
+                            {!seasonId ? (
+                                <p className={classes.fieldHint}>
+                                    Choose a season under Basics to award cup points when this cup finishes.
+                                </p>
+                            ) : null}
+                            <div className={classes.field}>
+                                <label className={classes.label} htmlFor="seasonPointsPreset">
+                                    Points preset
+                                </label>
+                                <select
+                                    id="seasonPointsPreset"
+                                    value={seasonPointsPreset}
+                                    onChange={(event) => setSeasonPointsPreset(event.target.value)}
+                                >
+                                    <option value={SEASON_POINTS_PRESETS.FAST_CUP_STANDARD}>
+                                        Fast Cup standard (100 / 70 / 45 / 25)
+                                    </option>
+                                    <option value={SEASON_POINTS_PRESETS.MAJOR_CUP}>Major cup (2× multiplier)</option>
+                                </select>
+                            </div>
+                            <label className={classes.checkLabel} htmlFor="awardsSeasonPoints">
+                                <input
+                                    type="checkbox"
+                                    id="awardsSeasonPoints"
+                                    checked={awardsSeasonPoints && !isDemoCup}
+                                    disabled={isDemoCup}
+                                    onChange={(event) => setAwardsSeasonPoints(event.target.checked)}
+                                />
+                                Award season cup points when this cup finishes
+                            </label>
+                        </div>
+                    </section>
+
+                    <section className={classes.section}>
                         <h3 className={classes.sectionTitle}>Visibility</h3>
                         <div className={classes.visibilityPanel}>
                             <label className={classes.checkLabel} htmlFor="tournamentPublic">
@@ -1680,8 +1809,8 @@ const Bracket = (props) => {
                             ) : null}
                             {isSiteAdmin && isDemoCup ? (
                                 <p className={classes.visibilityHint}>
-                                    Admin fills and adds tag roster names with a{' '}
-                                    <strong>(demo)</strong> suffix so brackets and smoke tests are easy to spot.
+                                    Admin fills and adds tag roster names with a <strong>(demo)</strong> suffix so
+                                    brackets and smoke tests are easy to spot.
                                 </p>
                             ) : null}
                         </div>

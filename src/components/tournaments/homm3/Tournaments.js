@@ -1,6 +1,6 @@
 import { FIREBASE_DATABASE_URL } from '../../../config/firebase';
 import { authFetch } from '../../../api/authFetch';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { lookForUserId, fetchLeaderboard, snapshotLeaderboardRanks, getTournamentPrizeLabel } from '../../../api/api';
 import { resolveCountryCode } from '../../../utils/country';
@@ -16,15 +16,14 @@ import {
     tournamentRequiresHostConfirmation
 } from '../../../utils/tournamentParticipantStatus';
 import { fetchMatcherinoBountyByUrl, getTournamentMatcherinoUrl } from '../../../utils/matcherino';
-import {
-    getBracketGenerationPlayerList,
-    validateBracketStartRoster
-} from '../../../utils/tournamentBracketRoster';
+import { getBracketGenerationPlayerList, validateBracketStartRoster } from '../../../utils/tournamentBracketRoster';
 import AuthContext from '../../../store/auth-context';
 import { useIncludeDemoContent } from '../../../context/demo-view-mode-context';
 import { isDemoTournament } from '../../../utils/tournamentDemo';
 import { useAddTournament } from '../../../store/add-tournament-context';
-import { assignTournamentSeason, createSeason, fetchSeasons } from '../../../api/seasons';
+import { assignTournamentSeason, fetchSeasons } from '../../../api/seasons';
+import { refreshSeasonCupPointsAfterTournamentFinish } from '../../../api/seasonCupPoints';
+import { SEASON_POINTS_PRESETS } from '../../../utils/seasonCupPoints';
 import { deleteTournament, getTournamentData } from '../../tournaments/tournament_api';
 import SeasonBar from './Seasons/SeasonBar';
 import TournamentListFilterBar from './TournamentListFilterBar';
@@ -346,6 +345,11 @@ const TournamentList = () => {
     const includeDemo = useIncludeDemoContent();
     let { userNickName, isLogged, isAdmin } = authCtx;
 
+    const canManageTournamentRoster = useCallback(
+        (tournament) => (isTournamentCreator(tournament, userNickName) || isAdmin) && canLeaveTournament(tournament),
+        [userNickName, isAdmin]
+    );
+
     useEffect(() => {
         if (!isAdmin && ADMIN_ONLY_TOURNAMENT_FILTERS.has(listFilters.statusFilter)) {
             setListFilters((prev) => ({ ...prev, statusFilter: DEFAULT_TOURNAMENT_LIST_FILTERS.statusFilter }));
@@ -357,9 +361,7 @@ const TournamentList = () => {
 
         const loadMatcherinoBounties = async () => {
             const urls = [
-                ...new Set(
-                    tournaments.map((tournament) => getTournamentMatcherinoUrl(tournament)).filter(Boolean)
-                )
+                ...new Set(tournaments.map((tournament) => getTournamentMatcherinoUrl(tournament)).filter(Boolean))
             ];
             if (urls.length === 0) {
                 if (!cancelled) {
@@ -457,7 +459,7 @@ const TournamentList = () => {
         return () => {
             cancelled = true;
         };
-    }, [tournaments, showPlayers, userNickName, isAdmin]);
+    }, [tournaments, showPlayers, canManageTournamentRoster]);
 
     // let tournamentName = null;
     let maxTournamnetPlayers = 0;
@@ -546,18 +548,6 @@ const TournamentList = () => {
         setSearchParams(next);
     };
 
-    const handleCreateSeason = async ({ seasonId, name }) => {
-        const created = await createSeason({
-            seasonId,
-            name,
-            createdBy: userNickName || null,
-            createdByUid: getFirebaseUid()
-        });
-        await loadSeasons();
-        authCtx.setNotificationShown(true, `Season “${created.name}” is ready. Assign cups from their cards.`, 'success', 6);
-        return created;
-    };
-
     const handleAssignSeason = async (cupId, seasonId) => {
         setSeasonSavingId(cupId);
         try {
@@ -576,6 +566,11 @@ const TournamentList = () => {
                     return next;
                 })
             );
+            try {
+                await refreshSeasonCupPointsAfterTournamentFinish(cupId);
+            } catch (refreshError) {
+                console.warn('Season cup standings refresh failed:', refreshError);
+            }
         } catch (error) {
             authCtx.setNotificationShown(true, error.message || 'Could not update the season.', 'error', 6);
         } finally {
@@ -682,6 +677,14 @@ const TournamentList = () => {
     }, []);
 
     useEffect(() => {
+        const refreshSeasons = () => {
+            loadSeasons();
+        };
+        window.addEventListener('konoplay:season-created', refreshSeasons);
+        return () => window.removeEventListener('konoplay:season-created', refreshSeasons);
+    }, []);
+
+    useEffect(() => {
         const parsedFilters = parseTournamentListFiltersFromSearchParams(searchParams);
         const parsedSort = parseSortByFromSearchParams(searchParams);
         setListFilters((prev) => {
@@ -730,9 +733,6 @@ const TournamentList = () => {
         return registeredPlayers.some((player) => player.name === currentUser);
     };
 
-    const canManageTournamentRoster = (tournament) =>
-        (isTournamentCreator(tournament, userNickName) || isAdmin) && canLeaveTournament(tournament);
-
     const canManageCupBounty = (tournament) =>
         (isTournamentCreator(tournament, userNickName) || isAdmin) && canManageBountyTargets(tournament);
 
@@ -756,9 +756,7 @@ const TournamentList = () => {
                 : undefined,
             onDemote: canRoster ? (playerKey) => handleDemoteConfirmedParticipant(tournament, playerKey) : undefined,
             onClearUnconfirmed: canRoster ? () => handleClearUnconfirmedParticipants(tournament) : undefined,
-            onToggleBountyMode: canBounty
-                ? (enabled) => handleToggleBountyMode(tournament, enabled)
-                : undefined,
+            onToggleBountyMode: canBounty ? (enabled) => handleToggleBountyMode(tournament, enabled) : undefined,
             onToggleBoss: canBounty
                 ? (playerKey, _player, isBoss) => handleToggleParticipantBoss(tournament, playerKey, isBoss)
                 : undefined,
@@ -901,14 +899,9 @@ const TournamentList = () => {
             const registeredCount = Object.values(currentTournamentPlayers || {}).filter(
                 (player) => player?.name && player.name.trim() !== '' && player.name.trim() !== 'TBD'
             ).length;
-            const confirmedCount = countConfirmedBracketParticipants(currentTournamentPlayers || {});
             const usesWaitlist = tournamentRequiresHostConfirmation(tournamentData);
 
-            if (
-                !options.isAdminManagedAdd &&
-                !usesWaitlist &&
-                registeredCount >= Number(maxPlayers)
-            ) {
+            if (!options.isAdminManagedAdd && !usesWaitlist && registeredCount >= Number(maxPlayers)) {
                 authCtx.setNotificationShown(true, 'Tournament is already full.', 'warning', 5);
                 return;
             }
@@ -941,7 +934,7 @@ const TournamentList = () => {
                 if (!partnerNickname) {
                     authCtx.setNotificationShown(
                         true,
-                        'Enter your partner\'s nickname to register a 2v2 team.',
+                        "Enter your partner's nickname to register a 2v2 team.",
                         'warning',
                         5
                     );
@@ -949,21 +942,12 @@ const TournamentList = () => {
                 }
                 const partnerId = await lookForUserId(partnerNickname);
                 if (!partnerId) {
-                    authCtx.setNotificationShown(
-                        true,
-                        `Partner "${partnerNickname}" was not found.`,
-                        'error',
-                        5
-                    );
+                    authCtx.setNotificationShown(true, `Partner "${partnerNickname}" was not found.`, 'error', 5);
                     return;
                 }
                 Object.assign(
                     userData,
-                    buildDoublesTeamRegistrationFields(
-                        options.teamName,
-                        partnerNickname,
-                        displayName
-                    )
+                    buildDoublesTeamRegistrationFields(options.teamName, partnerNickname, displayName)
                 );
             }
 
@@ -1048,9 +1032,7 @@ const TournamentList = () => {
         }
 
         if (
-            !window.confirm(
-                `Leave "${tournament.name}"? You can register again later if registration is still open.`
-            )
+            !window.confirm(`Leave "${tournament.name}"? You can register again later if registration is still open.`)
         ) {
             return;
         }
@@ -1412,11 +1394,7 @@ const TournamentList = () => {
 
     const registrationModalRatingEligibility =
         registrationModalTournament && userNickName && hotaRatingLookupReady
-            ? evaluateTournamentRatingEligibility(
-                  registrationModalTournament,
-                  userNickName,
-                  hotaRatingLeaderboard
-              )
+            ? evaluateTournamentRatingEligibility(registrationModalTournament, userNickName, hotaRatingLeaderboard)
             : null;
 
     const registrationModalNode = registrationModalTournament ? (
@@ -2641,682 +2619,761 @@ const TournamentList = () => {
                     </li>
                 )}
                 {seasonRows.map((row) => {
-                        if (row.kind === 'heading') {
-                            return (
-                                <li key={`season-${row.season.id}`} className={classes.seasonHeading}>
-                                    <h3>{row.season.name}</h3>
-                                    <span>
-                                        {row.count} {row.count === 1 ? 'cup' : 'cups'}
-                                    </span>
-                                </li>
-                            );
-                        }
-
-                        const tournament = row.tournament;
-                        maxTournamnetPlayers = tournament.maxPlayers;
-
-                        const getPlaceLabel = (place) => {
-                            const raw = String(place || '')
-                                .toLowerCase()
-                                .trim();
-                            if (raw === '1' || raw.startsWith('1st') || raw.includes('1st ')) {
-                                return '1st';
-                            }
-                            if (raw === '2' || raw.startsWith('2nd') || raw.includes('2nd ')) {
-                                return '2nd';
-                            }
-                            if (raw === '3' || raw.startsWith('3rd') || raw.includes('3rd ')) {
-                                return '3rd';
-                            }
-                            return place;
-                        };
-
-                        const displayableWinners = getDisplayableWinnerEntries(tournament.winners);
-                        const matcherinoCupUrl = getTournamentMatcherinoUrl(tournament);
-                        const registeredCount = countRegisteredPlayers(tournament);
-                        const confirmedRosterCount = countConfirmedBracketParticipants(
-                            getTournamentPlayersObject(tournament)
-                        );
-                        const pendingRosterCount = countPendingBracketParticipants(
-                            getTournamentPlayersObject(tournament)
-                        );
-                        const selfParticipantEntry = userNickName
-                            ? findTournamentParticipantEntryByNickname(
-                                  getTournamentPlayersObject(tournament),
-                                  userNickName
-                              )
-                            : null;
-                        const selfIsPendingWaitlist =
-                            selfParticipantEntry?.player &&
-                            getEffectiveParticipantStatus(selfParticipantEntry.player) === PARTICIPANT_STATUS.PENDING;
-                        const dateLabel = formatTournamentDateLabel(tournament.date);
-                        const prizeMeta = getCompactPrizeMeta(tournament);
-                        const firebaseUid = getFirebaseUid();
-                        const commentatorRequest = getCommentatorRequestForUser(tournament, firebaseUid);
-                        const approvedCommentator = getApprovedCommentator(tournament, firebaseUid);
-                        const pendingCommentatorRequests = getPendingCommentatorRequests(tournament);
-                        const approvedCommentators = getApprovedCommentators(tournament);
-                        const canManageCommentators = canManageCommentatorRequests(tournament, {
-                            isAdmin,
-                            userNickName,
-                            firebaseUid
-                        });
-                        const canRequestCommentator =
-                            isLogged &&
-                            canRequestTournamentCommentator(tournament) &&
-                            !approvedCommentator &&
-                            !commentatorRequest;
-                        const canToggleCommentating = canToggleTournamentCommentating(tournament, firebaseUid);
-
+                    if (row.kind === 'heading') {
                         return (
-                            <li key={tournament.id} className={classes.bracket}>
-                                <header className={classes.cardHeader}>
-                                    <div className={classes.cardHeaderMain}>
-                                        <h3 className={classes.tournamentTitle}>
-                                            <span className={classes.tournamentName}>{tournament.name}</span>
-                                            {isAdmin && !isPublicTournament(tournament) ? (
-                                                <span className={classes.privateTag}>Private</span>
-                                            ) : null}
-                                            {tournament.loserBracket ? (
-                                                <span className={classes.formatTag}>Double elim</span>
-                                            ) : null}
-                                            {isChampionsLeagueType(tournament.type) ? (
-                                                <span className={classes.formatTag}>
-                                                    {isChampionsLeagueTwoGroupType(tournament.type)
-                                                        ? 'CL Two Groups'
-                                                        : 'Champions League'}
-                                                </span>
-                                            ) : null}
-                                            {tournament.type === 'cs-swiss' ? (
-                                                <span className={classes.formatTag}>CS Swiss</span>
-                                            ) : null}
-                                            {getTournamentMinRating(tournament) ? (
-                                                <span className={`${classes.formatTag} ${classes.minRatingTag}`}>
-                                                    {formatMinRatingBadgeLabel(getTournamentMinRating(tournament))}
-                                                </span>
-                                            ) : null}
-                                            {seasons.find((season) => season.id === tournament.seasonId)?.name ? (
-                                                <span className={classes.formatTag}>
-                                                    {seasons.find((season) => season.id === tournament.seasonId).name}
-                                                </span>
-                                            ) : null}
-                                        </h3>
-                                        {(isAdmin || isTournamentCreator(tournament, userNickName)) && seasons.length > 0 ? (
-                                            <label className={classes.seasonAssign}>
-                                                Season
-                                                <select
-                                                    aria-label={`Season for ${tournament.name}`}
-                                                    value={tournament.seasonId || ''}
-                                                    disabled={seasonSavingId === tournament.id}
-                                                    onChange={(event) =>
-                                                        handleAssignSeason(tournament.id, event.target.value)
-                                                    }
-                                                >
-                                                    <option value="">No season</option>
-                                                    {seasons.map((season) => (
-                                                        <option key={season.id} value={season.id}>
-                                                            {season.name}
-                                                        </option>
-                                                    ))}
-                                                </select>
-                                            </label>
+                            <li key={`season-${row.season.id}`} className={classes.seasonHeading}>
+                                <h3>{row.season.name}</h3>
+                                <span>
+                                    {row.count} {row.count === 1 ? 'cup' : 'cups'}
+                                </span>
+                            </li>
+                        );
+                    }
+
+                    const tournament = row.tournament;
+                    maxTournamnetPlayers = tournament.maxPlayers;
+
+                    const getPlaceLabel = (place) => {
+                        const raw = String(place || '')
+                            .toLowerCase()
+                            .trim();
+                        if (raw === '1' || raw.startsWith('1st') || raw.includes('1st ')) {
+                            return '1st';
+                        }
+                        if (raw === '2' || raw.startsWith('2nd') || raw.includes('2nd ')) {
+                            return '2nd';
+                        }
+                        if (raw === '3' || raw.startsWith('3rd') || raw.includes('3rd ')) {
+                            return '3rd';
+                        }
+                        return place;
+                    };
+
+                    const displayableWinners = getDisplayableWinnerEntries(tournament.winners);
+                    const matcherinoCupUrl = getTournamentMatcherinoUrl(tournament);
+                    const confirmedRosterCount = countConfirmedBracketParticipants(
+                        getTournamentPlayersObject(tournament)
+                    );
+                    const pendingRosterCount = countPendingBracketParticipants(getTournamentPlayersObject(tournament));
+                    const selfParticipantEntry = userNickName
+                        ? findTournamentParticipantEntryByNickname(getTournamentPlayersObject(tournament), userNickName)
+                        : null;
+                    const selfIsPendingWaitlist =
+                        selfParticipantEntry?.player &&
+                        getEffectiveParticipantStatus(selfParticipantEntry.player) === PARTICIPANT_STATUS.PENDING;
+                    const dateLabel = formatTournamentDateLabel(tournament.date);
+                    const prizeMeta = getCompactPrizeMeta(tournament);
+                    const firebaseUid = getFirebaseUid();
+                    const commentatorRequest = getCommentatorRequestForUser(tournament, firebaseUid);
+                    const approvedCommentator = getApprovedCommentator(tournament, firebaseUid);
+                    const pendingCommentatorRequests = getPendingCommentatorRequests(tournament);
+                    const approvedCommentators = getApprovedCommentators(tournament);
+                    const canManageCommentators = canManageCommentatorRequests(tournament, {
+                        isAdmin,
+                        userNickName,
+                        firebaseUid
+                    });
+                    const canRequestCommentator =
+                        isLogged &&
+                        canRequestTournamentCommentator(tournament) &&
+                        !approvedCommentator &&
+                        !commentatorRequest;
+                    const canToggleCommentating = canToggleTournamentCommentating(tournament, firebaseUid);
+
+                    return (
+                        <li key={tournament.id} className={classes.bracket}>
+                            <header className={classes.cardHeader}>
+                                <div className={classes.cardHeaderMain}>
+                                    <h3 className={classes.tournamentTitle}>
+                                        <span className={classes.tournamentName}>{tournament.name}</span>
+                                        {isAdmin && !isPublicTournament(tournament) ? (
+                                            <span className={classes.privateTag}>Private</span>
                                         ) : null}
-                                        <p className={classes.cardMeta}>
-                                            <span>{dateLabel}</span>
-                                            <span className={classes.metaDot} aria-hidden="true">
-                                                ·
+                                        {tournament.loserBracket ? (
+                                            <span className={classes.formatTag}>Double elim</span>
+                                        ) : null}
+                                        {isChampionsLeagueType(tournament.type) ? (
+                                            <span className={classes.formatTag}>
+                                                {isChampionsLeagueTwoGroupType(tournament.type)
+                                                    ? 'CL Two Groups'
+                                                    : 'Champions League'}
                                             </span>
-                                            <span>
-                                                {confirmedRosterCount}/{maxTournamnetPlayers} confirmed
-                                                {pendingRosterCount > 0 ? ` · ${pendingRosterCount} waiting` : ''}
+                                        ) : null}
+                                        {tournament.type === 'cs-swiss' ? (
+                                            <span className={classes.formatTag}>CS Swiss</span>
+                                        ) : null}
+                                        {getTournamentMinRating(tournament) ? (
+                                            <span className={`${classes.formatTag} ${classes.minRatingTag}`}>
+                                                {formatMinRatingBadgeLabel(getTournamentMinRating(tournament))}
                                             </span>
-                                            {prizeMeta ? (
-                                                <>
-                                                    <span className={classes.metaDot} aria-hidden="true">
-                                                        ·
-                                                    </span>
-                                                    <span className={classes.metaPrize}>{prizeMeta}</span>
-                                                </>
-                                            ) : null}
-                                        </p>
-                                        <div className={classes.statusRow}>
-                                            <div
-                                                className={`${classes.statusBadge} ${classes[getTournamentStatusClass(tournament.status)]}`}
-                                            >
-                                                {getStatusDisplayLabel(tournament.status)}
-                                            </div>
-                                            {tournament.status === 'Registration finished!' ? (
-                                                <span className={classes.fullLabel}>Seats full</span>
-                                            ) : null}
-                                        </div>
-                                    </div>
-                                    {renderTournamentAverageStars(tournament)}
-                                </header>
-                                <div className={classes.cardBody}>
-                                    <div className={classes.cardMain}>
-                                        <div className={classes.playersSection}>
-                                            <div className={classes.playersHeader}>
-                                                <button
-                                                    className={`${classes.btn} ${classes.btnToggle}`}
-                                                    onClick={() => toggleShowPlayers(tournament.id)}
-                                                >
-                                                    {showPlayers[tournament.id] ? 'Hide players' : 'Show players'}
-                                                </button>
-                                            </div>
-                                            {showPlayers[tournament.id] &&
-                                                renderPlayerList(
-                                                    getTournamentPlayersObject(tournament),
-                                                    buildPlayerListOptions(tournament)
-                                                )}
-                                        </div>
-
-                                        {(canRequestCommentator ||
-                                            commentatorRequest ||
-                                            approvedCommentator ||
-                                            approvedCommentators.length > 0 ||
-                                            (canManageCommentators && pendingCommentatorRequests.length > 0)) && (
-                                            <div className={classes.commentatorSection}>
-                                                <div className={classes.commentatorHeader}>
-                                                    <p className={classes.infoLabel}>Commentators</p>
-                                                    {approvedCommentators.some(
-                                                        (commentator) => commentator.isCommentating
-                                                    ) ? (
-                                                        <span className={classes.commentatorLiveBadge}>On air</span>
-                                                    ) : null}
-                                                </div>
-
-                                                {approvedCommentators.length > 0 ? (
-                                                    <ul className={classes.commentatorList}>
-                                                        {approvedCommentators.map((commentator) => {
-                                                            const watchUrl = getTwitchWatchUrl(commentator.twitchLogin);
-                                                            return (
-                                                                <li
-                                                                    key={commentator.commentatorUid}
-                                                                    className={classes.commentatorItem}
-                                                                >
-                                                                    <span className={classes.commentatorName}>
-                                                                        {commentator.name}
-                                                                    </span>
-                                                                    {commentator.isCommentating ? (
-                                                                        <span className={classes.commentatorLiveBadge}>
-                                                                            Commentating
-                                                                        </span>
-                                                                    ) : null}
-                                                                    {watchUrl ? (
-                                                                        <a
-                                                                            href={watchUrl}
-                                                                            target="_blank"
-                                                                            rel="noreferrer"
-                                                                            className={classes.commentatorWatchLink}
-                                                                        >
-                                                                            Twitch
-                                                                        </a>
-                                                                    ) : null}
-                                                                </li>
-                                                            );
-                                                        })}
-                                                    </ul>
-                                                ) : (
-                                                    <p className={classes.commentatorHint}>
-                                                        Streamers can apply to commentate this cup once approved by the
-                                                        host.
-                                                    </p>
-                                                )}
-
-                                                {canRequestCommentator ? (
-                                                    <button
-                                                        type="button"
-                                                        className={classes.btn}
-                                                        disabled={commentatorActionKey === `${tournament.id}:request`}
-                                                        onClick={() => handleRequestCommentator(tournament)}
-                                                    >
-                                                        {commentatorActionKey === `${tournament.id}:request`
-                                                            ? 'Submitting…'
-                                                            : 'Request to commentate'}
-                                                    </button>
-                                                ) : null}
-
-                                                {commentatorRequest ? (
-                                                    <div className={classes.registrationActions}>
-                                                        <div className={classes.registeredBadge}>
-                                                            Commentator request pending
-                                                        </div>
-                                                        <button
-                                                            type="button"
-                                                            className={`${classes.btn} ${classes.btnDanger}`}
-                                                            disabled={
-                                                                commentatorActionKey === `${tournament.id}:withdraw`
-                                                            }
-                                                            onClick={() => handleWithdrawCommentatorRequest(tournament)}
-                                                        >
-                                                            {commentatorActionKey === `${tournament.id}:withdraw`
-                                                                ? 'Withdrawing…'
-                                                                : 'Withdraw request'}
-                                                        </button>
-                                                    </div>
-                                                ) : null}
-
-                                                {approvedCommentator ? (
-                                                    <div className={classes.registrationActions}>
-                                                        <div className={classes.registeredBadge}>
-                                                            Approved commentator
-                                                        </div>
-                                                        {canToggleCommentating ? (
-                                                            <button
-                                                                type="button"
-                                                                className={`${classes.btn} ${
-                                                                    approvedCommentator.isCommentating
-                                                                        ? classes.btnDanger
-                                                                        : classes.btnSuccess
-                                                                }`}
-                                                                disabled={
-                                                                    commentatorActionKey ===
-                                                                    `${tournament.id}:commentating`
-                                                                }
-                                                                onClick={() =>
-                                                                    handleToggleCommentating(
-                                                                        tournament,
-                                                                        !approvedCommentator.isCommentating
-                                                                    )
-                                                                }
-                                                            >
-                                                                {commentatorActionKey ===
-                                                                `${tournament.id}:commentating`
-                                                                    ? 'Saving…'
-                                                                    : approvedCommentator.isCommentating
-                                                                      ? 'Stop commentating'
-                                                                      : 'Start commentating'}
-                                                            </button>
-                                                        ) : null}
-                                                    </div>
-                                                ) : null}
-
-                                                {canManageCommentators && pendingCommentatorRequests.length > 0 ? (
-                                                    <div className={classes.commentatorRequestsPanel}>
-                                                        <p className={classes.commentatorRequestsTitle}>
-                                                            Pending requests
-                                                        </p>
-                                                        <ul className={classes.commentatorRequestsList}>
-                                                            {pendingCommentatorRequests.map((request) => (
-                                                                <li
-                                                                    key={request.requestId}
-                                                                    className={classes.commentatorRequestItem}
-                                                                >
-                                                                    <div className={classes.commentatorRequestMeta}>
-                                                                        <span>{request.name}</span>
-                                                                        {request.twitchLogin ? (
-                                                                            <a
-                                                                                href={getTwitchWatchUrl(
-                                                                                    request.twitchLogin
-                                                                                )}
-                                                                                target="_blank"
-                                                                                rel="noreferrer"
-                                                                                className={classes.commentatorWatchLink}
-                                                                            >
-                                                                                @{request.twitchLogin}
-                                                                            </a>
-                                                                        ) : null}
-                                                                    </div>
-                                                                    <div className={classes.commentatorRequestActions}>
-                                                                        <button
-                                                                            type="button"
-                                                                            className={`${classes.btn} ${classes.btnSuccess}`}
-                                                                            disabled={
-                                                                                commentatorActionKey ===
-                                                                                `${tournament.id}:approve:${request.requestId}`
-                                                                            }
-                                                                            onClick={() =>
-                                                                                handleApproveCommentator(
-                                                                                    tournament,
-                                                                                    request.requestId,
-                                                                                    request
-                                                                                )
-                                                                            }
-                                                                        >
-                                                                            Approve
-                                                                        </button>
-                                                                        <button
-                                                                            type="button"
-                                                                            className={`${classes.btn} ${classes.btnDanger}`}
-                                                                            disabled={
-                                                                                commentatorActionKey ===
-                                                                                `${tournament.id}:reject:${request.requestId}`
-                                                                            }
-                                                                            onClick={() =>
-                                                                                handleRejectCommentator(
-                                                                                    tournament,
-                                                                                    request.requestId,
-                                                                                    request.name
-                                                                                )
-                                                                            }
-                                                                        >
-                                                                            Reject
-                                                                        </button>
-                                                                    </div>
-                                                                </li>
-                                                            ))}
-                                                        </ul>
-                                                    </div>
-                                                ) : null}
-                                            </div>
-                                        )}
-
-                                        <div className={classes.actionButtons}>
-                                            <button
-                                                className={`${classes.btn} ${classes.btnPrimary}`}
-                                                onClick={() =>
-                                                    showDetailsHandler(
-                                                        tournament.status,
-                                                        tournament.winners,
-                                                        tournament.id,
-                                                        tournament
-                                                    )
+                                        ) : null}
+                                        {seasons.find((season) => season.id === tournament.seasonId)?.name ? (
+                                            <span className={classes.formatTag}>
+                                                {seasons.find((season) => season.id === tournament.seasonId).name}
+                                            </span>
+                                        ) : null}
+                                    </h3>
+                                    {(isAdmin || isTournamentCreator(tournament, userNickName)) &&
+                                    seasons.length > 0 ? (
+                                        <label className={classes.seasonAssign}>
+                                            Season
+                                            <select
+                                                aria-label={`Season for ${tournament.name}`}
+                                                value={tournament.seasonId || ''}
+                                                disabled={seasonSavingId === tournament.id}
+                                                onChange={(event) =>
+                                                    handleAssignSeason(tournament.id, event.target.value)
                                                 }
                                             >
-                                                {getTournamentViewLabel(tournament.type)}
-                                            </button>
-
-                                            {canDeleteTournament(tournament, { isAdmin, userNickName }) && (
-                                                <button
-                                                    type="button"
-                                                    className={`${classes.btn} ${classes.btnDangerQuiet}`}
-                                                    disabled={
-                                                        deletingTournamentId === tournament.id ||
-                                                        isTournamentDeleteBlocked(tournament)
+                                                <option value="">No season</option>
+                                                {seasons.map((season) => (
+                                                    <option key={season.id} value={season.id}>
+                                                        {season.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </label>
+                                    ) : null}
+                                    {(isAdmin || isTournamentCreator(tournament, userNickName)) &&
+                                    tournament.seasonId ? (
+                                        <div className={classes.seasonPointsRow}>
+                                            <label className={classes.seasonAssign}>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={tournament.awardsSeasonPoints !== false}
+                                                    onChange={async (event) => {
+                                                        const awardsSeasonPoints = event.target.checked;
+                                                        setSeasonSavingId(tournament.id);
+                                                        try {
+                                                            await authFetch(
+                                                                `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournament.id}.json`,
+                                                                {
+                                                                    method: 'PATCH',
+                                                                    headers: { 'Content-Type': 'application/json' },
+                                                                    body: JSON.stringify({ awardsSeasonPoints })
+                                                                }
+                                                            );
+                                                            setTournaments((prev) =>
+                                                                prev.map((item) =>
+                                                                    item.id === tournament.id
+                                                                        ? { ...item, awardsSeasonPoints }
+                                                                        : item
+                                                                )
+                                                            );
+                                                            await refreshSeasonCupPointsAfterTournamentFinish(
+                                                                tournament.id
+                                                            );
+                                                        } catch (error) {
+                                                            authCtx.setNotificationShown(
+                                                                true,
+                                                                error.message ||
+                                                                    'Could not save season points setting.',
+                                                                'error',
+                                                                6
+                                                            );
+                                                        } finally {
+                                                            setSeasonSavingId(null);
+                                                        }
+                                                    }}
+                                                />
+                                                Awards season cup points
+                                            </label>
+                                            <label className={classes.seasonAssign}>
+                                                Points preset
+                                                <select
+                                                    aria-label={`Season points preset for ${tournament.name}`}
+                                                    value={
+                                                        tournament.seasonPointsPreset ||
+                                                        SEASON_POINTS_PRESETS.FAST_CUP_STANDARD
                                                     }
-                                                    title={
-                                                        isTournamentDeleteBlocked(tournament)
-                                                            ? 'Cannot delete after the tournament has started'
-                                                            : undefined
-                                                    }
-                                                    onClick={() => handleDeleteTournament(tournament)}
+                                                    disabled={seasonSavingId === tournament.id}
+                                                    onChange={async (event) => {
+                                                        const seasonPointsPreset = event.target.value;
+                                                        setSeasonSavingId(tournament.id);
+                                                        try {
+                                                            await authFetch(
+                                                                `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournament.id}.json`,
+                                                                {
+                                                                    method: 'PATCH',
+                                                                    headers: { 'Content-Type': 'application/json' },
+                                                                    body: JSON.stringify({ seasonPointsPreset })
+                                                                }
+                                                            );
+                                                            setTournaments((prev) =>
+                                                                prev.map((item) =>
+                                                                    item.id === tournament.id
+                                                                        ? { ...item, seasonPointsPreset }
+                                                                        : item
+                                                                )
+                                                            );
+                                                            await refreshSeasonCupPointsAfterTournamentFinish(
+                                                                tournament.id
+                                                            );
+                                                        } catch (error) {
+                                                            authCtx.setNotificationShown(
+                                                                true,
+                                                                error.message || 'Could not save points preset.',
+                                                                'error',
+                                                                6
+                                                            );
+                                                        } finally {
+                                                            setSeasonSavingId(null);
+                                                        }
+                                                    }}
                                                 >
-                                                    {deletingTournamentId === tournament.id ? 'Deleting…' : 'Delete'}
-                                                </button>
-                                            )}
-
-                                            {checkRegisterUser(userNickName, getTournamentPlayersObject(tournament)) ? (
-                                                <div className={classes.registrationActions}>
-                                                    <div className={classes.registeredBadge}>
-                                                        {selfIsPendingWaitlist
-                                                            ? 'Waitlist (pending confirmation)'
-                                                            : 'You are registered'}
-                                                    </div>
-                                                    {selfIsPendingWaitlist ? (
-                                                        <p className={classes.waitlistNotice}>{WAITLIST_PLAYER_NOTICE}</p>
-                                                    ) : null}
-                                                    {matcherinoCupUrl && selfIsPendingWaitlist ? (
-                                                        <MatcherinoEventDetailsCard
-                                                            matcherinoUrl={matcherinoCupUrl}
-                                                            tournament={tournament}
-                                                            compact
-                                                            defaultOpen={false}
-                                                        />
-                                                    ) : null}
-                                                    {canLeaveTournament(tournament) && (
-                                                        <button
-                                                            type="button"
-                                                            className={`${classes.btn} ${classes.btnDanger}`}
-                                                            disabled={leavingTournamentId === tournament.id}
-                                                            onClick={() => handleLeaveTournament(tournament)}
-                                                        >
-                                                            {leavingTournamentId === tournament.id
-                                                                ? 'Leaving…'
-                                                                : 'Leave tournament'}
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            ) : (
-                                                countRegisteredPlayers(tournament) < tournament.maxPlayers &&
-                                                canShowSelfRegister(tournament) && (
-                                                    <button
-                                                        className={classes.btn}
-                                                        onClick={() => requestSelfRegister(tournament)}
-                                                    >
-                                                        Register
-                                                    </button>
-                                                )
-                                            )}
+                                                    <option value={SEASON_POINTS_PRESETS.FAST_CUP_STANDARD}>
+                                                        Fast Cup standard
+                                                    </option>
+                                                    <option value={SEASON_POINTS_PRESETS.MAJOR_CUP}>
+                                                        Major cup (2×)
+                                                    </option>
+                                                </select>
+                                            </label>
                                         </div>
-
-                                        {showDetails &&
-                                            clickedId === tournament.id &&
-                                            !isFullPageView &&
+                                    ) : null}
+                                    <p className={classes.cardMeta}>
+                                        <span>{dateLabel}</span>
+                                        <span className={classes.metaDot} aria-hidden="true">
+                                            ·
+                                        </span>
+                                        <span>
+                                            {confirmedRosterCount}/{maxTournamnetPlayers} confirmed
+                                            {pendingRosterCount > 0 ? ` · ${pendingRosterCount} waiting` : ''}
+                                        </span>
+                                        {prizeMeta ? (
+                                            <>
+                                                <span className={classes.metaDot} aria-hidden="true">
+                                                    ·
+                                                </span>
+                                                <span className={classes.metaPrize}>{prizeMeta}</span>
+                                            </>
+                                        ) : null}
+                                    </p>
+                                    <div className={classes.statusRow}>
+                                        <div
+                                            className={`${classes.statusBadge} ${classes[getTournamentStatusClass(tournament.status)]}`}
+                                        >
+                                            {getStatusDisplayLabel(tournament.status)}
+                                        </div>
+                                        {tournament.status === 'Registration finished!' ? (
+                                            <span className={classes.fullLabel}>Seats full</span>
+                                        ) : null}
+                                    </div>
+                                </div>
+                                {renderTournamentAverageStars(tournament)}
+                            </header>
+                            <div className={classes.cardBody}>
+                                <div className={classes.cardMain}>
+                                    <div className={classes.playersSection}>
+                                        <div className={classes.playersHeader}>
+                                            <button
+                                                className={`${classes.btn} ${classes.btnToggle}`}
+                                                onClick={() => toggleShowPlayers(tournament.id)}
+                                            >
+                                                {showPlayers[tournament.id] ? 'Hide players' : 'Show players'}
+                                            </button>
+                                        </div>
+                                        {showPlayers[tournament.id] &&
                                             renderPlayerList(
                                                 getTournamentPlayersObject(tournament),
                                                 buildPlayerListOptions(tournament)
                                             )}
-                                        {canInviteTournamentPlayers(tournament, {
-                                            isAdmin,
-                                            userNickName,
-                                            registeredCount: confirmedRosterCount,
-                                            maxPlayers: tournament.maxPlayers
-                                        }) && (
-                                            <div className={classes.inputGroup}>
-                                                <label htmlFor={`nickname-${tournament.id}`}>
-                                                    {isTournamentCreator(tournament, userNickName) && !isAdmin
-                                                        ? 'Invite player by nickname'
-                                                        : "Player's Nickname"}
-                                                </label>
-                                                {!isAdmin && isTournamentCreator(tournament, userNickName) && (
-                                                    <p className={classes.hostInviteHint}>
-                                                        Invited players join for free. Remaining seats can self-register
-                                                        on KonoPlay at no charge.
-                                                    </p>
-                                                )}
-                                                <input
-                                                    type="text"
-                                                    id={`nickname-${tournament.id}`}
-                                                    ref={nicknameRef}
-                                                    value={nicknameQuery}
-                                                    onChange={(e) => {
-                                                        const value = e.target.value;
-                                                        setNicknameQuery(value);
-                                                        updateNicknameSuggestions(
-                                                            value,
-                                                            getTournamentPlayersObject(tournament)
-                                                        );
-                                                    }}
-                                                    onFocus={() =>
-                                                        updateNicknameSuggestions(
-                                                            nicknameQuery,
-                                                            getTournamentPlayersObject(tournament)
-                                                        )
-                                                    }
-                                                    onKeyDown={(e) => handleNicknameKeyDown(e, tournament)}
-                                                    onBlur={() => {
-                                                        setTimeout(() => {
-                                                            setNicknameSuggestions([]);
-                                                            setActiveSuggestionIndex(-1);
-                                                        }, 120);
-                                                    }}
-                                                    autoComplete="off"
-                                                    required
-                                                />
-                                                {nicknameSuggestions.length > 0 && (
-                                                    <div className={classes.suggestionsList}>
-                                                        {nicknameSuggestions.map((nickname, index) => (
-                                                            <button
-                                                                key={nickname}
-                                                                type="button"
-                                                                className={
-                                                                    index === activeSuggestionIndex
-                                                                        ? `${classes.suggestionItem} ${classes.suggestionItemActive}`
-                                                                        : classes.suggestionItem
-                                                                }
-                                                                onMouseDown={(e) => {
-                                                                    e.preventDefault();
-                                                                    setNicknameQuery(nickname);
-                                                                    setNicknameSuggestions([]);
-                                                                    setActiveSuggestionIndex(-1);
-                                                                }}
-                                                                onMouseEnter={() => setActiveSuggestionIndex(index)}
-                                                            >
-                                                                {nickname}
-                                                            </button>
-                                                        ))}
-                                                    </div>
-                                                )}
-                                                <div className={classes.adminActions}>
-                                                    <button
-                                                        className={classes.btn}
-                                                        disabled={addingPlayerTournamentId === tournament.id}
-                                                        onClick={() => {
-                                                            const selectedNickname =
-                                                                activeSuggestionIndex >= 0
-                                                                    ? nicknameSuggestions[activeSuggestionIndex]
-                                                                    : nicknameQuery.trim();
-                                                            if (!selectedNickname) {
-                                                                return;
-                                                            }
-                                                            addUserTournament(
-                                                                tournament.id,
-                                                                selectedNickname,
-                                                                getTournamentPlayersObject(tournament),
-                                                                tournament.maxPlayers,
-                                                                { isAdminManagedAdd: true }
-                                                            );
-                                                        }}
-                                                    >
-                                                        {addingPlayerTournamentId === tournament.id ? (
-                                                            <span className={classes.loadingInline}>
-                                                                <span className={classes.spinner}></span>
-                                                                Adding...
-                                                            </span>
-                                                        ) : isTournamentCreator(tournament, userNickName) &&
-                                                          !isAdmin ? (
-                                                            'Invite player'
-                                                        ) : (
-                                                            'Add player'
-                                                        )}
-                                                    </button>
-                                                    {isAdmin && (
-                                                        <button
-                                                            className={`${classes.btn} ${classes.btnDanger}`}
-                                                            onClick={() =>
-                                                                fillTournamentWithRandomPlayers(
-                                                                    tournament.id,
-                                                                    getTournamentPlayersObject(tournament),
-                                                                    tournament.maxPlayers
-                                                                )
-                                                            }
-                                                        >
-                                                            Fill with random players
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        )}
-
-                                        {(authCtx.isAdmin || isTournamentCreator(tournament, userNickName)) &&
-                                            tournament.status === 'Registration finished!' && (
-                                                <div className={classes.startCta}>
-                                                    {tournament.type === 'league' ? (
-                                                        <button
-                                                            type="button"
-                                                            className={`${classes.btn} ${classes.btnStart}`}
-                                                            onClick={() => handleStartLeague(tournament.id)}
-                                                        >
-                                                            Start league
-                                                        </button>
-                                                    ) : null}
-                                                    {tournament.type === 'swiss' ? (
-                                                        <button
-                                                            type="button"
-                                                            className={`${classes.btn} ${classes.btnStart}`}
-                                                            onClick={() => handleStartSwiss(tournament.id)}
-                                                        >
-                                                            Start Swiss
-                                                        </button>
-                                                    ) : null}
-                                                    {tournament.type === 'cs-swiss' ? (
-                                                        <button
-                                                            type="button"
-                                                            className={`${classes.btn} ${classes.btnStart}`}
-                                                            onClick={() => handleStartSwiss(tournament.id)}
-                                                        >
-                                                            Start CS Swiss
-                                                        </button>
-                                                    ) : null}
-                                                    {isChampionsLeagueType(tournament.type) ? (
-                                                        <button
-                                                            type="button"
-                                                            className={`${classes.btn} ${classes.btnStart}`}
-                                                            onClick={() => {
-                                                                setClickedId(tournament.id);
-                                                                setTournamentPlayers(
-                                                                    getConfirmedBracketParticipantsObject(
-                                                                        tournament.players || {}
-                                                                    )
-                                                                );
-                                                                if (tournament.randomBracket) {
-                                                                    setSpinningWheelMode('champions-league');
-                                                                    setShowLiveDraw(true);
-                                                                    return;
-                                                                }
-                                                                handleStartChampionsLeague(tournament.id);
-                                                            }}
-                                                        >
-                                                            {tournament.randomBracket
-                                                                ? 'Draw groups (wheel)'
-                                                                : isChampionsLeagueTwoGroupType(tournament.type)
-                                                                  ? 'Start first group stage'
-                                                                  : 'Start group stage'}
-                                                        </button>
-                                                    ) : null}
-                                                    {!isScheduleTournamentType(tournament.type) ? (
-                                                        <button
-                                                            type="button"
-                                                            className={`${classes.btn} ${classes.btnStart}`}
-                                                            onClick={() =>
-                                                                showDetailsHandler(
-                                                                    tournament.status,
-                                                                    tournament.winners,
-                                                                    tournament.id,
-                                                                    tournament
-                                                                )
-                                                            }
-                                                        >
-                                                            Start tournament
-                                                        </button>
-                                                    ) : null}
-                                                </div>
-                                            )}
                                     </div>
 
-                                    <aside className={classes.cardAside}>
-                                        {!tournament.status.includes('Finished') && matcherinoCupUrl ? (
-                                            <div className={classes.prizePool}>
-                                                <MatcherinoEventDetailsCard
-                                                    matcherinoUrl={matcherinoCupUrl}
-                                                    tournament={tournament}
-                                                />
+                                    {(canRequestCommentator ||
+                                        commentatorRequest ||
+                                        approvedCommentator ||
+                                        approvedCommentators.length > 0 ||
+                                        (canManageCommentators && pendingCommentatorRequests.length > 0)) && (
+                                        <div className={classes.commentatorSection}>
+                                            <div className={classes.commentatorHeader}>
+                                                <p className={classes.infoLabel}>Commentators</p>
+                                                {approvedCommentators.some(
+                                                    (commentator) => commentator.isCommentating
+                                                ) ? (
+                                                    <span className={classes.commentatorLiveBadge}>On air</span>
+                                                ) : null}
                                             </div>
-                                        ) : displayableWinners.length > 0 ? (
-                                            <div className={classes.winnersSection}>
-                                                <h4>Winners</h4>
-                                                {displayableWinners.map(([place, winner]) => (
-                                                    <div key={place} className={classes.winnerItem}>
-                                                        <span className={classes.placeOrdinal}>
-                                                            {getPlaceLabel(place)}
-                                                        </span>
-                                                        <span className={classes.winnerNameLarge}>{winner}</span>
-                                                        <span className={classes.winnerStars}>
-                                                            <StarsComponent
-                                                                stars={roundToHalfStar(
-                                                                    getWinnerStars(tournament, winner)
-                                                                )}
-                                                            />
-                                                        </span>
+
+                                            {approvedCommentators.length > 0 ? (
+                                                <ul className={classes.commentatorList}>
+                                                    {approvedCommentators.map((commentator) => {
+                                                        const watchUrl = getTwitchWatchUrl(commentator.twitchLogin);
+                                                        return (
+                                                            <li
+                                                                key={commentator.commentatorUid}
+                                                                className={classes.commentatorItem}
+                                                            >
+                                                                <span className={classes.commentatorName}>
+                                                                    {commentator.name}
+                                                                </span>
+                                                                {commentator.isCommentating ? (
+                                                                    <span className={classes.commentatorLiveBadge}>
+                                                                        Commentating
+                                                                    </span>
+                                                                ) : null}
+                                                                {watchUrl ? (
+                                                                    <a
+                                                                        href={watchUrl}
+                                                                        target="_blank"
+                                                                        rel="noreferrer"
+                                                                        className={classes.commentatorWatchLink}
+                                                                    >
+                                                                        Twitch
+                                                                    </a>
+                                                                ) : null}
+                                                            </li>
+                                                        );
+                                                    })}
+                                                </ul>
+                                            ) : (
+                                                <p className={classes.commentatorHint}>
+                                                    Streamers can apply to commentate this cup once approved by the
+                                                    host.
+                                                </p>
+                                            )}
+
+                                            {canRequestCommentator ? (
+                                                <button
+                                                    type="button"
+                                                    className={classes.btn}
+                                                    disabled={commentatorActionKey === `${tournament.id}:request`}
+                                                    onClick={() => handleRequestCommentator(tournament)}
+                                                >
+                                                    {commentatorActionKey === `${tournament.id}:request`
+                                                        ? 'Submitting…'
+                                                        : 'Request to commentate'}
+                                                </button>
+                                            ) : null}
+
+                                            {commentatorRequest ? (
+                                                <div className={classes.registrationActions}>
+                                                    <div className={classes.registeredBadge}>
+                                                        Commentator request pending
                                                     </div>
-                                                ))}
+                                                    <button
+                                                        type="button"
+                                                        className={`${classes.btn} ${classes.btnDanger}`}
+                                                        disabled={commentatorActionKey === `${tournament.id}:withdraw`}
+                                                        onClick={() => handleWithdrawCommentatorRequest(tournament)}
+                                                    >
+                                                        {commentatorActionKey === `${tournament.id}:withdraw`
+                                                            ? 'Withdrawing…'
+                                                            : 'Withdraw request'}
+                                                    </button>
+                                                </div>
+                                            ) : null}
+
+                                            {approvedCommentator ? (
+                                                <div className={classes.registrationActions}>
+                                                    <div className={classes.registeredBadge}>Approved commentator</div>
+                                                    {canToggleCommentating ? (
+                                                        <button
+                                                            type="button"
+                                                            className={`${classes.btn} ${
+                                                                approvedCommentator.isCommentating
+                                                                    ? classes.btnDanger
+                                                                    : classes.btnSuccess
+                                                            }`}
+                                                            disabled={
+                                                                commentatorActionKey === `${tournament.id}:commentating`
+                                                            }
+                                                            onClick={() =>
+                                                                handleToggleCommentating(
+                                                                    tournament,
+                                                                    !approvedCommentator.isCommentating
+                                                                )
+                                                            }
+                                                        >
+                                                            {commentatorActionKey === `${tournament.id}:commentating`
+                                                                ? 'Saving…'
+                                                                : approvedCommentator.isCommentating
+                                                                  ? 'Stop commentating'
+                                                                  : 'Start commentating'}
+                                                        </button>
+                                                    ) : null}
+                                                </div>
+                                            ) : null}
+
+                                            {canManageCommentators && pendingCommentatorRequests.length > 0 ? (
+                                                <div className={classes.commentatorRequestsPanel}>
+                                                    <p className={classes.commentatorRequestsTitle}>Pending requests</p>
+                                                    <ul className={classes.commentatorRequestsList}>
+                                                        {pendingCommentatorRequests.map((request) => (
+                                                            <li
+                                                                key={request.requestId}
+                                                                className={classes.commentatorRequestItem}
+                                                            >
+                                                                <div className={classes.commentatorRequestMeta}>
+                                                                    <span>{request.name}</span>
+                                                                    {request.twitchLogin ? (
+                                                                        <a
+                                                                            href={getTwitchWatchUrl(
+                                                                                request.twitchLogin
+                                                                            )}
+                                                                            target="_blank"
+                                                                            rel="noreferrer"
+                                                                            className={classes.commentatorWatchLink}
+                                                                        >
+                                                                            @{request.twitchLogin}
+                                                                        </a>
+                                                                    ) : null}
+                                                                </div>
+                                                                <div className={classes.commentatorRequestActions}>
+                                                                    <button
+                                                                        type="button"
+                                                                        className={`${classes.btn} ${classes.btnSuccess}`}
+                                                                        disabled={
+                                                                            commentatorActionKey ===
+                                                                            `${tournament.id}:approve:${request.requestId}`
+                                                                        }
+                                                                        onClick={() =>
+                                                                            handleApproveCommentator(
+                                                                                tournament,
+                                                                                request.requestId,
+                                                                                request
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        Approve
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        className={`${classes.btn} ${classes.btnDanger}`}
+                                                                        disabled={
+                                                                            commentatorActionKey ===
+                                                                            `${tournament.id}:reject:${request.requestId}`
+                                                                        }
+                                                                        onClick={() =>
+                                                                            handleRejectCommentator(
+                                                                                tournament,
+                                                                                request.requestId,
+                                                                                request.name
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        Reject
+                                                                    </button>
+                                                                </div>
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                </div>
+                                            ) : null}
+                                        </div>
+                                    )}
+
+                                    <div className={classes.actionButtons}>
+                                        <button
+                                            className={`${classes.btn} ${classes.btnPrimary}`}
+                                            onClick={() =>
+                                                showDetailsHandler(
+                                                    tournament.status,
+                                                    tournament.winners,
+                                                    tournament.id,
+                                                    tournament
+                                                )
+                                            }
+                                        >
+                                            {getTournamentViewLabel(tournament.type)}
+                                        </button>
+
+                                        {canDeleteTournament(tournament, { isAdmin, userNickName }) && (
+                                            <button
+                                                type="button"
+                                                className={`${classes.btn} ${classes.btnDangerQuiet}`}
+                                                disabled={
+                                                    deletingTournamentId === tournament.id ||
+                                                    isTournamentDeleteBlocked(tournament)
+                                                }
+                                                title={
+                                                    isTournamentDeleteBlocked(tournament)
+                                                        ? 'Cannot delete after the tournament has started'
+                                                        : undefined
+                                                }
+                                                onClick={() => handleDeleteTournament(tournament)}
+                                            >
+                                                {deletingTournamentId === tournament.id ? 'Deleting…' : 'Delete'}
+                                            </button>
+                                        )}
+
+                                        {checkRegisterUser(userNickName, getTournamentPlayersObject(tournament)) ? (
+                                            <div className={classes.registrationActions}>
+                                                <div className={classes.registeredBadge}>
+                                                    {selfIsPendingWaitlist
+                                                        ? 'Waitlist (pending confirmation)'
+                                                        : 'You are registered'}
+                                                </div>
+                                                {selfIsPendingWaitlist ? (
+                                                    <p className={classes.waitlistNotice}>{WAITLIST_PLAYER_NOTICE}</p>
+                                                ) : null}
+                                                {matcherinoCupUrl && selfIsPendingWaitlist ? (
+                                                    <MatcherinoEventDetailsCard
+                                                        matcherinoUrl={matcherinoCupUrl}
+                                                        tournament={tournament}
+                                                        compact
+                                                        defaultOpen={false}
+                                                    />
+                                                ) : null}
+                                                {canLeaveTournament(tournament) && (
+                                                    <button
+                                                        type="button"
+                                                        className={`${classes.btn} ${classes.btnDanger}`}
+                                                        disabled={leavingTournamentId === tournament.id}
+                                                        onClick={() => handleLeaveTournament(tournament)}
+                                                    >
+                                                        {leavingTournamentId === tournament.id
+                                                            ? 'Leaving…'
+                                                            : 'Leave tournament'}
+                                                    </button>
+                                                )}
                                             </div>
-                                        ) : null}
-                                    </aside>
+                                        ) : (
+                                            countRegisteredPlayers(tournament) < tournament.maxPlayers &&
+                                            canShowSelfRegister(tournament) && (
+                                                <button
+                                                    className={classes.btn}
+                                                    onClick={() => requestSelfRegister(tournament)}
+                                                >
+                                                    Register
+                                                </button>
+                                            )
+                                        )}
+                                    </div>
+
+                                    {showDetails &&
+                                        clickedId === tournament.id &&
+                                        !isFullPageView &&
+                                        renderPlayerList(
+                                            getTournamentPlayersObject(tournament),
+                                            buildPlayerListOptions(tournament)
+                                        )}
+                                    {canInviteTournamentPlayers(tournament, {
+                                        isAdmin,
+                                        userNickName,
+                                        registeredCount: confirmedRosterCount,
+                                        maxPlayers: tournament.maxPlayers
+                                    }) && (
+                                        <div className={classes.inputGroup}>
+                                            <label htmlFor={`nickname-${tournament.id}`}>
+                                                {isTournamentCreator(tournament, userNickName) && !isAdmin
+                                                    ? 'Invite player by nickname'
+                                                    : "Player's Nickname"}
+                                            </label>
+                                            {!isAdmin && isTournamentCreator(tournament, userNickName) && (
+                                                <p className={classes.hostInviteHint}>
+                                                    Invited players join for free. Remaining seats can self-register on
+                                                    KonoPlay at no charge.
+                                                </p>
+                                            )}
+                                            <input
+                                                type="text"
+                                                id={`nickname-${tournament.id}`}
+                                                ref={nicknameRef}
+                                                value={nicknameQuery}
+                                                onChange={(e) => {
+                                                    const value = e.target.value;
+                                                    setNicknameQuery(value);
+                                                    updateNicknameSuggestions(
+                                                        value,
+                                                        getTournamentPlayersObject(tournament)
+                                                    );
+                                                }}
+                                                onFocus={() =>
+                                                    updateNicknameSuggestions(
+                                                        nicknameQuery,
+                                                        getTournamentPlayersObject(tournament)
+                                                    )
+                                                }
+                                                onKeyDown={(e) => handleNicknameKeyDown(e, tournament)}
+                                                onBlur={() => {
+                                                    setTimeout(() => {
+                                                        setNicknameSuggestions([]);
+                                                        setActiveSuggestionIndex(-1);
+                                                    }, 120);
+                                                }}
+                                                autoComplete="off"
+                                                required
+                                            />
+                                            {nicknameSuggestions.length > 0 && (
+                                                <div className={classes.suggestionsList}>
+                                                    {nicknameSuggestions.map((nickname, index) => (
+                                                        <button
+                                                            key={nickname}
+                                                            type="button"
+                                                            className={
+                                                                index === activeSuggestionIndex
+                                                                    ? `${classes.suggestionItem} ${classes.suggestionItemActive}`
+                                                                    : classes.suggestionItem
+                                                            }
+                                                            onMouseDown={(e) => {
+                                                                e.preventDefault();
+                                                                setNicknameQuery(nickname);
+                                                                setNicknameSuggestions([]);
+                                                                setActiveSuggestionIndex(-1);
+                                                            }}
+                                                            onMouseEnter={() => setActiveSuggestionIndex(index)}
+                                                        >
+                                                            {nickname}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            )}
+                                            <div className={classes.adminActions}>
+                                                <button
+                                                    className={classes.btn}
+                                                    disabled={addingPlayerTournamentId === tournament.id}
+                                                    onClick={() => {
+                                                        const selectedNickname =
+                                                            activeSuggestionIndex >= 0
+                                                                ? nicknameSuggestions[activeSuggestionIndex]
+                                                                : nicknameQuery.trim();
+                                                        if (!selectedNickname) {
+                                                            return;
+                                                        }
+                                                        addUserTournament(
+                                                            tournament.id,
+                                                            selectedNickname,
+                                                            getTournamentPlayersObject(tournament),
+                                                            tournament.maxPlayers,
+                                                            { isAdminManagedAdd: true }
+                                                        );
+                                                    }}
+                                                >
+                                                    {addingPlayerTournamentId === tournament.id ? (
+                                                        <span className={classes.loadingInline}>
+                                                            <span className={classes.spinner}></span>
+                                                            Adding...
+                                                        </span>
+                                                    ) : isTournamentCreator(tournament, userNickName) && !isAdmin ? (
+                                                        'Invite player'
+                                                    ) : (
+                                                        'Add player'
+                                                    )}
+                                                </button>
+                                                {isAdmin && (
+                                                    <button
+                                                        className={`${classes.btn} ${classes.btnDanger}`}
+                                                        onClick={() =>
+                                                            fillTournamentWithRandomPlayers(
+                                                                tournament.id,
+                                                                getTournamentPlayersObject(tournament),
+                                                                tournament.maxPlayers
+                                                            )
+                                                        }
+                                                    >
+                                                        Fill with random players
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {(authCtx.isAdmin || isTournamentCreator(tournament, userNickName)) &&
+                                        tournament.status === 'Registration finished!' && (
+                                            <div className={classes.startCta}>
+                                                {tournament.type === 'league' ? (
+                                                    <button
+                                                        type="button"
+                                                        className={`${classes.btn} ${classes.btnStart}`}
+                                                        onClick={() => handleStartLeague(tournament.id)}
+                                                    >
+                                                        Start league
+                                                    </button>
+                                                ) : null}
+                                                {tournament.type === 'swiss' ? (
+                                                    <button
+                                                        type="button"
+                                                        className={`${classes.btn} ${classes.btnStart}`}
+                                                        onClick={() => handleStartSwiss(tournament.id)}
+                                                    >
+                                                        Start Swiss
+                                                    </button>
+                                                ) : null}
+                                                {tournament.type === 'cs-swiss' ? (
+                                                    <button
+                                                        type="button"
+                                                        className={`${classes.btn} ${classes.btnStart}`}
+                                                        onClick={() => handleStartSwiss(tournament.id)}
+                                                    >
+                                                        Start CS Swiss
+                                                    </button>
+                                                ) : null}
+                                                {isChampionsLeagueType(tournament.type) ? (
+                                                    <button
+                                                        type="button"
+                                                        className={`${classes.btn} ${classes.btnStart}`}
+                                                        onClick={() => {
+                                                            setClickedId(tournament.id);
+                                                            setTournamentPlayers(
+                                                                getConfirmedBracketParticipantsObject(
+                                                                    tournament.players || {}
+                                                                )
+                                                            );
+                                                            if (tournament.randomBracket) {
+                                                                setSpinningWheelMode('champions-league');
+                                                                setShowLiveDraw(true);
+                                                                return;
+                                                            }
+                                                            handleStartChampionsLeague(tournament.id);
+                                                        }}
+                                                    >
+                                                        {tournament.randomBracket
+                                                            ? 'Draw groups (wheel)'
+                                                            : isChampionsLeagueTwoGroupType(tournament.type)
+                                                              ? 'Start first group stage'
+                                                              : 'Start group stage'}
+                                                    </button>
+                                                ) : null}
+                                                {!isScheduleTournamentType(tournament.type) ? (
+                                                    <button
+                                                        type="button"
+                                                        className={`${classes.btn} ${classes.btnStart}`}
+                                                        onClick={() =>
+                                                            showDetailsHandler(
+                                                                tournament.status,
+                                                                tournament.winners,
+                                                                tournament.id,
+                                                                tournament
+                                                            )
+                                                        }
+                                                    >
+                                                        Start tournament
+                                                    </button>
+                                                ) : null}
+                                            </div>
+                                        )}
                                 </div>
-                            </li>
-                        );
-                    })}
+
+                                <aside className={classes.cardAside}>
+                                    {!tournament.status.includes('Finished') && matcherinoCupUrl ? (
+                                        <div className={classes.prizePool}>
+                                            <MatcherinoEventDetailsCard
+                                                matcherinoUrl={matcherinoCupUrl}
+                                                tournament={tournament}
+                                            />
+                                        </div>
+                                    ) : displayableWinners.length > 0 ? (
+                                        <div className={classes.winnersSection}>
+                                            <h4>Winners</h4>
+                                            {displayableWinners.map(([place, winner]) => (
+                                                <div key={place} className={classes.winnerItem}>
+                                                    <span className={classes.placeOrdinal}>{getPlaceLabel(place)}</span>
+                                                    <span className={classes.winnerNameLarge}>{winner}</span>
+                                                    <span className={classes.winnerStars}>
+                                                        <StarsComponent
+                                                            stars={roundToHalfStar(getWinnerStars(tournament, winner))}
+                                                        />
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : null}
+                                </aside>
+                            </div>
+                        </li>
+                    );
+                })}
             </ul>
         ) : (
             <div className={classes.noTournaments}>No current tournaments available</div>
@@ -3325,119 +3382,123 @@ const TournamentList = () => {
     if (isFullPageView) {
         return (
             <>
-            <div className={classes.tournamentFullPage}>
-                <div className={classes.tournamentFullPageBar}>
-                    <button type="button" className={classes.tournamentBackBtn} onClick={closeTournamentView}>
-                        ← Back to tournaments
-                    </button>
-                    <div className={classes.tournamentBanner}>
-                        <h2 className={classes.tournamentFullPageTitle}>
-                            {activeTournament.name}
-                            {activeSeasonName ? <span className={classes.formatTag}>{activeSeasonName}</span> : null}
-                            {getTournamentMinRating(activeTournament) ? (
-                                <span className={`${classes.formatTag} ${classes.minRatingTag}`}>
-                                    {formatMinRatingBadgeLabel(getTournamentMinRating(activeTournament))}
-                                </span>
+                <div className={classes.tournamentFullPage}>
+                    <div className={classes.tournamentFullPageBar}>
+                        <button type="button" className={classes.tournamentBackBtn} onClick={closeTournamentView}>
+                            ← Back to tournaments
+                        </button>
+                        <div className={classes.tournamentBanner}>
+                            <h2 className={classes.tournamentFullPageTitle}>
+                                {activeTournament.name}
+                                {activeSeasonName ? (
+                                    <span className={classes.formatTag}>{activeSeasonName}</span>
+                                ) : null}
+                                {getTournamentMinRating(activeTournament) ? (
+                                    <span className={`${classes.formatTag} ${classes.minRatingTag}`}>
+                                        {formatMinRatingBadgeLabel(getTournamentMinRating(activeTournament))}
+                                    </span>
+                                ) : null}
+                            </h2>
+                            <span
+                                className={`${classes.statusBadge} ${classes.tournamentBannerStatus} ${classes[getTournamentStatusClass(activeTournament.status)] || ''}`}
+                            >
+                                {activeTournament.status}
+                            </span>
+                            {activeTournament.createdBy ? (
+                                <p className={classes.tournamentOrganizer}>
+                                    Organizer: {activeTournament.createdBy}
+                                    <HostOrganizerBadge
+                                        hostPlanTier={activeTournament.hostPlanTier}
+                                        isTournamentOrganizer
+                                    />
+                                </p>
                             ) : null}
-                        </h2>
-                        <span
-                            className={`${classes.statusBadge} ${classes.tournamentBannerStatus} ${classes[getTournamentStatusClass(activeTournament.status)] || ''}`}
+                        </div>
+                    </div>
+                    <div className={classes.tournamentFullPageBody}>
+                        <TournamentHub
+                            tournament={activeTournament}
+                            activeTab={hubTab}
+                            onTabChange={handleHubTabChange}
                         >
-                            {activeTournament.status}
-                        </span>
-                        {activeTournament.createdBy ? (
-                            <p className={classes.tournamentOrganizer}>
-                                Organizer: {activeTournament.createdBy}
-                                <HostOrganizerBadge
-                                    hostPlanTier={activeTournament.hostPlanTier}
-                                    isTournamentOrganizer
+                            {showLiveDraw && activeTournament ? (
+                                <LiveDrawCeremony
+                                    tournamentId={clickedId}
+                                    tournament={activeTournament}
+                                    players={tournamentPlayers}
+                                    onStartTournament={handleStartTournament}
+                                    presentationMode={spinningWheelMode}
                                 />
-                            </p>
-                        ) : null}
+                            ) : (
+                                <TournamentBracket
+                                    key={clickedId}
+                                    fullScreen
+                                    maxPlayers={activeTournament.maxPlayers}
+                                    tournamentId={clickedId}
+                                    tournamentStatus={tournamentStatus}
+                                    tournamentWinners={tournamentWinnersObject}
+                                    strictCastlePick={Boolean(activeTournament.strictCastlePick)}
+                                    createdBy={activeTournament.createdBy || null}
+                                    createdByUid={activeTournament.createdByUid || null}
+                                    matchRegulationsTournament={activeTournament}
+                                />
+                            )}
+                        </TournamentHub>
                     </div>
                 </div>
-                <div className={classes.tournamentFullPageBody}>
-                    <TournamentHub tournament={activeTournament} activeTab={hubTab} onTabChange={handleHubTabChange}>
-                        {showLiveDraw && activeTournament ? (
-                            <LiveDrawCeremony
-                                tournamentId={clickedId}
-                                tournament={activeTournament}
-                                players={tournamentPlayers}
-                                onStartTournament={handleStartTournament}
-                                presentationMode={spinningWheelMode}
-                            />
-                        ) : (
-                            <TournamentBracket
-                                key={clickedId}
-                                fullScreen
-                                maxPlayers={activeTournament.maxPlayers}
-                                tournamentId={clickedId}
-                                tournamentStatus={tournamentStatus}
-                                tournamentWinners={tournamentWinnersObject}
-                                strictCastlePick={Boolean(activeTournament.strictCastlePick)}
-                                createdBy={activeTournament.createdBy || null}
-                                createdByUid={activeTournament.createdByUid || null}
-                                matchRegulationsTournament={activeTournament}
-                            />
-                        )}
-                    </TournamentHub>
-                </div>
-            </div>
-            {registrationModalNode}
+                {registrationModalNode}
             </>
         );
     }
 
     return (
         <>
-        <div className={`${classes.tournamentContainer} data-page`}>
-            <div className={classes.pageHeader}>
-                <div className={classes.pageTitleBlock}>
-                    <h2 className={classes.tournamentHeader}>Current tournaments</h2>
-                    <p className={classes.pageSubtitle}>Browse seasons and cups, register, and open brackets.</p>
-                </div>
-                <div className={classes.headerActions}>
-                    {isLogged && (
-                        <button
-                            type="button"
-                            className={`${classes.addTournamentBtn} ${isAddTournamentDisabled ? classes.addTournamentBtnMuted : ''}`}
-                            onClick={openAddTournament}
-                            title={addTournamentHint}
+            <div className={`${classes.tournamentContainer} data-page`}>
+                <div className={classes.pageHeader}>
+                    <div className={classes.pageTitleBlock}>
+                        <h2 className={classes.tournamentHeader}>Current tournaments</h2>
+                        <p className={classes.pageSubtitle}>Browse seasons and cups, register, and open brackets.</p>
+                    </div>
+                    <div className={classes.headerActions}>
+                        {isLogged && (
+                            <button
+                                type="button"
+                                className={`${classes.addTournamentBtn} ${isAddTournamentDisabled ? classes.addTournamentBtnMuted : ''}`}
+                                onClick={openAddTournament}
+                                title={addTournamentHint}
+                            >
+                                Add tournament
+                            </button>
+                        )}
+                        <select
+                            className={classes.statusFilter}
+                            value={sortBy}
+                            onChange={(e) => handleSortChange(e.target.value)}
+                            aria-label="Sort tournaments"
                         >
-                            Add tournament
-                        </button>
-                    )}
-                    <select
-                        className={classes.statusFilter}
-                        value={sortBy}
-                        onChange={(e) => handleSortChange(e.target.value)}
-                        aria-label="Sort tournaments"
-                    >
-                        <option value="date">Sort by date</option>
-                        <option value="stars">Sort by stars</option>
-                        <option value="prizePool">Sort by prize pool</option>
-                    </select>
+                            <option value="date">Sort by date</option>
+                            <option value="stars">Sort by stars</option>
+                            <option value="prizePool">Sort by prize pool</option>
+                        </select>
+                    </div>
                 </div>
+                <TournamentListFilterBar
+                    filters={listFilters}
+                    onChange={updateListFilters}
+                    onReset={resetListFilters}
+                    resultCount={listedCupCount}
+                    isAdmin={isAdmin}
+                />
+                <SeasonBar
+                    seasons={seasons}
+                    tournaments={filteredTournaments}
+                    selectedId={seasonFilter}
+                    onSelect={selectSeason}
+                    loadError={isLogged ? seasonsError : ''}
+                />
+                {tournamentList}
             </div>
-            <TournamentListFilterBar
-                filters={listFilters}
-                onChange={updateListFilters}
-                onReset={resetListFilters}
-                resultCount={listedCupCount}
-                isAdmin={isAdmin}
-            />
-            <SeasonBar
-                seasons={seasons}
-                tournaments={filteredTournaments}
-                selectedId={seasonFilter}
-                onSelect={selectSeason}
-                canCreate={isLogged}
-                onCreate={handleCreateSeason}
-                loadError={isLogged ? seasonsError : ''}
-            />
-            {tournamentList}
-        </div>
-        {registrationModalNode}
+            {registrationModalNode}
         </>
     );
 };

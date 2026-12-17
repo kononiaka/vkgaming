@@ -23,7 +23,7 @@ const PublicLinksField = ({ userId, links, onSaved }) => {
             twitch: nextLinks.twitch || '',
             youtube: nextLinks.youtube || ''
         });
-    }, [links?.telegram, links?.twitch, links?.youtube]);
+    }, [links]);
 
     const saveField = async (key) => {
         if (!userId) {

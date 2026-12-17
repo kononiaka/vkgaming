@@ -44,12 +44,7 @@ const BOUNTY_ID_PATTERNS = [
 const bountyCache = new Map();
 const BOUNTY_CACHE_TTL_MS = 4 * 60 * 1000;
 
-const GENERIC_BANNER_FRAGMENTS = [
-    'matcherino-default',
-    '/defaults/',
-    'placeholder',
-    'default-banner'
-];
+const GENERIC_BANNER_FRAGMENTS = ['matcherino-default', '/defaults/', 'placeholder', 'default-banner'];
 
 export const sanitizeMatcherinoPlainText = (raw, { maxLength = 4000 } = {}) => {
     const stripped = String(raw || '')
@@ -242,7 +237,7 @@ export const extractMatcherinoBountyId = (rawUrl) => {
     return null;
 };
 
-export const matcherinoCentsToUsd = (cents) => Math.round((Number(cents) || 0)) / 100;
+export const matcherinoCentsToUsd = (cents) => Math.round(Number(cents) || 0) / 100;
 
 export const mapMatcherinoTransactionsToSupporters = (transactions, { limit = 50 } = {}) =>
     (Array.isArray(transactions) ? transactions : [])
@@ -358,10 +353,9 @@ export const parseMatcherinoBountyPayload = (payload) => {
         startsAt: body.startsAt || body.startAt || null,
         status: String(body.status || '').trim(),
         statusLabel: formatMatcherinoStatusLabel(body.status),
-        organizerName: sanitizeMatcherinoPlainText(
-            organizer?.displayName || organizer?.userName || organizer?.name,
-            { maxLength: 120 }
-        ),
+        organizerName: sanitizeMatcherinoPlainText(organizer?.displayName || organizer?.userName || organizer?.name, {
+            maxLength: 120
+        }),
         organizerAvatarUrl: isUsableMatcherinoBannerUrl(organizer?.avatar) ? String(organizer.avatar).trim() : null,
         stretchGoals: parseMatcherinoStretchGoals(body),
         contributorCount: Number.isFinite(Number(body.donorCount)) ? Number(body.donorCount) : supporters.length,
@@ -421,7 +415,9 @@ export const fetchMatcherinoBountyById = async (bountyId, { fetchFn = fetch, ttl
     }
 
     try {
-        const response = await fetchFn(`${resolveMatcherinoApiUrl(MATCHERINO_BOUNTY_API)}?id=${encodeURIComponent(id)}`);
+        const response = await fetchFn(
+            `${resolveMatcherinoApiUrl(MATCHERINO_BOUNTY_API)}?id=${encodeURIComponent(id)}`
+        );
         const parsed = await parseMatcherinoApiResponse(response);
         if (parsed.ok) {
             writeCachedBounty(id, parsed, ttlMs);

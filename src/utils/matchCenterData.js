@@ -74,10 +74,7 @@ export const resolvePlayerTwitchLogin = (
     extractTwitchLogin(tournamentPlayer?.twitch) ||
     extractTwitchLogin(tournamentPlayer?.links?.twitch);
 
-export const resolvePlayerYoutubeUrl = (
-    nickname,
-    { youtubeByNickname = {}, tournamentPlayer = null } = {}
-) =>
+export const resolvePlayerYoutubeUrl = (nickname, { youtubeByNickname = {}, tournamentPlayer = null } = {}) =>
     youtubeByNickname[nickname] ||
     normalizeSocialUrl(tournamentPlayer?.youtube, 'youtube') ||
     normalizeSocialUrl(tournamentPlayer?.links?.youtube, 'youtube');
@@ -100,12 +97,12 @@ export const isGameSessionActive = (game) => {
 
     return Boolean(
         game.restartsFinished === false ||
-            game.restart1_111 ||
-            game.restart1_112 ||
-            game.restart2_111 ||
-            game.restart2_112 ||
-            game.gold1 ||
-            game.gold2
+        game.restart1_111 ||
+        game.restart1_112 ||
+        game.restart2_111 ||
+        game.restart2_112 ||
+        game.gold1 ||
+        game.gold2
     );
 };
 
@@ -150,13 +147,9 @@ const enrichPair = (pair, context) => {
     const team1Members = isDoublesTournament(tournament) ? getDoublesMemberNicknames(team1Player) : [];
     const team2Members = isDoublesTournament(tournament) ? getDoublesMemberNicknames(team2Player) : [];
     const team1AvatarKey =
-        isDoublesTournament(tournament) && team1Player
-            ? getDoublesPrimaryNickname(team1Player)
-            : pair.team1;
+        isDoublesTournament(tournament) && team1Player ? getDoublesPrimaryNickname(team1Player) : pair.team1;
     const team2AvatarKey =
-        isDoublesTournament(tournament) && team2Player
-            ? getDoublesPrimaryNickname(team2Player)
-            : pair.team2;
+        isDoublesTournament(tournament) && team2Player ? getDoublesPrimaryNickname(team2Player) : pair.team2;
     const team1BountyBoss = resolveBracketSideBoss(tournament?.players, pair.team1);
     const team2BountyBoss = resolveBracketSideBoss(tournament?.players, pair.team2);
     const team1BountyClaimed = bracketSideClaimedBounty(pair, pair.team1);
@@ -299,8 +292,7 @@ export const fetchMatchCenterMatches = async ({ includeDemo = true } = {}) => {
         return { liveGames: [], upcomingMatches: [] };
     }
 
-    const { avatarByNickname, countryLookup, twitchByNickname, youtubeByNickname } =
-        buildUserLookups(usersData);
+    const { avatarByNickname, countryLookup, twitchByNickname, youtubeByNickname } = buildUserLookups(usersData);
     const liveGames = [];
     const upcomingMatches = [];
 
@@ -325,10 +317,7 @@ export const fetchMatchCenterMatches = async ({ includeDemo = true } = {}) => {
             const commentatorStreamLogin = getActiveCommentatorLogins(tournament)[0] || null;
 
             stage.forEach((pair, pairIndex) => {
-                if (
-                    !includeDemo &&
-                    isDemoBracketMatch({ tournament, team1: pair.team1, team2: pair.team2 })
-                ) {
+                if (!includeDemo && isDemoBracketMatch({ tournament, team1: pair.team1, team2: pair.team2 })) {
                     return;
                 }
                 const { liveGame, upcoming } = enrichPair(pair, {
@@ -394,8 +383,7 @@ export const fetchMatchCenterMatch = async (tournamentId, stageIndex, pairIndex,
         return null;
     }
 
-    const { avatarByNickname, countryLookup, twitchByNickname, youtubeByNickname } =
-        buildUserLookups(usersData);
+    const { avatarByNickname, countryLookup, twitchByNickname, youtubeByNickname } = buildUserLookups(usersData);
     const commentatorStreamLogin = getActiveCommentatorLogins(tournament)[0] || null;
     const context = {
         tournamentId,
@@ -421,13 +409,9 @@ export const fetchMatchCenterMatch = async (tournamentId, stageIndex, pairIndex,
         const team1Members = isDoublesTournament(tournament) ? getDoublesMemberNicknames(team1Player) : [];
         const team2Members = isDoublesTournament(tournament) ? getDoublesMemberNicknames(team2Player) : [];
         const team1AvatarKey =
-            isDoublesTournament(tournament) && team1Player
-                ? getDoublesPrimaryNickname(team1Player)
-                : pair.team1;
+            isDoublesTournament(tournament) && team1Player ? getDoublesPrimaryNickname(team1Player) : pair.team1;
         const team2AvatarKey =
-            isDoublesTournament(tournament) && team2Player
-                ? getDoublesPrimaryNickname(team2Player)
-                : pair.team2;
+            isDoublesTournament(tournament) && team2Player ? getDoublesPrimaryNickname(team2Player) : pair.team2;
         const team1BountyBoss = resolveBracketSideBoss(tournament?.players, pair.team1);
         const team2BountyBoss = resolveBracketSideBoss(tournament?.players, pair.team2);
         const team1BountyClaimed = bracketSideClaimedBounty(pair, pair.team1);

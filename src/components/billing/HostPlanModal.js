@@ -2,11 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import Modal from '../Modal/Modal';
 import AuthContext from '../../store/auth-context';
 import { fetchUserEntitlements } from '../../api/hostEntitlements';
-import {
-    getPassBalances,
-    hasActiveProSubscription,
-    HOST_PLAN_TIER_IDS
-} from '../../config/hostPlans';
+import { getPassBalances, hasActiveProSubscription, HOST_PLAN_TIER_IDS } from '../../config/hostPlans';
 import {
     buildPolarCheckoutUrlForProduct,
     getPolarCustomerPortalUrl,

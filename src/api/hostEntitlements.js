@@ -45,8 +45,7 @@ export function resolveHostPlanTier(gate, isAdmin = false) {
  * @param {object} formState
  */
 export function tournamentConfigToEntitlementConfig(formState) {
-    const matcherino =
-        typeof formState.matcherinoUrl === 'string' ? formState.matcherinoUrl.trim() : '';
+    const matcherino = typeof formState.matcherinoUrl === 'string' ? formState.matcherinoUrl.trim() : '';
     const waitlistMode = formState.requireHostConfirmation === true || matcherino.length > 0;
 
     return normalizeTournamentEntitlementConfig({
@@ -67,7 +66,12 @@ export function tournamentConfigToEntitlementConfig(formState) {
  * @param {boolean} [isAdmin]
  * @param {number} [now]
  */
-export function getTournamentCreationEntitlementState(entitlements, tournamentConfig, isAdmin = false, now = Date.now()) {
+export function getTournamentCreationEntitlementState(
+    entitlements,
+    tournamentConfig,
+    isAdmin = false,
+    now = Date.now()
+) {
     const gate = canCreateTournamentWithEntitlements(entitlements, tournamentConfig, isAdmin, now);
     return {
         ...gate,
@@ -188,7 +192,12 @@ export function gateAfterStandardPassContention(entitlements, tournamentConfig, 
     }
 
     if (balances.all_access_20 > 0) {
-        const requiredTier = canCreateTournamentWithEntitlements(entitlements, tournamentConfig, false, now).requiredTier;
+        const requiredTier = canCreateTournamentWithEntitlements(
+            entitlements,
+            tournamentConfig,
+            false,
+            now
+        ).requiredTier;
         if (requiredTier === HOST_PLAN_TIER_IDS.STANDARD_10) {
             return {
                 allowed: true,
@@ -278,9 +287,7 @@ export async function consumeEntitlementForTournament(uid, tournamentConfig, isA
     }
 
     const consumptionSource =
-        consumeField === 'standard_10'
-            ? HOST_PLAN_TIER_IDS.STANDARD_10
-            : HOST_PLAN_TIER_IDS.ALL_ACCESS_20;
+        consumeField === 'standard_10' ? HOST_PLAN_TIER_IDS.STANDARD_10 : HOST_PLAN_TIER_IDS.ALL_ACCESS_20;
 
     return {
         ok: true,

@@ -42,12 +42,9 @@ describe('resolveHostPlanTier', () => {
             )
         ).toBe(HOST_PLAN_TIER_IDS.PRO_49);
 
-        expect(
-            resolveHostPlanTier(
-                canCreateTournamentWithEntitlements(null, allAccessConfig, true, NOW),
-                true
-            )
-        ).toBe(HOST_PLAN_TIER_IDS.ALL_ACCESS_20);
+        expect(resolveHostPlanTier(canCreateTournamentWithEntitlements(null, allAccessConfig, true, NOW), true)).toBe(
+            HOST_PLAN_TIER_IDS.ALL_ACCESS_20
+        );
     });
 });
 
@@ -158,12 +155,9 @@ describe('consumeEntitlementForTournament', () => {
 
     test('free configuration does not decrement passes', async () => {
         const decrementPass = jest.fn();
-        const result = await consumeEntitlementForTournament(
-            'uid-1',
-            { maxPlayers: 4, type: 'kick-off' },
-            false,
-            { ...baseDeps(null, decrementPass) }
-        );
+        const result = await consumeEntitlementForTournament('uid-1', { maxPlayers: 4, type: 'kick-off' }, false, {
+            ...baseDeps(null, decrementPass)
+        });
 
         expect(result).toMatchObject({
             ok: true,
@@ -215,9 +209,9 @@ describe('consumeEntitlementForTournament', () => {
             ...baseDeps(entitlements, decrementPass)
         });
 
-        expect(passFieldToConsumeForGate(canCreateTournamentWithEntitlements(entitlements, swissConfig, false, NOW))).toBe(
-            'standard_10'
-        );
+        expect(
+            passFieldToConsumeForGate(canCreateTournamentWithEntitlements(entitlements, swissConfig, false, NOW))
+        ).toBe('standard_10');
         expect(decrementPass).toHaveBeenCalledWith('uid-1', 'standard_10');
         expect(result).toMatchObject({
             ok: true,

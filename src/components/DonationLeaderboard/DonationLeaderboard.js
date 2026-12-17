@@ -140,8 +140,7 @@ const DonationLeaderboard = ({
                         </p>
                     ) : (
                         <p>
-                            Personal creator support only — not tournament prize pools.{' '}
-                            <Link to="/terms">Terms</Link>
+                            Personal creator support only — not tournament prize pools. <Link to="/terms">Terms</Link>
                         </p>
                     )}
                 </div>

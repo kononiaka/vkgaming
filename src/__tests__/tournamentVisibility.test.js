@@ -1,7 +1,4 @@
-import {
-    canManageTournamentSwiss,
-    isTournamentCreator
-} from '../utils/tournamentVisibility';
+import { canManageTournamentSwiss, isTournamentCreator } from '../utils/tournamentVisibility';
 
 jest.mock('../api/authFetch', () => ({
     getFirebaseUid: () => 'uid-owner'

@@ -10,9 +10,7 @@ export const shuffleArray = (
     maxPlayers
 ) => {
     //if preparedBracket is true - players won't be set as of now
-    let tournamentPlayers = playersObj
-        ? Object.values(playersObj).filter(isConfirmedBracketParticipant)
-        : null;
+    let tournamentPlayers = playersObj ? Object.values(playersObj).filter(isConfirmedBracketParticipant) : null;
 
     const bracketSlotCount = getKickoffBracketSlotCount(maxPlayers);
     const shuffledArray = tournamentPlayers ? shufflePlayers(tournamentPlayers) : [];

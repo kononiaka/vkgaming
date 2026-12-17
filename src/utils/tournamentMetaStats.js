@@ -200,8 +200,7 @@ export const summarizeKonoplayCupTotals = (rows = []) => {
     const losses = list.reduce((sum, row) => sum + (Number(row.lose) || 0), 0);
     const castleAppearances = list.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
     const mapGames = wins;
-    const totalsConsistent =
-        wins === losses && castleAppearances > 0 && wins + losses === castleAppearances;
+    const totalsConsistent = wins === losses && castleAppearances > 0 && wins + losses === castleAppearances;
 
     return {
         castles: list.length,

@@ -54,9 +54,7 @@ const TournamentRosterList = ({
                         defaultValue={player?.bountyLabel || ''}
                         placeholder="e.g. $10 Bounty"
                         disabled={busy}
-                        onBlur={(event) =>
-                            rosterManagement.onSetBountyLabel?.(playerKey, event.target.value.trim())
-                        }
+                        onBlur={(event) => rosterManagement.onSetBountyLabel?.(playerKey, event.target.value.trim())}
                     />
                 ) : null}
             </div>
@@ -87,7 +85,10 @@ const TournamentRosterList = ({
             return (
                 <div className={classes.rowActions}>
                     {player?.ratingUnverified ? (
-                        <span className={classes.ratingUnverified} title="Not found in HotA Meta top leaderboard at signup">
+                        <span
+                            className={classes.ratingUnverified}
+                            title="Not found in HotA Meta top leaderboard at signup"
+                        >
                             Unranked / Rating unverified
                         </span>
                     ) : null}
@@ -188,7 +189,9 @@ const TournamentRosterList = ({
                                         }
                                         kicking={kickOptions?.kickingPlayerKey === playerKey}
                                     />
-                                    {isBossParticipant(player) ? <BountyBossBadge label={getBossBountyLabel(player)} /> : null}
+                                    {isBossParticipant(player) ? (
+                                        <BountyBossBadge label={getBossBountyLabel(player)} />
+                                    ) : null}
                                     {renderDoublesMeta(player)}
                                 </div>
                                 {renderBountyBossControls(playerKey, player)}
@@ -226,7 +229,9 @@ const TournamentRosterList = ({
                             <li key={playerKey} className={classes.rosterRow}>
                                 <div className={classes.rosterMain}>
                                     <TournamentPlayerChip asListItem={false} player={player} />
-                                    {isBossParticipant(player) ? <BountyBossBadge label={getBossBountyLabel(player)} /> : null}
+                                    {isBossParticipant(player) ? (
+                                        <BountyBossBadge label={getBossBountyLabel(player)} />
+                                    ) : null}
                                     {renderDoublesMeta(player)}
                                 </div>
                                 {renderBountyBossControls(playerKey, player)}
@@ -237,7 +242,9 @@ const TournamentRosterList = ({
                 )}
             </section>
 
-            {matcherinoUrl ? <MatcherinoEventDetailsCard matcherinoUrl={matcherinoUrl} compact defaultOpen={false} /> : null}
+            {matcherinoUrl ? (
+                <MatcherinoEventDetailsCard matcherinoUrl={matcherinoUrl} compact defaultOpen={false} />
+            ) : null}
         </div>
     );
 };

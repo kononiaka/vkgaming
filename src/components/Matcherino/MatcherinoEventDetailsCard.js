@@ -84,9 +84,7 @@ const MatcherinoEventDetailsCard = ({ matcherinoUrl, tournament = null, compact 
             <details className={classes.details} open={defaultOpen}>
                 <summary className={classes.summary}>
                     <span className={classes.summaryTitle}>External Matcherino Event Overview</span>
-                    {details.statusLabel ? (
-                        <span className={classes.statusPill}>{details.statusLabel}</span>
-                    ) : null}
+                    {details.statusLabel ? <span className={classes.statusPill}>{details.statusLabel}</span> : null}
                 </summary>
 
                 <div className={classes.body}>
@@ -135,8 +133,8 @@ const MatcherinoEventDetailsCard = ({ matcherinoUrl, tournament = null, compact 
                                     : ''}
                             </p>
                             <p className={classes.disclaimer}>
-                                Crowdfunding and payouts are managed externally on Matcherino. KonoPlay does not hold
-                                or pay prize money.
+                                Crowdfunding and payouts are managed externally on Matcherino. KonoPlay does not hold or
+                                pay prize money.
                             </p>
                         </div>
                     ) : null}
@@ -144,10 +142,7 @@ const MatcherinoEventDetailsCard = ({ matcherinoUrl, tournament = null, compact 
                     {Array.isArray(details.stretchGoals) && details.stretchGoals.length > 0 ? (
                         <ul className={classes.goalsList} aria-label="Matcherino crowdfunding goals">
                             {details.stretchGoals.map((goal) => (
-                                <li
-                                    key={goal.id}
-                                    className={goal.unlocked ? classes.goalUnlocked : classes.goalLocked}
-                                >
+                                <li key={goal.id} className={goal.unlocked ? classes.goalUnlocked : classes.goalLocked}>
                                     {goal.thresholdUsd > 0 ? `${formatMatcherinoUsd(goal.thresholdUsd)} — ` : ''}
                                     {goal.title}
                                 </li>

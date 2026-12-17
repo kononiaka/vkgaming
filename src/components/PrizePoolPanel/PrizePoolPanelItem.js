@@ -8,8 +8,7 @@ const PrizePoolPanelItem = ({ entry }) => {
     const showBanner = Boolean(bannerUrl) && !bannerHidden;
     const matcherinoTitle = String(entry.matcherinoEventTitle || '').trim();
     const cupName = entry.name || 'Live tournament';
-    const showMatcherinoTitle =
-        matcherinoTitle.length > 0 && matcherinoTitle.toLowerCase() !== cupName.toLowerCase();
+    const showMatcherinoTitle = matcherinoTitle.length > 0 && matcherinoTitle.toLowerCase() !== cupName.toLowerCase();
 
     return (
         <article className={classes.item}>

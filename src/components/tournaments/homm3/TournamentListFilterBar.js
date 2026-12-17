@@ -1,17 +1,7 @@
-import {
-    DEFAULT_TOURNAMENT_LIST_FILTERS,
-    hasActiveTournamentListFilters
-} from '../../../utils/tournamentListFilters';
+import { DEFAULT_TOURNAMENT_LIST_FILTERS, hasActiveTournamentListFilters } from '../../../utils/tournamentListFilters';
 import classes from './TournamentListFilterBar.module.css';
 
-const TournamentListFilterBar = ({
-    filters,
-    onChange,
-    onReset,
-    resultCount,
-    isAdmin,
-    className = ''
-}) => {
+const TournamentListFilterBar = ({ filters, onChange, onReset, resultCount, isAdmin, className = '' }) => {
     const active = hasActiveTournamentListFilters(filters);
     const merged = { ...DEFAULT_TOURNAMENT_LIST_FILTERS, ...filters };
 

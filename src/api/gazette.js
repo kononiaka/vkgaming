@@ -1,6 +1,17 @@
 import { FIREBASE_DATABASE_URL, FIREBASE_FUNCTIONS_BASE } from '../config/firebase';
 import { authFetch, getAuthToken } from './authFetch';
-import { buildGazetteFacts, fillGazetteText, gazetteArchiveIdsForIssue, isSameGazetteIssue, listGazetteIssues, nextPublishedGazetteIssue, preferMatchingGazetteDraft, previewGazetteIssue, sanitizeGazetteIssue, selectGazetteFacts } from '../utils/gazette';
+import {
+    buildGazetteFacts,
+    fillGazetteText,
+    gazetteArchiveIdsForIssue,
+    isSameGazetteIssue,
+    listGazetteIssues,
+    nextPublishedGazetteIssue,
+    preferMatchingGazetteDraft,
+    previewGazetteIssue,
+    sanitizeGazetteIssue,
+    selectGazetteFacts
+} from '../utils/gazette';
 
 const GAZETTE_CURRENT_URL = `${FIREBASE_DATABASE_URL}/gazette/current.json`;
 const GAZETTE_DRAFT_URL = `${FIREBASE_DATABASE_URL}/gazette/draft.json`;

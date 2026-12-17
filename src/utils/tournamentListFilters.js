@@ -231,7 +231,9 @@ export const matchesTournamentListFilters = (tournament, filters, matcherinoByUr
 };
 
 export const filterTournaments = (tournaments, filters, matcherinoByUrl = {}, context = {}) =>
-    (tournaments || []).filter((tournament) => matchesTournamentListFilters(tournament, filters, matcherinoByUrl, context));
+    (tournaments || []).filter((tournament) =>
+        matchesTournamentListFilters(tournament, filters, matcherinoByUrl, context)
+    );
 
 export const hasActiveTournamentListFilters = (filters) => {
     const merged = { ...DEFAULT_TOURNAMENT_LIST_FILTERS, ...(filters || {}) };

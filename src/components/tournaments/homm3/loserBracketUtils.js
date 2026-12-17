@@ -122,8 +122,7 @@ const createEmptyPair = (stageName, playoffsGames, tournamentPlayoffGamesFinal) 
         winner: null,
         color1: 'red',
         color2: 'blue',
-        bracketSide:
-            stageName === 'Grand Final' ? 'grand_final' : stageName.startsWith('LB') ? 'losers' : 'winners'
+        bracketSide: stageName === 'Grand Final' ? 'grand_final' : stageName.startsWith('LB') ? 'losers' : 'winners'
     };
 };
 
@@ -288,13 +287,7 @@ export const promoteLoserBracketWinner = ({
  * - Double-elim "LB Final" → series loser (winner advances to Grand Final)
  * - Otherwise → null (this report does not set 3rd place)
  */
-export const resolveThirdPlaceFinisher = ({
-    hasLoserBracket = false,
-    stage,
-    winner,
-    team1,
-    team2
-}) => {
+export const resolveThirdPlaceFinisher = ({ hasLoserBracket = false, stage, winner, team1, team2 }) => {
     if (!winner || !team1 || !team2) {
         return null;
     }
@@ -377,4 +370,3 @@ export const resolveThirdPlaceFromPlayoffPairs = (playoffPairs, { hasLoserBracke
         team2: match.team2
     });
 };
-

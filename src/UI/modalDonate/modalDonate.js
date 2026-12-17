@@ -51,20 +51,13 @@ const ModalDonate = (props) => {
                 Personal creator tips — use your supporter name from Profile as the donor name.
             </p>
             <div className={classes.donate_logo_block}>
-                <a
-                    href={DONATION_ALERTS_URL}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={requireLogin}
-                >
+                <a href={DONATION_ALERTS_URL} target="_blank" rel="noreferrer" onClick={requireLogin}>
                     Open Donation Alerts →
                 </a>
             </div>
 
             <p className={classes.donate_title}>via Buy Me a Coffee</p>
-            <p className={classes.customNote}>
-                International creator tips — use the same supporter name from Profile.
-            </p>
+            <p className={classes.customNote}>International creator tips — use the same supporter name from Profile.</p>
             <div className={classes.donate_logo_block}>
                 <a href={BMC_URL} target="_blank" rel="noreferrer" onClick={requireLogin}>
                     Open Buy Me a Coffee →

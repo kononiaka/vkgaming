@@ -269,8 +269,11 @@ describe('gazette utils', () => {
         expect(frontPageGazetteIssue(printed, buildGazetteFacts({ cup1: underdogCup })).headline).toBe('Old upset');
         expect(isGazetteTickerCopy({ story: 'live', body: '9 maps have been reported.' })).toBe(true);
         expect(
-            preferMatchingGazetteDraft(issue, { headline: '8 maps have been reported', story: 'live' }, facts.events[1].eventId)
-                .headline
+            preferMatchingGazetteDraft(
+                issue,
+                { headline: '8 maps have been reported', story: 'live' },
+                facts.events[1].eventId
+            ).headline
         ).toBe('{donor} fills the {cupName} purse');
     });
 

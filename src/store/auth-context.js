@@ -164,9 +164,7 @@ export const AuthContextProvider = (props) => {
     const [notificationMessage, setNotificationMessage] = useState('');
     const [notificationStatus, setNotificationStatus] = useState('');
     const [countdown, setCountdown] = useState(0);
-    const [isAdmin, setIsAdmin] = useState(
-        localDevBypassesSiteAdmin() || localStorage.getItem('isAdmin') === 'true'
-    );
+    const [isAdmin, setIsAdmin] = useState(localDevBypassesSiteAdmin() || localStorage.getItem('isAdmin') === 'true');
 
     const applyAdminStatus = useCallback((adminValue) => {
         const nextAdmin = localDevBypassesSiteAdmin() ? true : adminValue;
@@ -390,7 +388,7 @@ export const AuthContextProvider = (props) => {
             localStorage.setItem('userName', trimmed);
             fetchAdminStatus(trimmed, null, token);
         },
-        [fetchAdminStatus]
+        [fetchAdminStatus, token]
     );
 
     useEffect(() => {

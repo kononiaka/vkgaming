@@ -50,9 +50,7 @@ const LiveArenaLiveDrawPanel = () => {
                     tournamentId={tournamentId}
                     tournament={tournament}
                     players={getConfirmedBracketParticipantsObject(tournament.players || {})}
-                    presentationMode={
-                        tournament.type?.includes('champions') ? 'champions-league' : 'wheel'
-                    }
+                    presentationMode={tournament.type?.includes('champions') ? 'champions-league' : 'wheel'}
                 />
             ))}
         </div>

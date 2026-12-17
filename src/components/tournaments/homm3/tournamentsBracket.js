@@ -18,6 +18,7 @@ import {
     updatePairProgressStage,
     updatePairProgressCastle
 } from '../../../api/api';
+import { refreshSeasonCupPointsAfterTournamentFinish } from '../../../api/seasonCupPoints';
 import { buildManualKickoffBracket, tournamentUsesManualBracketSeed } from '../../../utils/manualKickoffBracket';
 import { PlayerBracket } from './PlayerBracket/PlayerBracket';
 import StatsPopup from '../../StatsPopup/StatsPopup';
@@ -57,10 +58,7 @@ import {
     refreshAndFreezeTournamentStars
 } from '../../../utils/playerStars';
 import { getConfirmedBracketParticipantsObject } from '../../../utils/tournamentParticipantStatus';
-import {
-    getBracketGenerationPlayerList,
-    validateBracketStartRoster
-} from '../../../utils/tournamentBracketRoster';
+import { getBracketGenerationPlayerList, validateBracketStartRoster } from '../../../utils/tournamentBracketRoster';
 import { formatStageLabelForDisplay } from '../../../utils/matchFixtureLabels';
 import { canManageTournamentSwiss } from '../../../utils/tournamentVisibility';
 import {
@@ -174,9 +172,7 @@ const getKnockoutBracketPages = (labels, isMobileView) => {
         return pages;
     }
 
-    const winnerStages = allDisplayStages.filter(
-        (label) => !String(label).startsWith('LB') && label !== 'Grand Final'
-    );
+    const winnerStages = allDisplayStages.filter((label) => !String(label).startsWith('LB') && label !== 'Grand Final');
     const loserStages = allDisplayStages.filter((label) => String(label).startsWith('LB'));
     const pages = [];
 
@@ -291,6 +287,13 @@ export const TournamentBracket = ({
         });
     };
     const authCtx = useContext(AuthContext);
+    const syncSeasonCupPointsQuietly = async () => {
+        try {
+            await refreshSeasonCupPointsAfterTournamentFinish(tournamentId);
+        } catch (error) {
+            console.warn('Season cup points sync failed:', error);
+        }
+    };
     const canManageSwiss = canManageTournamentSwiss(
         { createdBy, createdByUid },
         { isAdmin: authCtx.isAdmin, userNickName: authCtx.userNickName }
@@ -440,6 +443,7 @@ export const TournamentBracket = ({
     };
 
     // Auto-navigate to the stage+pair indicated by URL params (from Match Center / Live Arena)
+    /* eslint-disable react-hooks/exhaustive-deps -- canReportGameForPair/getScheduleStageOffset are declared below */
     useEffect(() => {
         const stageParam = searchParams.get('stage');
         const pairParam = searchParams.get('pair');
@@ -511,6 +515,7 @@ export const TournamentBracket = ({
         usesScheduleView,
         isMobileKnockoutView
     ]);
+    /* eslint-enable react-hooks/exhaustive-deps */
 
     const normalizeName = (value) =>
         String(value || '')
@@ -897,7 +902,7 @@ export const TournamentBracket = ({
         };
 
         fetchPlayoffPairs();
-    }, [tournamentId, maxPlayers, tournamentStatus, uniquePlayerNames]);
+    }, [tournamentId, maxPlayers, tournamentStatus]);
 
     const handleShowStats = async (team1, team2) => {
         setStats({ playerA: team1, playerB: team2 });
@@ -1097,7 +1102,6 @@ export const TournamentBracket = ({
                 method: 'GET'
             }
         );
-        let tournamentResponse = null;
         if (tournamentResponseGET.ok) {
             const data = await tournamentResponseGET.json();
             console.log('Tournament data:', data);
@@ -1746,6 +1750,7 @@ export const TournamentBracket = ({
             } catch (e) {
                 console.warn('Leaderboard snapshot failed', e);
             }
+            await syncSeasonCupPointsQuietly();
 
             alert('League finished! Prizes distributed and status updated.');
             window.location.reload();
@@ -1877,15 +1882,9 @@ export const TournamentBracket = ({
 
             const tournamentData = await tournamentResponse.json();
             const swissGameType = normalizeGameType(tournamentData.tournamentPlayoffGames || 'bo-1');
-            const playoffType = normalizeGameType(
-                tournamentData.tournamentPlayoffGamesKnockout || swissGameType
-            );
-            const finalType = normalizeGameType(
-                tournamentData.tournamentPlayoffGamesFinal || playoffType
-            );
-            const thirdPlaceType = normalizeGameType(
-                tournamentData.tournamentPlayoffGamesThirdPlace || playoffType
-            );
+            const playoffType = normalizeGameType(tournamentData.tournamentPlayoffGamesKnockout || swissGameType);
+            const finalType = normalizeGameType(tournamentData.tournamentPlayoffGamesFinal || playoffType);
+            const thirdPlaceType = normalizeGameType(tournamentData.tournamentPlayoffGamesThirdPlace || playoffType);
             const playerList = getBracketGenerationPlayerList(tournamentData.players);
             const generated = generateCsSwissPlayoffStages(swissPairs, playerList, {
                 playoffType,
@@ -3543,8 +3542,7 @@ export const TournamentBracket = ({
                 // Placement names must not depend on prize payout / user-id lookup succeeding.
                 // Double-elim 3rd = LB Final loser; single-elim 3rd = Third Place winner.
                 if (!reportData.mockMode && reportData.winner && reportData.winner !== 'draw') {
-                    const placementStage =
-                        pair.stage || getStageLabelForStorageIndex(selectedStageIndex, updatedPairs);
+                    const placementStage = pair.stage || getStageLabelForStorageIndex(selectedStageIndex, updatedPairs);
                     const placementThird = resolveThirdPlaceFinisher({
                         hasLoserBracket,
                         stage: placementStage,
@@ -3625,8 +3623,7 @@ export const TournamentBracket = ({
                                             });
 
                                             const currentTotal = await getPlayerPrizeTotal(playerId);
-                                            const newTotal =
-                                                parseFloat(currentTotal || 0) + parseFloat(prizeAmount);
+                                            const newTotal = parseFloat(currentTotal || 0) + parseFloat(prizeAmount);
                                             playerData.totalPrize = newTotal;
 
                                             await authFetch(`${FIREBASE_DATABASE_URL}/users/${playerId}.json`, {
@@ -3824,6 +3821,7 @@ export const TournamentBracket = ({
                                             }
                                         );
                                         console.log('Tournament status updated to Tournament Finished');
+                                        await syncSeasonCupPointsQuietly();
 
                                         // Automatically snapshot current leaderboard rankings after tournament finishes
                                         try {
@@ -4272,8 +4270,7 @@ export const TournamentBracket = ({
                 !isSwiss &&
                 !isChampionsLeague &&
                 playoffPairs.length === 0 &&
-                (tournamentStatus === 'Registration finished!' ||
-                    String(tournamentStatus || '').includes('Started')) &&
+                (tournamentStatus === 'Registration finished!' || String(tournamentStatus || '').includes('Started')) &&
                 authCtx.isAdmin && (
                     <div
                         style={{
@@ -4391,7 +4388,7 @@ export const TournamentBracket = ({
                         pairs={isChampionsLeague ? activeChampionsSchedulePairs : playoffPairs[0] || []}
                         registeredPlayers={registeredPlayerNames}
                         playersObj={playersObj}
-                                                                    featureTournament={matchRegulationsTournament}
+                        featureTournament={matchRegulationsTournament}
                         roundLabel={isSwiss ? 'Round' : 'Matchday'}
                         scheduleTitle={
                             isChampionsLeague
@@ -4538,24 +4535,17 @@ export const TournamentBracket = ({
                             ? manualSeedPreviewPairs
                             : playoffPairs;
                     const bracketPairs =
-                        scheduleStageOffset > 0
-                            ? knockoutPairSource.slice(scheduleStageOffset)
-                            : knockoutPairSource;
+                        scheduleStageOffset > 0 ? knockoutPairSource.slice(scheduleStageOffset) : knockoutPairSource;
                     const storageStage = (labelIndex) => labelIndex + scheduleStageOffset;
 
                     const knockoutPages = getKnockoutBracketPages(stageLabels, isMobileKnockoutView);
-                    const clampedStage = Math.min(
-                        activeBracketStage,
-                        Math.max(0, knockoutPages.length - 1)
-                    );
+                    const clampedStage = Math.min(activeBracketStage, Math.max(0, knockoutPages.length - 1));
                     const currentPage = knockoutPages[clampedStage] || { left: null, right: null };
                     const currentDisplayStage = currentPage.left;
-                    const stageIndex =
-                        currentDisplayStage != null ? stageLabels.indexOf(currentDisplayStage) : -1;
+                    const stageIndex = currentDisplayStage != null ? stageLabels.indexOf(currentDisplayStage) : -1;
                     const thirdPlaceIndex = stageLabels.indexOf('Third Place');
                     const nextDisplayStage = currentPage.right;
-                    const nextStageIndex =
-                        nextDisplayStage != null ? stageLabels.indexOf(nextDisplayStage) : -1;
+                    const nextStageIndex = nextDisplayStage != null ? stageLabels.indexOf(nextDisplayStage) : -1;
                     const formatKnockoutTitle = (label) =>
                         label === 'Final' ? 'Final' : formatStageLabelForDisplay(label);
 
@@ -4649,10 +4639,7 @@ export const TournamentBracket = ({
                                             Math.min(Math.max(0, knockoutPages.length - 1), prev + 1)
                                         )
                                     }
-                                    disabled={
-                                        knockoutPages.length === 0 ||
-                                        clampedStage === knockoutPages.length - 1
-                                    }
+                                    disabled={knockoutPages.length === 0 || clampedStage === knockoutPages.length - 1}
                                     aria-label="Next stage"
                                 >
                                     →
@@ -4831,7 +4818,7 @@ export const TournamentBracket = ({
                                                                         getWinner={getWinner}
                                                                         clickedRadioButton={clickedRadioButton}
                                                                         playersObj={playersObj}
-                                                                    featureTournament={matchRegulationsTournament}
+                                                                        featureTournament={matchRegulationsTournament}
                                                                         sourcePair={
                                                                             bracketPairs[thirdPlaceIndex - 1]?.[
                                                                                 pairIndex * 2
@@ -4856,7 +4843,7 @@ export const TournamentBracket = ({
                                                                         isManualScore={isManualScore}
                                                                         clickedRadioButton={clickedRadioButton}
                                                                         playersObj={playersObj}
-                                                                    featureTournament={matchRegulationsTournament}
+                                                                        featureTournament={matchRegulationsTournament}
                                                                         sourcePair={
                                                                             bracketPairs[thirdPlaceIndex - 1]?.[
                                                                                 pairIndex * 2 + 1
@@ -5143,7 +5130,7 @@ export const TournamentBracket = ({
                                                                         getWinner={getWinner}
                                                                         clickedRadioButton={clickedRadioButton}
                                                                         playersObj={playersObj}
-                                                                    featureTournament={matchRegulationsTournament}
+                                                                        featureTournament={matchRegulationsTournament}
                                                                         sourcePair={
                                                                             bracketPairs[stageIndex]?.[pairIndex * 2]
                                                                         }
@@ -5165,7 +5152,7 @@ export const TournamentBracket = ({
                                                                         isManualScore={isManualScore}
                                                                         clickedRadioButton={clickedRadioButton}
                                                                         playersObj={playersObj}
-                                                                    featureTournament={matchRegulationsTournament}
+                                                                        featureTournament={matchRegulationsTournament}
                                                                         sourcePair={
                                                                             bracketPairs[stageIndex]?.[
                                                                                 pairIndex * 2 + 1
@@ -5287,7 +5274,9 @@ export const TournamentBracket = ({
                                                                             getWinner={getWinner}
                                                                             clickedRadioButton={clickedRadioButton}
                                                                             playersObj={playersObj}
-                                                                    featureTournament={matchRegulationsTournament}
+                                                                            featureTournament={
+                                                                                matchRegulationsTournament
+                                                                            }
                                                                             sourcePair={
                                                                                 bracketPairs[thirdPlaceIndex - 1]?.[
                                                                                     pairIndex * 2
@@ -5312,7 +5301,9 @@ export const TournamentBracket = ({
                                                                             isManualScore={isManualScore}
                                                                             clickedRadioButton={clickedRadioButton}
                                                                             playersObj={playersObj}
-                                                                    featureTournament={matchRegulationsTournament}
+                                                                            featureTournament={
+                                                                                matchRegulationsTournament
+                                                                            }
                                                                             sourcePair={
                                                                                 bracketPairs[thirdPlaceIndex - 1]?.[
                                                                                     pairIndex * 2 + 1
@@ -5553,8 +5544,8 @@ export const TournamentBracket = ({
                                                                         featureTournament={matchRegulationsTournament}
                                                                         sourcePair={
                                                                             bracketPairs[stageIndex]?.[
-                                                                                  pairIndex * 2 + 1
-                                                                              ]
+                                                                                pairIndex * 2 + 1
+                                                                            ]
                                                                         }
                                                                     />
                                                                 </div>
@@ -5753,7 +5744,7 @@ function handleRadioChange(gameId, teamIndex, value, setPlayoffPairs, stageIndex
 export const renderPlayerList = (players, options = null) => {
     const safePlayers = players && typeof players === 'object' ? players : {};
     const kickOptions =
-        options?.rosterManagement != null || options?.maxPlayers != null ? options?.kickOptions ?? null : options;
+        options?.rosterManagement != null || options?.maxPlayers != null ? (options?.kickOptions ?? null) : options;
 
     Object.values(safePlayers).forEach((player) => {
         if (player?.name && !uniquePlayerNames.includes(player.name)) {

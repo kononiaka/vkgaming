@@ -40,8 +40,8 @@ const Help = () => (
                 <p className={classes.pageSubtitle}>
                     Questions about tournaments or accounts? Reach out below. Konoplay does not handle cup money — prize
                     pools are on Matcherino; creator tips are on <Link to="/support">Support</Link>. Cup rules:{' '}
-                    <Link to="/rules">Rules</Link> · <Link to="/terms">Terms</Link> ·{' '}
-                    <Link to="/privacy">Privacy</Link>.
+                    <Link to="/rules">Rules</Link> · <Link to="/terms">Terms</Link> · <Link to="/privacy">Privacy</Link>
+                    .
                 </p>
             </div>
         </header>

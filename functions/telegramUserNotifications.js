@@ -1,5 +1,11 @@
 const admin = require('firebase-admin');
-const { sendTelegramDirectMessage, escapeHtml, getTelegramBotUsername, appRoute, tournamentLink } = require('./telegram');
+const {
+    sendTelegramDirectMessage,
+    escapeHtml,
+    getTelegramBotUsername,
+    appRoute,
+    tournamentLink
+} = require('./telegram');
 
 const db = admin.database();
 
@@ -14,7 +20,10 @@ const DEFAULT_PREFS = {
     commentatorAssigned: true
 };
 
-const normalizeNickname = (value) => String(value || '').trim().toLowerCase();
+const normalizeNickname = (value) =>
+    String(value || '')
+        .trim()
+        .toLowerCase();
 
 const mergePrefs = (stored) => ({
     ...DEFAULT_PREFS,
@@ -47,8 +56,7 @@ const shouldNotifyUser = (user, eventType, pair) => {
     const myNick = normalizeNickname(user.enteredNickname);
     const inMatch = myNick && (myNick === normalizeNickname(team1) || myNick === normalizeNickname(team2));
     const followsMatch =
-        isFollowedPlayer(user.telegramFollowedPlayers, team1) ||
-        isFollowedPlayer(user.telegramFollowedPlayers, team2);
+        isFollowedPlayer(user.telegramFollowedPlayers, team1) || isFollowedPlayer(user.telegramFollowedPlayers, team2);
 
     return inMatch || followsMatch;
 };

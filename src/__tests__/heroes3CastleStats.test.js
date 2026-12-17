@@ -32,9 +32,7 @@ describe('normalizeHotaFactionRows', () => {
     });
 
     test('drops metadata-only rows without game counts', () => {
-        const rows = normalizeHotaFactionRows([
-            { id: 0, name: 'Castle', icon: 'https://example.com/castle.webp' }
-        ]);
+        const rows = normalizeHotaFactionRows([{ id: 0, name: 'Castle', icon: 'https://example.com/castle.webp' }]);
         expect(rows).toEqual([]);
     });
 

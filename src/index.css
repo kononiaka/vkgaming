@@ -59,7 +59,8 @@
     --nameplate-portrait: 56px;
 
     /* Faded chart under a dark pitch — map wash, not a lamp */
-    --bg-mesh: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(90, 78, 48, 0.28) 0%, transparent 55%),
+    --bg-mesh:
+        radial-gradient(ellipse 80% 50% at 50% 0%, rgba(90, 78, 48, 0.28) 0%, transparent 55%),
         radial-gradient(ellipse 40% 35% at 12% 80%, rgba(40, 90, 48, 0.12) 0%, transparent 60%),
         linear-gradient(180deg, #12150f 0%, #0a0c09 42%, #070806 100%);
     --bg-noise: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
@@ -105,9 +106,12 @@ html::after {
     pointer-events: none;
     z-index: 0;
     opacity: 0.55;
-    background-image: linear-gradient(rgba(61, 220, 106, 0.045) 1px, transparent 1px),
+    background-image:
+        linear-gradient(rgba(61, 220, 106, 0.045) 1px, transparent 1px),
         linear-gradient(90deg, rgba(226, 193, 90, 0.035) 1px, transparent 1px);
-    background-size: 100% 56px, 84px 100%;
+    background-size:
+        100% 56px,
+        84px 100%;
 }
 
 body,

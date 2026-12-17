@@ -261,7 +261,9 @@ export const lookForUserId = async (nickname, full) => {
 
     const data = await response.json();
 
-    const normalizedNick = String(nickname || '').trim().toLowerCase();
+    const normalizedNick = String(nickname || '')
+        .trim()
+        .toLowerCase();
     const userObj = Object.entries(data).find(([, obj]) => {
         const entered = String(obj?.enteredNickname || '')
             .trim()

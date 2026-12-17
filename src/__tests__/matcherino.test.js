@@ -16,9 +16,7 @@ import {
 
 describe('matcherino URL parsing', () => {
     test('extracts bounty id from tournaments path and strips admin suffix in normalize', () => {
-        expect(
-            extractMatcherinoBountyId('https://matcherino.com/tournaments/229341/admin/general')
-        ).toBe('229341');
+        expect(extractMatcherinoBountyId('https://matcherino.com/tournaments/229341/admin/general')).toBe('229341');
         expect(normalizeMatcherinoUrl('https://matcherino.com/tournaments/229341/admin/general')).toBe(
             'https://matcherino.com/tournaments/229341'
         );
@@ -57,9 +55,7 @@ describe('matcherino payload parsing', () => {
                 startAt: '2026-01-01T12:00:00Z',
                 meta: { goal: 10000, hideCrowdfunding: false },
                 creator: { displayName: 'Host', avatar: 'https://cdn.matcherino.com/custom/a.png' },
-                transactions: [
-                    { id: 1, amount: 1000, displayName: 'Patron', createdAt: '2026-01-02T00:00:00Z' }
-                ],
+                transactions: [{ id: 1, amount: 1000, displayName: 'Patron', createdAt: '2026-01-02T00:00:00Z' }],
                 rewards: [{ id: 9, title: 'Unlock stream', threshold: 5000, unlocked: false }]
             }
         });
@@ -151,9 +147,7 @@ describe('matcherino fetch helpers', () => {
         const result = await fetchMatcherinoBountyByUrl(pageUrl, { fetchFn, ttlMs: 60000 });
         expect(result.ok).toBe(true);
         expect(result.bountyId).toBe('77');
-        expect(fetchFn).toHaveBeenCalledWith(
-            `${MATCHERINO_BOUNTY_FIND_URL_API}?url=${encodeURIComponent(pageUrl)}`
-        );
+        expect(fetchFn).toHaveBeenCalledWith(`${MATCHERINO_BOUNTY_FIND_URL_API}?url=${encodeURIComponent(pageUrl)}`);
     });
 
     test('fetchMatcherinoEventDetailsByUrl merges transaction list when bounty payload has none', async () => {

@@ -1,12 +1,7 @@
 import { buildManualKickoffBracket, tournamentUsesManualBracketSeed } from '../utils/manualKickoffBracket';
 
 const makePlayers = (names) =>
-    Object.fromEntries(
-        names.map((name, i) => [
-            `id${i}`,
-            { name, ratings: '1500', stars: 3 }
-        ])
-    );
+    Object.fromEntries(names.map((name, i) => [`id${i}`, { name, ratings: '1500', stars: 3 }]));
 
 describe('manualKickoffBracket', () => {
     test('tournamentUsesManualBracketSeed is true only when randomBracket is false', () => {

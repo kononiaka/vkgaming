@@ -1,5 +1,5 @@
 import { FIREBASE_DATABASE_URL } from '../../config/firebase';
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
     SITE_STARS_MAX,
@@ -25,9 +25,17 @@ import CountryFlag from '../Country/CountryFlag';
 import { resolveCountryCode } from '../../utils/country';
 import AuthProviderIcon from '../Auth/AuthProviderIcon';
 import { resolveAuthProvider } from '../../utils/authProvider';
+import { fetchSeasons } from '../../api/seasons';
+import { fetchSeasonCupStandings } from '../../api/seasonCupPoints';
+import { SEASON_FINALS_QUALIFY_COUNT } from '../../utils/seasonCupPoints';
+import { suggestSeasonId } from '../../utils/seasonData';
 import classes from './Leaderboard.module.css';
 
 const HOTA_FETCH_LIMIT = 500;
+const LEADERBOARD_VIEWS = Object.freeze({
+    RATING: 'rating',
+    SEASON: 'season'
+});
 const TOP_TABLE_COUNT = 50;
 
 const buildKonoplayIndex = (usersData) => {
@@ -182,6 +190,39 @@ const Leaderboard = () => {
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
     const [usingHota, setUsingHota] = useState(true);
+    const [leaderboardView, setLeaderboardView] = useState(LEADERBOARD_VIEWS.RATING);
+    const [seasonOptions, setSeasonOptions] = useState([]);
+    const [selectedSeasonId, setSelectedSeasonId] = useState('');
+    const [seasonStandings, setSeasonStandings] = useState([]);
+    const [seasonLoading, setSeasonLoading] = useState(false);
+
+    useEffect(() => {
+        let cancelled = false;
+        fetchSeasons()
+            .then((seasons) => {
+                if (cancelled) {
+                    return;
+                }
+                setSeasonOptions(seasons);
+                setSelectedSeasonId((current) => {
+                    if (current) {
+                        return current;
+                    }
+                    if (!seasons.length) {
+                        return '';
+                    }
+                    const suggested = suggestSeasonId();
+                    const match = seasons.find((season) => season.id === suggested);
+                    return match ? match.id : seasons[0].id;
+                });
+            })
+            .catch((error) => {
+                console.error('Failed to load seasons for leaderboard:', error);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     useEffect(() => {
         const loadLeaderboard = async () => {
@@ -287,10 +328,43 @@ const Leaderboard = () => {
         loadLeaderboard();
     }, []);
 
-    const withoutDemoPlayers = (players) =>
-        includeDemo
-            ? players
-            : players.filter((player) => !isDemoPlayerName(player.username || player.enteredNickname));
+    const withoutDemoPlayers = useCallback(
+        (players) =>
+            includeDemo
+                ? players
+                : players.filter((player) => !isDemoPlayerName(player.username || player.enteredNickname)),
+        [includeDemo]
+    );
+
+    useEffect(() => {
+        if (leaderboardView !== LEADERBOARD_VIEWS.SEASON || !selectedSeasonId) {
+            return undefined;
+        }
+
+        let cancelled = false;
+        setSeasonLoading(true);
+        fetchSeasonCupStandings(selectedSeasonId)
+            .then((rows) => {
+                if (!cancelled) {
+                    setSeasonStandings(withoutDemoPlayers(rows.map((row) => ({ ...row, username: row.nickname }))));
+                }
+            })
+            .catch((error) => {
+                console.error('Failed to load season cup standings:', error);
+                if (!cancelled) {
+                    setSeasonStandings([]);
+                }
+            })
+            .finally(() => {
+                if (!cancelled) {
+                    setSeasonLoading(false);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [leaderboardView, selectedSeasonId, withoutDemoPlayers]);
 
     const displayPlayers = useMemo(() => {
         if (usingHota) {
@@ -316,11 +390,11 @@ const Leaderboard = () => {
                 previousRank: player.previousRank
             }))
         );
-    }, [includeDemo, usingHota, hotaPlayers, konoplayPlayers]);
+    }, [withoutDemoPlayers, usingHota, hotaPlayers, konoplayPlayers]);
 
     const visibleRegisteredBottomPlayers = useMemo(
         () => withoutDemoPlayers(registeredBottomPlayers),
-        [includeDemo, registeredBottomPlayers]
+        [withoutDemoPlayers, registeredBottomPlayers]
     );
 
     const syncSiteStarsToProfiles = async () => {
@@ -342,7 +416,7 @@ const Leaderboard = () => {
         }
 
         const sourceLabel = usingHota ? 'HotA rating scale' : 'Konoplay cup rating scale';
-        const confirmSync = confirm(
+        const confirmSync = window.confirm(
             `Sync site stars to ${registeredPlayers.length} registered profiles?\n\nScale: ${SITE_STARS_MIN}–${SITE_STARS_MAX} stars (${sourceLabel}).`
         );
 
@@ -381,7 +455,7 @@ const Leaderboard = () => {
     };
 
     const snapshotCurrentRanks = async () => {
-        const confirmSnapshot = confirm(
+        const confirmSnapshot = window.confirm(
             'Snapshot current Konoplay site rankings?\n\nThis saves each registered player rank for cup comparisons. HotA ranked order is unchanged.'
         );
 
@@ -582,58 +656,153 @@ const Leaderboard = () => {
         ? displayPlayers.filter((player) => player.rank <= TOP_TABLE_COUNT)
         : displayPlayers.slice(0, 10);
 
+    const nicknameToSiteUser = useMemo(() => {
+        const map = {};
+        konoplayPlayers.forEach((player) => {
+            if (player.enteredNickname) {
+                map[player.enteredNickname.toLowerCase()] = player;
+            }
+        });
+        return map;
+    }, [konoplayPlayers]);
+
+    const selectedSeasonName = seasonOptions.find((season) => season.id === selectedSeasonId)?.name || selectedSeasonId;
+
+    const renderSeasonPlayerCell = (row) => {
+        const siteUser = nicknameToSiteUser[row.nickname?.toLowerCase()];
+        if (!siteUser) {
+            return row.nickname;
+        }
+        return (
+            <NavLink to={`/players/${siteUser.id}`} className={classes.playerLink}>
+                <CountryFlag code={siteUser.countryCode} />
+                {avatars[siteUser.id] && (
+                    <img src={avatars[siteUser.id]} alt={row.nickname} className={classes.playerAvatar} />
+                )}
+                {row.nickname}
+            </NavLink>
+        );
+    };
+
+    const formatMedals = (medals) => {
+        const gold = medals?.gold ?? 0;
+        const silver = medals?.silver ?? 0;
+        const bronze = medals?.bronze ?? 0;
+        if (!gold && !silver && !bronze) {
+            return '—';
+        }
+        return `${gold > 0 ? `🥇${gold} ` : ''}${silver > 0 ? `🥈${silver} ` : ''}${bronze > 0 ? `🥉${bronze}` : ''}`.trim();
+    };
+
     return (
         <div className={`${classes.leaderboard} data-page`}>
             <h2 className={classes.pageTitle}>Leaderboard</h2>
             <p className={classes.pageSubtitle}>
-                {usingHota
-                    ? `Top ${TOP_TABLE_COUNT} HotA ranked players, plus registered Konoplay members below with their real global rank.`
-                    : 'Konoplay cup ratings — HotA Meta unavailable, showing site fallback.'}
+                {leaderboardView === LEADERBOARD_VIEWS.SEASON
+                    ? 'Season Standings (Cup Points) — Fast Cups in a season feed the Road to Championship.'
+                    : usingHota
+                      ? `Top ${TOP_TABLE_COUNT} HotA ranked players, plus registered Konoplay members below with their real global rank.`
+                      : 'Konoplay cup ratings — HotA Meta unavailable, showing site fallback.'}
             </p>
-            {usingHota && <div className={classes.sourceBadge}>Ranked by HotA Meta</div>}
-
-            <div className={classes.starsLegend}>
-                <StarsComponent stars={SITE_STARS_MAX} />
-                <div className={classes.starsLegendText}>
-                    <strong>Site stars</strong> — Konoplay skill tier ({SITE_STARS_MIN}–{SITE_STARS_MAX} scale). Top 50
-                    earns {SITE_STARS_TOP50_MIN}–{SITE_STARS_MAX} stars by rank
-                    {usingHota ? ' on HotA Meta' : ', based on cup ratings'}.
-                </div>
+            <div className={classes.viewToggle} role="tablist" aria-label="Leaderboard view">
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={leaderboardView === LEADERBOARD_VIEWS.RATING}
+                    className={
+                        leaderboardView === LEADERBOARD_VIEWS.RATING ? classes.viewToggleActive : classes.viewToggleBtn
+                    }
+                    onClick={() => setLeaderboardView(LEADERBOARD_VIEWS.RATING)}
+                >
+                    ELO / rating
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={leaderboardView === LEADERBOARD_VIEWS.SEASON}
+                    className={
+                        leaderboardView === LEADERBOARD_VIEWS.SEASON ? classes.viewToggleActive : classes.viewToggleBtn
+                    }
+                    onClick={() => setLeaderboardView(LEADERBOARD_VIEWS.SEASON)}
+                >
+                    Season cup points
+                </button>
             </div>
+            {leaderboardView === LEADERBOARD_VIEWS.SEASON ? (
+                <div className={classes.seasonToolbar}>
+                    <label className={classes.seasonSelectLabel} htmlFor="leaderboardSeasonSelect">
+                        Season
+                        <select
+                            id="leaderboardSeasonSelect"
+                            value={selectedSeasonId}
+                            onChange={(event) => setSelectedSeasonId(event.target.value)}
+                        >
+                            {!seasonOptions.length ? <option value="">No seasons yet</option> : null}
+                            {seasonOptions.map((season) => (
+                                <option key={season.id} value={season.id}>
+                                    {season.name}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <span className={classes.qualifyBadge}>
+                        Top {SEASON_FINALS_QUALIFY_COUNT} qualify for Season Finals
+                    </span>
+                </div>
+            ) : null}
+            {usingHota && leaderboardView === LEADERBOARD_VIEWS.RATING && (
+                <div className={classes.sourceBadge}>Ranked by HotA Meta</div>
+            )}
 
-            <div className={classes.toolbar}>
-                {authCtx.isAdmin && (
-                    <div className={classes.toolbarActions}>
-                        <button type="button" className={classes.btnSecondary} onClick={syncSiteStarsToProfiles}>
-                            Sync site stars to profiles
-                        </button>
-                        <button type="button" className={classes.btnSecondary} onClick={snapshotCurrentRanks}>
-                            Snapshot Konoplay ranks
-                        </button>
+            {leaderboardView === LEADERBOARD_VIEWS.RATING ? (
+                <div className={classes.starsLegend}>
+                    <StarsComponent stars={SITE_STARS_MAX} />
+                    <div className={classes.starsLegendText}>
+                        <strong>Site stars</strong> —{' '}
+                        {`Konoplay skill tier (${SITE_STARS_MIN}–${SITE_STARS_MAX} scale). Top 50 earns ${SITE_STARS_TOP50_MIN}–${SITE_STARS_MAX} stars by rank${usingHota ? ' on HotA Meta' : ', based on cup ratings'}.`}
                     </div>
-                )}
-                <div className={classes.metaText}>
-                    Last Konoplay rank snapshot: <strong>{formatTimestamp(lastRankSnapshot)}</strong>
                 </div>
-            </div>
+            ) : null}
 
-            <div className={classes.searchWrapper}>
-                <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(event) => setSearchTerm(event.target.value)}
-                    placeholder="Search player by nickname..."
-                    className={classes.searchInput}
-                />
-                {hasSearchTerm && !matchedPlayer && (
-                    <div className={classes.searchHint}>No player found for "{searchTerm.trim()}"</div>
-                )}
-            </div>
+            {leaderboardView === LEADERBOARD_VIEWS.RATING ? (
+                <div className={classes.toolbar}>
+                    {authCtx.isAdmin && (
+                        <div className={classes.toolbarActions}>
+                            <button type="button" className={classes.btnSecondary} onClick={syncSiteStarsToProfiles}>
+                                Sync site stars to profiles
+                            </button>
+                            <button type="button" className={classes.btnSecondary} onClick={snapshotCurrentRanks}>
+                                Snapshot Konoplay ranks
+                            </button>
+                        </div>
+                    )}
+                    <div className={classes.metaText}>
+                        Last Konoplay rank snapshot: <strong>{formatTimestamp(lastRankSnapshot)}</strong>
+                    </div>
+                </div>
+            ) : null}
 
-            {loading && <p className={classes.loading}>Loading leaderboard...</p>}
+            {leaderboardView === LEADERBOARD_VIEWS.RATING ? (
+                <div className={classes.searchWrapper}>
+                    <input
+                        type="text"
+                        value={searchTerm}
+                        onChange={(event) => setSearchTerm(event.target.value)}
+                        placeholder="Search player by nickname..."
+                        className={classes.searchInput}
+                    />
+                    {hasSearchTerm && !matchedPlayer && (
+                        <div className={classes.searchHint}>No player found for "{searchTerm.trim()}"</div>
+                    )}
+                </div>
+            ) : null}
+
+            {loading && leaderboardView === LEADERBOARD_VIEWS.RATING && (
+                <p className={classes.loading}>Loading leaderboard...</p>
+            )}
             {loadError && <p className={classes.loadError}>{loadError}</p>}
 
-            {hasSearchTerm && matchedPlayer && (
+            {leaderboardView === LEADERBOARD_VIEWS.RATING && hasSearchTerm && matchedPlayer && (
                 <div className={classes.searchResultCard}>
                     <div className={classes.searchResultTitle}>
                         Found: {matchedPlayer.username} (Rank #{formatRankLabel(matchedPlayer)})
@@ -696,7 +865,51 @@ const Leaderboard = () => {
                 </div>
             )}
 
-            {!loading && !loadError && (
+            {leaderboardView === LEADERBOARD_VIEWS.SEASON && (
+                <>
+                    {seasonLoading ? <p className={classes.loading}>Loading season standings…</p> : null}
+                    {!seasonLoading && (
+                        <>
+                            <div className={classes.sectionHeader}>
+                                <h3 className={classes.sectionTitle}>{selectedSeasonName || 'Season'} — cup points</h3>
+                            </div>
+                            <table className={classes.dataTable}>
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Player</th>
+                                        <th>Points</th>
+                                        <th className={classes.mobileHide}>Cups</th>
+                                        <th className={classes.mobileHide}>Medals</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {seasonStandings.map((row, index) => (
+                                        <tr
+                                            key={row.entryKey || row.nickname}
+                                            className={[
+                                                index < SEASON_FINALS_QUALIFY_COUNT ? classes.qualifyRow : '',
+                                                index === SEASON_FINALS_QUALIFY_COUNT ? classes.seasonCutoffRow : ''
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' ')}
+                                        >
+                                            <td>{row.rank ?? index + 1}</td>
+                                            <td>{renderSeasonPlayerCell(row)}</td>
+                                            <td>{row.totalPoints ?? 0}</td>
+                                            <td className={classes.mobileHide}>{row.cupsPlayed ?? 0}</td>
+                                            <td className={classes.mobileHide}>{formatMedals(row.medals)}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                            {seasonStandings.length === 0 ? <LiveAudienceEmptyState variant="leaderboard" /> : null}
+                        </>
+                    )}
+                </>
+            )}
+
+            {leaderboardView === LEADERBOARD_VIEWS.RATING && !loading && !loadError && (
                 <>
                     <div className={classes.sectionHeader}>
                         <h3 className={classes.sectionTitle}>Top {usingHota ? TOP_TABLE_COUNT : 10}</h3>

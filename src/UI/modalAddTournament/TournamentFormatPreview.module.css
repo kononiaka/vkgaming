@@ -6,9 +6,7 @@
     padding: 0.85rem 0.95rem;
     border-radius: var(--radius-md);
     border: 1px solid rgba(201, 162, 39, 0.45);
-    background:
-        linear-gradient(180deg, rgba(201, 162, 39, 0.12) 0%, rgba(0, 0, 0, 0.35) 100%),
-        var(--color-bg-deep);
+    background: linear-gradient(180deg, rgba(201, 162, 39, 0.12) 0%, rgba(0, 0, 0, 0.35) 100%), var(--color-bg-deep);
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.06),
         0 0 0 1px rgba(0, 0, 0, 0.25);

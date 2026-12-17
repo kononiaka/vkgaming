@@ -8,10 +8,7 @@ export const DEMO_VIEW_MODES = Object.freeze({
 });
 
 /** Legacy smoke cups (before `isDemoCup` flag). */
-export const KNOWN_DEMO_TOURNAMENT_NAMES = Object.freeze([
-    'pre-release tournament',
-    'matcherino test cup'
-]);
+export const KNOWN_DEMO_TOURNAMENT_NAMES = Object.freeze(['pre-release tournament', 'matcherino test cup']);
 
 const DEMO_SUFFIX_RE = /\s*\(demo\)\s*$/i;
 

@@ -1,8 +1,4 @@
-import {
-    getTournamentEntryStars,
-    freezeTournamentRosterStars,
-    recalculateSitePlayerStars
-} from '../utils/playerStars';
+import { getTournamentEntryStars, freezeTournamentRosterStars, recalculateSitePlayerStars } from '../utils/playerStars';
 
 describe('getTournamentEntryStars', () => {
     test('keeps the first star value from a match-history string', () => {

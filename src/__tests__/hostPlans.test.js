@@ -119,22 +119,47 @@ describe('hasHostTierAccess', () => {
 
     test('standard tier needs a standard or all-access pass', () => {
         expect(
-            hasHostTierAccess({ passes: { standard_10: 0, all_access_20: 0 } }, HOST_PLAN_TIER_IDS.STANDARD_10, false, NOW)
+            hasHostTierAccess(
+                { passes: { standard_10: 0, all_access_20: 0 } },
+                HOST_PLAN_TIER_IDS.STANDARD_10,
+                false,
+                NOW
+            )
         ).toBe(false);
         expect(
-            hasHostTierAccess({ passes: { standard_10: 1, all_access_20: 0 } }, HOST_PLAN_TIER_IDS.STANDARD_10, false, NOW)
+            hasHostTierAccess(
+                { passes: { standard_10: 1, all_access_20: 0 } },
+                HOST_PLAN_TIER_IDS.STANDARD_10,
+                false,
+                NOW
+            )
         ).toBe(true);
         expect(
-            hasHostTierAccess({ passes: { standard_10: 0, all_access_20: 1 } }, HOST_PLAN_TIER_IDS.STANDARD_10, false, NOW)
+            hasHostTierAccess(
+                { passes: { standard_10: 0, all_access_20: 1 } },
+                HOST_PLAN_TIER_IDS.STANDARD_10,
+                false,
+                NOW
+            )
         ).toBe(true);
     });
 
     test('all-access tier needs all-access pass or pro', () => {
         expect(
-            hasHostTierAccess({ passes: { standard_10: 2, all_access_20: 0 } }, HOST_PLAN_TIER_IDS.ALL_ACCESS_20, false, NOW)
+            hasHostTierAccess(
+                { passes: { standard_10: 2, all_access_20: 0 } },
+                HOST_PLAN_TIER_IDS.ALL_ACCESS_20,
+                false,
+                NOW
+            )
         ).toBe(false);
         expect(
-            hasHostTierAccess({ passes: { standard_10: 0, all_access_20: 1 } }, HOST_PLAN_TIER_IDS.ALL_ACCESS_20, false, NOW)
+            hasHostTierAccess(
+                { passes: { standard_10: 0, all_access_20: 1 } },
+                HOST_PLAN_TIER_IDS.ALL_ACCESS_20,
+                false,
+                NOW
+            )
         ).toBe(true);
     });
 });
@@ -153,9 +178,7 @@ describe('host plan form selectors', () => {
         expect(canSelectKickOffMaxPlayers(null, 4, false, NOW)).toBe(true);
         expect(canSelectKickOffMaxPlayers(null, 8, false, NOW)).toBe(false);
         expect(canSelectKickOffMaxPlayers(null, 16, false, NOW)).toBe(false);
-        expect(
-            canSelectKickOffMaxPlayers({ passes: { standard_10: 1, all_access_20: 0 } }, 16, false, NOW)
-        ).toBe(true);
+        expect(canSelectKickOffMaxPlayers({ passes: { standard_10: 1, all_access_20: 0 } }, 16, false, NOW)).toBe(true);
     });
 });
 
@@ -207,9 +230,7 @@ describe('hasActiveProSubscription', () => {
 
 describe('canCreateTournamentWithEntitlements', () => {
     test('free configuration needs no passes', () => {
-        expect(
-            canCreateTournamentWithEntitlements(null, { maxPlayers: 4, type: 'kick-off' }, false, NOW)
-        ).toEqual({
+        expect(canCreateTournamentWithEntitlements(null, { maxPlayers: 4, type: 'kick-off' }, false, NOW)).toEqual({
             allowed: true,
             requiredTier: HOST_PLAN_TIER_IDS.FREE,
             consumptionSource: HOST_PLAN_TIER_IDS.FREE

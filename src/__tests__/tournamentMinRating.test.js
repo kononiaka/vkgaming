@@ -78,9 +78,9 @@ describe('tournamentMinRating eligibility', () => {
         const eligibility = evaluateTournamentRatingEligibility(cup, 'UnknownNick', sampleLeaderboard);
         expect(eligibility.kind).toBe('unranked');
         expect(canSelfRegisterWithMinRating(eligibility, cup)).toBe(false);
-        expect(canSelfRegisterWithMinRating(eligibility, { minRating: 500, matcherinoUrl: 'https://matcherino.com/t/x' })).toBe(
-            true
-        );
+        expect(
+            canSelfRegisterWithMinRating(eligibility, { minRating: 500, matcherinoUrl: 'https://matcherino.com/t/x' })
+        ).toBe(true);
         expect(getSelfRegistrationBlockMessage(eligibility)).toMatch(/not found in the current HotA Meta dataset/);
     });
 });

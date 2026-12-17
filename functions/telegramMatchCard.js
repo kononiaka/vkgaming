@@ -17,23 +17,23 @@ function normalizeStars(value) {
 function hasTwitchLink(user = {}, tournamentPlayer = {}) {
     return Boolean(
         user.twitch ||
-            user.links?.twitch ||
-            user.twitchDisplayName ||
-            user.twitchId ||
-            user.authProvider === 'twitch' ||
-            tournamentPlayer.twitch ||
-            tournamentPlayer.links?.twitch
+        user.links?.twitch ||
+        user.twitchDisplayName ||
+        user.twitchId ||
+        user.authProvider === 'twitch' ||
+        tournamentPlayer.twitch ||
+        tournamentPlayer.links?.twitch
     );
 }
 
 function hasYoutubeLink(user = {}, tournamentPlayer = {}) {
     return Boolean(
         user.youtube ||
-            user.links?.youtube ||
-            user.youtubeId ||
-            user.authProvider === 'youtube' ||
-            tournamentPlayer.youtube ||
-            tournamentPlayer.links?.youtube
+        user.links?.youtube ||
+        user.youtubeId ||
+        user.authProvider === 'youtube' ||
+        tournamentPlayer.youtube ||
+        tournamentPlayer.links?.youtube
     );
 }
 
@@ -235,9 +235,7 @@ function parseTournamentWinners(winnersRaw) {
             .slice(0, 3)
             .map((entry, idx) => {
                 const name =
-                    typeof entry === 'string'
-                        ? entry.trim()
-                        : String(entry?.name || entry?.nickname || '').trim();
+                    typeof entry === 'string' ? entry.trim() : String(entry?.name || entry?.nickname || '').trim();
                 if (!name) {
                     return null;
                 }
@@ -257,9 +255,7 @@ function parseTournamentWinners(winnersRaw) {
                 const key = medal.keys.find((candidate) => winnersRaw[candidate]);
                 const value = key ? winnersRaw[key] : null;
                 const name =
-                    typeof value === 'string'
-                        ? value.trim()
-                        : String(value?.name || value?.nickname || '').trim();
+                    typeof value === 'string' ? value.trim() : String(value?.name || value?.nickname || '').trim();
                 if (!name) {
                     return null;
                 }
@@ -296,15 +292,13 @@ async function loadStatusCardData(tournamentId, status) {
     }
 
     const resolvedStatus = status || tournament.status || 'Registration Started';
-    let winners =
-        resolvedStatus === 'Tournament Finished' ? parseTournamentWinners(tournament.winners) : [];
+    let winners = resolvedStatus === 'Tournament Finished' ? parseTournamentWinners(tournament.winners) : [];
 
     if (winners.length) {
         const tournamentPlayers = Object.values(tournament.players || {}).filter(Boolean);
         const profiles = await resolvePlayersByNicknames(winners.map((entry) => entry.name));
         winners = winners.map((entry) => {
-            const tournamentPlayer =
-                tournamentPlayers.find((player) => player.name === entry.name) || {};
+            const tournamentPlayer = tournamentPlayers.find((player) => player.name === entry.name) || {};
             const profile = profiles[entry.name] || {};
             return {
                 ...entry,

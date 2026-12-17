@@ -1,5 +1,5 @@
 import { FIREBASE_DATABASE_URL } from '../../../config/firebase';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { getAvatar, lookForUserId } from '../../../api/api';
 import AuthProviderIcon from '../../Auth/AuthProviderIcon';
@@ -74,14 +74,14 @@ const hasReportedGameDetails = (game) => {
     }
     return Boolean(
         game.castle1 ||
-            game.castle2 ||
-            game.gold1 != null ||
-            game.gold2 != null ||
-            Number(game.restart1_111) > 0 ||
-            Number(game.restart1_112) > 0 ||
-            Number(game.restart2_111) > 0 ||
-            Number(game.restart2_112) > 0 ||
-            isGameSessionActive(game)
+        game.castle2 ||
+        game.gold1 != null ||
+        game.gold2 != null ||
+        Number(game.restart1_111) > 0 ||
+        Number(game.restart1_112) > 0 ||
+        Number(game.restart2_111) > 0 ||
+        Number(game.restart2_112) > 0 ||
+        isGameSessionActive(game)
     );
 };
 
@@ -368,9 +368,7 @@ const StandingsPlayerCell = ({
                 {authProvider ? <AuthProviderIcon provider={authProvider} size={12} /> : null}
             </span>
             <span className={classes.standingsPlayerNameWrap}>{nameContent}</span>
-            <span className={classes.standingsPlayerStars}>
-                {stars > 0 ? <StarsComponent stars={stars} /> : null}
-            </span>
+            <span className={classes.standingsPlayerStars}>{stars > 0 ? <StarsComponent stars={stars} /> : null}</span>
             <span className={classes.standingsPlayerBadge}>
                 {showKnockoutBadge ? <span className={classes.qualifierBadge}>{knockoutBadgeLabel}</span> : null}
             </span>
@@ -719,19 +717,40 @@ const LeagueBracket = ({
     };
 
     // Group matches into days using pair.round if available, else compute via circle method
-    const computeRoundGroups = (groupOverride = activeGroup) => {
-        const targetGroup = hasGroups ? groupOverride : null;
-        const visiblePairs = hasGroups ? pairs.filter((pair) => pair.group === targetGroup) : pairs;
-        if (visiblePairs.length === 0) {
-            return [];
-        }
-        if (visiblePairs[0]?.round != null) {
+    const computeRoundGroups = useCallback(
+        (groupOverride = activeGroup) => {
+            const targetGroup = hasGroups ? groupOverride : null;
+            const visiblePairs = hasGroups ? pairs.filter((pair) => pair.group === targetGroup) : pairs;
+            if (visiblePairs.length === 0) {
+                return [];
+            }
+            if (visiblePairs[0]?.round != null) {
+                const groups = {};
+                pairs.forEach((pair, idx) => {
+                    if (hasGroups && pair.group !== targetGroup) {
+                        return;
+                    }
+                    const r = pair.round;
+                    if (!groups[r]) {
+                        groups[r] = [];
+                    }
+                    groups[r].push({ pair, idx });
+                });
+                return Object.keys(groups)
+                    .sort((a, b) => Number(a) - Number(b))
+                    .map((r) => ({ round: Number(r), items: groups[r] }));
+            }
+            // Fallback: derive rounds from team names using circle method
+            const playerNames = [
+                ...new Set(visiblePairs.flatMap((p) => [p.team1, p.team2]).filter((n) => n && n !== 'TBD'))
+            ];
+            const roundMap = buildRoundMap(playerNames);
             const groups = {};
             pairs.forEach((pair, idx) => {
                 if (hasGroups && pair.group !== targetGroup) {
                     return;
                 }
-                const r = pair.round;
+                const r = roundMap[`${pair.team1}|${pair.team2}`] || 1;
                 if (!groups[r]) {
                     groups[r] = [];
                 }
@@ -740,28 +759,10 @@ const LeagueBracket = ({
             return Object.keys(groups)
                 .sort((a, b) => Number(a) - Number(b))
                 .map((r) => ({ round: Number(r), items: groups[r] }));
-        }
-        // Fallback: derive rounds from team names using circle method
-        const playerNames = [
-            ...new Set(visiblePairs.flatMap((p) => [p.team1, p.team2]).filter((n) => n && n !== 'TBD'))
-        ];
-        const roundMap = buildRoundMap(playerNames);
-        const groups = {};
-        pairs.forEach((pair, idx) => {
-            if (hasGroups && pair.group !== targetGroup) {
-                return;
-            }
-            const r = roundMap[`${pair.team1}|${pair.team2}`] || 1;
-            if (!groups[r]) {
-                groups[r] = [];
-            }
-            groups[r].push({ pair, idx });
-        });
-        return Object.keys(groups)
-            .sort((a, b) => Number(a) - Number(b))
-            .map((r) => ({ round: Number(r), items: groups[r] }));
-    };
-    const roundGroups = useMemo(() => computeRoundGroups(), [pairs, activeGroup, hasGroups]);
+        },
+        [pairs, activeGroup, hasGroups]
+    );
+    const roundGroups = useMemo(() => computeRoundGroups(), [computeRoundGroups]);
     const activeRound = roundGroups[activeDayIndex] || null;
     const dayCount = roundGroups.length;
     const activeRoundDeadline = activeRound ? swissRoundDeadlines?.[activeRound.round] : null;
@@ -781,9 +782,7 @@ const LeagueBracket = ({
         const isInProgress = !isBye && !isFinished && isPairLive(pair);
 
         const getPlayer = (name) =>
-            name && name !== 'TBD'
-                ? Object.values(playersObj || {}).find((p) => p && p.name === name) || null
-                : null;
+            name && name !== 'TBD' ? Object.values(playersObj || {}).find((p) => p && p.name === name) || null : null;
 
         const p1 = getPlayer(pair.team1);
         const p2 = getPlayer(pair.team2);
@@ -804,15 +803,10 @@ const LeagueBracket = ({
         const showFormStreak = isSwissFormat || isCsSwissFormat;
         // Match cards: show every prior result (round N → up to N-1 games), not a fixed last-3 trim.
         const scheduleFormLimit = Number(pair.round) > 0 ? Math.max(0, Number(pair.round) - 1) : null;
-        const form1 = showFormStreak
-            ? getPlayerFormHistory(scopedPairs, pair.team1, scheduleFormLimit, pair)
-            : null;
-        const form2 = showFormStreak
-            ? getPlayerFormHistory(scopedPairs, pair.team2, scheduleFormLimit, pair)
-            : null;
+        const form1 = showFormStreak ? getPlayerFormHistory(scopedPairs, pair.team1, scheduleFormLimit, pair) : null;
+        const form2 = showFormStreak ? getPlayerFormHistory(scopedPairs, pair.team2, scheduleFormLimit, pair) : null;
         const isHighlighted =
-            highlightPair?.pairIndex === idx &&
-            (highlightPair?.stageIndex ?? storageStageIndex) === storageStageIndex;
+            highlightPair?.pairIndex === idx && (highlightPair?.stageIndex ?? storageStageIndex) === storageStageIndex;
 
         return (
             <div
@@ -933,63 +927,63 @@ const LeagueBracket = ({
                     const color2 = game.color2 || pair.color2 || null;
 
                     return (
-                    <div key={gIdx} className={classes.gameDetail}>
-                        <div className={classes.castleCard}>
-                            <div className={classes.castleImgWrap}>
-                                {getCastleImage(game.castle1) ? (
-                                    <img
-                                        src={getCastleImage(game.castle1)}
-                                        alt={game.castle1}
-                                        className={classes.castleImg}
-                                    />
-                                ) : (
-                                    <div className={classes.castleImgPlaceholder} aria-hidden="true" />
-                                )}
-                                {color1 ? (
-                                    <span
-                                        className={`${classes.castleColorBadge} ${
-                                            color1 === 'red'
-                                                ? classes.castleColorBadgeRed
-                                                : classes.castleColorBadgeBlue
-                                        }`}
-                                        title={`Playing as ${color1}`}
-                                        aria-label={`Playing as ${color1}`}
-                                    />
-                                ) : null}
+                        <div key={gIdx} className={classes.gameDetail}>
+                            <div className={classes.castleCard}>
+                                <div className={classes.castleImgWrap}>
+                                    {getCastleImage(game.castle1) ? (
+                                        <img
+                                            src={getCastleImage(game.castle1)}
+                                            alt={game.castle1}
+                                            className={classes.castleImg}
+                                        />
+                                    ) : (
+                                        <div className={classes.castleImgPlaceholder} aria-hidden="true" />
+                                    )}
+                                    {color1 ? (
+                                        <span
+                                            className={`${classes.castleColorBadge} ${
+                                                color1 === 'red'
+                                                    ? classes.castleColorBadgeRed
+                                                    : classes.castleColorBadgeBlue
+                                            }`}
+                                            title={`Playing as ${color1}`}
+                                            aria-label={`Playing as ${color1}`}
+                                        />
+                                    ) : null}
+                                </div>
+                                <div className={classes.castleName}>{game.castle1 || '—'}</div>
+                                <div className={classes.goldRow}>Gold: {game.gold1 ?? 0}</div>
+                                {renderRestartTokens(game.restart1_111, game.restart1_112)}
                             </div>
-                            <div className={classes.castleName}>{game.castle1 || '—'}</div>
-                            <div className={classes.goldRow}>Gold: {game.gold1 ?? 0}</div>
-                            {renderRestartTokens(game.restart1_111, game.restart1_112)}
-                        </div>
-                        <div className={classes.gameDetailCenter}>Game {(game.gameId ?? gIdx) + 1}</div>
-                        <div className={`${classes.castleCard} ${classes.castleCardRight}`}>
-                            <div className={classes.castleImgWrap}>
-                                {getCastleImage(game.castle2) ? (
-                                    <img
-                                        src={getCastleImage(game.castle2)}
-                                        alt={game.castle2}
-                                        className={classes.castleImg}
-                                    />
-                                ) : (
-                                    <div className={classes.castleImgPlaceholder} aria-hidden="true" />
-                                )}
-                                {color2 ? (
-                                    <span
-                                        className={`${classes.castleColorBadge} ${
-                                            color2 === 'red'
-                                                ? classes.castleColorBadgeRed
-                                                : classes.castleColorBadgeBlue
-                                        }`}
-                                        title={`Playing as ${color2}`}
-                                        aria-label={`Playing as ${color2}`}
-                                    />
-                                ) : null}
+                            <div className={classes.gameDetailCenter}>Game {(game.gameId ?? gIdx) + 1}</div>
+                            <div className={`${classes.castleCard} ${classes.castleCardRight}`}>
+                                <div className={classes.castleImgWrap}>
+                                    {getCastleImage(game.castle2) ? (
+                                        <img
+                                            src={getCastleImage(game.castle2)}
+                                            alt={game.castle2}
+                                            className={classes.castleImg}
+                                        />
+                                    ) : (
+                                        <div className={classes.castleImgPlaceholder} aria-hidden="true" />
+                                    )}
+                                    {color2 ? (
+                                        <span
+                                            className={`${classes.castleColorBadge} ${
+                                                color2 === 'red'
+                                                    ? classes.castleColorBadgeRed
+                                                    : classes.castleColorBadgeBlue
+                                            }`}
+                                            title={`Playing as ${color2}`}
+                                            aria-label={`Playing as ${color2}`}
+                                        />
+                                    ) : null}
+                                </div>
+                                <div className={classes.castleName}>{game.castle2 || '—'}</div>
+                                <div className={classes.goldRow}>Gold: {game.gold2 ?? 0}</div>
+                                {renderRestartTokens(game.restart2_111, game.restart2_112)}
                             </div>
-                            <div className={classes.castleName}>{game.castle2 || '—'}</div>
-                            <div className={classes.goldRow}>Gold: {game.gold2 ?? 0}</div>
-                            {renderRestartTokens(game.restart2_111, game.restart2_112)}
                         </div>
-                    </div>
                     );
                 })}
             </div>
@@ -1054,7 +1048,7 @@ const LeagueBracket = ({
         }, 500);
 
         return () => clearTimeout(timer);
-    }, [highlightPair, pairs, hasGroups, storageStageIndex]);
+    }, [highlightPair, pairs, hasGroups, storageStageIndex, activeGroup, computeRoundGroups]);
 
     const goToPrevDay = () => setActiveDayIndex((prev) => Math.max(0, prev - 1));
     const goToNextDay = () => setActiveDayIndex((prev) => Math.min(dayCount - 1, prev + 1));
@@ -1136,8 +1130,7 @@ const LeagueBracket = ({
                                 <span className={classes.dayNavMeta}>
                                     {activeDayIndex + 1} / {dayCount}
                                     {' · '}
-                                    {activeRound.items.length}{' '}
-                                    {activeRound.items.length === 1 ? 'match' : 'matches'}
+                                    {activeRound.items.length} {activeRound.items.length === 1 ? 'match' : 'matches'}
                                 </span>
                                 {activeRoundDeadlineLabel && (
                                     <span
@@ -1163,9 +1156,7 @@ const LeagueBracket = ({
                     )}
                     <div className={classes.schedule}>
                         {activeRound?.items.map(({ pair, idx }) => renderMatchRow({ pair, idx }))}
-                        {scopedPairs.length === 0 && (
-                            <p className={classes.emptyNote}>No matches generated yet.</p>
-                        )}
+                        {scopedPairs.length === 0 && <p className={classes.emptyNote}>No matches generated yet.</p>}
                     </div>
                 </>
             )}

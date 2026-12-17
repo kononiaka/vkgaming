@@ -77,8 +77,8 @@ const Terms = () => (
         </section>
 
         <p className={classes.contact}>
-            Questions: <a href={`mailto:${ORGANIZER_EMAIL}`}>{ORGANIZER_EMAIL}</a> ·{' '}
-            <Link to="/help">Help</Link> · <Link to="/privacy">Privacy</Link>
+            Questions: <a href={`mailto:${ORGANIZER_EMAIL}`}>{ORGANIZER_EMAIL}</a> · <Link to="/help">Help</Link> ·{' '}
+            <Link to="/privacy">Privacy</Link>
         </p>
     </div>
 );

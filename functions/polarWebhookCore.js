@@ -93,12 +93,8 @@ function buildPolarConfig(firebasePolar = {}) {
     const polar = firebasePolar && typeof firebasePolar === 'object' ? firebasePolar : {};
     return {
         webhookSecret: polar.webhook_secret || process.env.POLAR_WEBHOOK_SECRET || '',
-        productStandard10: String(
-            polar.product_standard_10 || process.env.POLAR_PRODUCT_STANDARD_10 || ''
-        ).trim(),
-        productAllAccess20: String(
-            polar.product_all_access_20 || process.env.POLAR_PRODUCT_ALL_ACCESS_20 || ''
-        ).trim(),
+        productStandard10: String(polar.product_standard_10 || process.env.POLAR_PRODUCT_STANDARD_10 || '').trim(),
+        productAllAccess20: String(polar.product_all_access_20 || process.env.POLAR_PRODUCT_ALL_ACCESS_20 || '').trim(),
         productPro49: String(polar.product_pro_49 || process.env.POLAR_PRODUCT_PRO_49 || '').trim(),
         customerPortalUrl: String(polar.customer_portal_url || process.env.POLAR_CUSTOMER_PORTAL_URL || '').trim()
     };

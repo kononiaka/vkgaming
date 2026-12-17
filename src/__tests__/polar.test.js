@@ -40,9 +40,7 @@ function signPolarWebhook(body, secret, { webhookId = 'msg_test', timestamp } = 
     const ts = String(timestamp ?? Math.floor(Date.now() / 1000));
     const payload = typeof body === 'string' ? body : JSON.stringify(body);
     const signedContent = `${webhookId}.${ts}.${payload}`;
-    const key = secret.startsWith('whsec_')
-        ? Buffer.from(secret.slice(6), 'base64')
-        : Buffer.from(secret, 'utf8');
+    const key = secret.startsWith('whsec_') ? Buffer.from(secret.slice(6), 'base64') : Buffer.from(secret, 'utf8');
     const signature = crypto.createHmac('sha256', key).update(signedContent).digest('base64');
     return {
         webhookId,
@@ -91,11 +89,15 @@ describe('verifyPolarWebhookSignature', () => {
         const body = JSON.stringify({ type: 'order.paid', data: { id: 'ord_1' } });
         const signed = signPolarWebhook(body, secret);
         expect(
-            verifyPolarWebhookSignature(signed.rawBody, {
-                'webhook-id': signed.webhookId,
-                'webhook-timestamp': signed.timestamp,
-                'webhook-signature': signed.signature
-            }, secret)
+            verifyPolarWebhookSignature(
+                signed.rawBody,
+                {
+                    'webhook-id': signed.webhookId,
+                    'webhook-timestamp': signed.timestamp,
+                    'webhook-signature': signed.signature
+                },
+                secret
+            )
         ).toBe(true);
     });
 
@@ -103,11 +105,15 @@ describe('verifyPolarWebhookSignature', () => {
         const body = JSON.stringify({ type: 'order.paid', data: { id: 'ord_1' } });
         const signed = signPolarWebhook(body, secret);
         expect(
-            verifyPolarWebhookSignature(`${signed.rawBody}x`, {
-                'webhook-id': signed.webhookId,
-                'webhook-timestamp': signed.timestamp,
-                'webhook-signature': signed.signature
-            }, secret)
+            verifyPolarWebhookSignature(
+                `${signed.rawBody}x`,
+                {
+                    'webhook-id': signed.webhookId,
+                    'webhook-timestamp': signed.timestamp,
+                    'webhook-signature': signed.signature
+                },
+                secret
+            )
         ).toBe(false);
     });
 
@@ -116,11 +122,15 @@ describe('verifyPolarWebhookSignature', () => {
         const staleTs = Math.floor(Date.now() / 1000) - DEFAULT_TIMESTAMP_TOLERANCE_SEC - 60;
         const signed = signPolarWebhook(body, secret, { timestamp: staleTs });
         expect(
-            verifyPolarWebhookSignature(signed.rawBody, {
-                'webhook-id': signed.webhookId,
-                'webhook-timestamp': signed.timestamp,
-                'webhook-signature': signed.signature
-            }, secret)
+            verifyPolarWebhookSignature(
+                signed.rawBody,
+                {
+                    'webhook-id': signed.webhookId,
+                    'webhook-timestamp': signed.timestamp,
+                    'webhook-signature': signed.signature
+                },
+                secret
+            )
         ).toBe(false);
     });
 });

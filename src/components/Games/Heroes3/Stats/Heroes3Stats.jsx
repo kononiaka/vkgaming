@@ -169,8 +169,7 @@ const Heroes3Stats = () => {
             const castleWin = castle?.win ?? '-';
             const castleLose = castle?.lose ?? '-';
             const winRate = castle?.total > 0 ? castle.rate.toFixed(1) : '0.0';
-            const showSmallSample =
-                castle?.total > 0 && castle.total < KONOPLAY_SAMPLE_NOTE_THRESHOLD;
+            const showSmallSample = castle?.total > 0 && castle.total < KONOPLAY_SAMPLE_NOTE_THRESHOLD;
             const castleLoadClass = getCastleLoadClass(castle?.total);
             const hasInProgressGame = inProgressCastles.has(castleName);
             const castleImage = getCastleImage(castleName);
@@ -196,7 +195,10 @@ const Heroes3Stats = () => {
                     <td className={classes.rateCol}>
                         <span className={classes.rateValue}>{winRate}%</span>
                         {showSmallSample && (
-                            <span className={classes.sampleNote} title="Win rate from few cup maps — treat as indicative, not proof of balance">
+                            <span
+                                className={classes.sampleNote}
+                                title="Win rate from few cup maps — treat as indicative, not proof of balance"
+                            >
                                 {castleTotal} map{castleTotal === 1 ? '' : 's'}
                             </span>
                         )}
@@ -357,8 +359,8 @@ const Heroes3Stats = () => {
                         <>
                             {' '}
                             <span className={classes.sampleNote}>
-                                Cup totals look uneven ({totals.wins} wins vs {totals.losses} losses) — some maps may
-                                be missing or unreported.
+                                Cup totals look uneven ({totals.wins} wins vs {totals.losses} losses) — some maps may be
+                                missing or unreported.
                             </span>
                         </>
                     )}

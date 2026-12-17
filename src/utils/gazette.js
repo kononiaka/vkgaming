@@ -108,18 +108,15 @@ const sideStats = (tournament, pair, side) => {
     const player = lookupPlayer(tournament, name);
     return {
         name,
-        stars: getTournamentEntryStars(side === 1 ? pair.stars1 ?? player.stars : pair.stars2 ?? player.stars),
-        rating: parseStat(side === 1 ? pair.ratings1 ?? player.ratings : pair.ratings2 ?? player.ratings)
+        stars: getTournamentEntryStars(side === 1 ? (pair.stars1 ?? player.stars) : (pair.stars2 ?? player.stars)),
+        rating: parseStat(side === 1 ? (pair.ratings1 ?? player.ratings) : (pair.ratings2 ?? player.ratings))
     };
 };
 
 const isTrueFinalStage = (pair) => {
     const stage = String(pair?.stage || pair?.stageLabel || '').toLowerCase();
     return (
-        /\bfinals?\b/.test(stage) &&
-        !stage.includes('semi') &&
-        !stage.includes('quarter') &&
-        !stage.includes('third')
+        /\bfinals?\b/.test(stage) && !stage.includes('semi') && !stage.includes('quarter') && !stage.includes('third')
     );
 };
 
@@ -131,8 +128,7 @@ const isSemiOrFinal = (pair) => {
     return stage.includes('semi') || isTrueFinalStage(pair);
 };
 
-const isLiveKnockout = (tournament, pair) =>
-    /start/i.test(String(tournament?.status || '')) && isSemiOrFinal(pair);
+const isLiveKnockout = (tournament, pair) => /start/i.test(String(tournament?.status || '')) && isSemiOrFinal(pair);
 
 const eventTime = (value) => {
     const ms = value ? new Date(value).getTime() : 0;
@@ -297,8 +293,10 @@ const summarizeMatchDetails = (pair, winnerSide) => {
         [...finished].reverse().find((game) => (game.gameWinner || game.winner) === winnerName) ||
         finished.at(-1) ||
         null;
-    const score1 = Number(pair.score1) || finished.filter((game) => (game.gameWinner || game.winner) === pair.team1).length;
-    const score2 = Number(pair.score2) || finished.filter((game) => (game.gameWinner || game.winner) === pair.team2).length;
+    const score1 =
+        Number(pair.score1) || finished.filter((game) => (game.gameWinner || game.winner) === pair.team1).length;
+    const score2 =
+        Number(pair.score2) || finished.filter((game) => (game.gameWinner || game.winner) === pair.team2).length;
     const winnerScore = winnerSide === 1 ? score1 : score2;
     const loserScore = winnerSide === 1 ? score2 : score1;
     const scoreline = winnerScore || loserScore ? `${winnerScore}–${loserScore}` : '';
@@ -327,19 +325,19 @@ const summarizeMatchDetails = (pair, winnerSide) => {
     const rawLoserColor = winnerIs1 ? deciding.color2 || pair.color2 : deciding.color1 || pair.color1;
     const winnerColor = formatColor(rawWinnerColor) || oppositeColor(formatColor(rawLoserColor));
     const loserColor = formatColor(rawLoserColor) || oppositeColor(winnerColor);
-    const winnerGoldRaw = winnerIs1 ? deciding.gold1 ?? pair.gold1 : deciding.gold2 ?? pair.gold2;
-    const loserGoldRaw = winnerIs1 ? deciding.gold2 ?? pair.gold2 : deciding.gold1 ?? pair.gold1;
+    const winnerGoldRaw = winnerIs1 ? (deciding.gold1 ?? pair.gold1) : (deciding.gold2 ?? pair.gold2);
+    const loserGoldRaw = winnerIs1 ? (deciding.gold2 ?? pair.gold2) : (deciding.gold1 ?? pair.gold1);
     const winnerGold = formatGoldAmount(winnerGoldRaw);
     const loserGold = formatGoldAmount(loserGoldRaw);
     const showGold =
         (winnerGold !== '' || loserGold !== '') && !(Number(winnerGoldRaw) === 0 && Number(loserGoldRaw) === 0);
     const winnerRestarts = formatRestartCounts(
-        winnerIs1 ? deciding.restart1_111 ?? pair.restart1_111 : deciding.restart2_111 ?? pair.restart2_111,
-        winnerIs1 ? deciding.restart1_112 ?? pair.restart1_112 : deciding.restart2_112 ?? pair.restart2_112
+        winnerIs1 ? (deciding.restart1_111 ?? pair.restart1_111) : (deciding.restart2_111 ?? pair.restart2_111),
+        winnerIs1 ? (deciding.restart1_112 ?? pair.restart1_112) : (deciding.restart2_112 ?? pair.restart2_112)
     );
     const loserRestarts = formatRestartCounts(
-        winnerIs1 ? deciding.restart2_111 ?? pair.restart2_111 : deciding.restart1_111 ?? pair.restart1_111,
-        winnerIs1 ? deciding.restart2_112 ?? pair.restart2_112 : deciding.restart1_112 ?? pair.restart1_112
+        winnerIs1 ? (deciding.restart2_111 ?? pair.restart2_111) : (deciding.restart1_111 ?? pair.restart1_111),
+        winnerIs1 ? (deciding.restart2_112 ?? pair.restart2_112) : (deciding.restart1_112 ?? pair.restart1_112)
     );
 
     const sentences = [];
@@ -546,8 +544,7 @@ const collectCupEvents = (tournament, cup) => {
     return events;
 };
 
-export const sortGazetteEvents = (events) =>
-    [...(events || [])].sort((a, b) => b.score - a.score || b.at - a.at);
+export const sortGazetteEvents = (events) => [...(events || [])].sort((a, b) => b.score - a.score || b.at - a.at);
 
 export const sortGazetteEventsByDate = (events) =>
     [...(events || [])].sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0) || b.score - a.score);
@@ -667,7 +664,9 @@ const tokenValues = (facts) => {
         playerCount: String(cup?.playerCount ?? 0),
         maxPlayers: String(cup?.maxPlayers || 0),
         roster:
-            cup?.maxPlayers > 0 ? `${cup.playerCount} of ${cup.maxPlayers} players` : `${cup?.playerCount ?? 0} players`,
+            cup?.maxPlayers > 0
+                ? `${cup.playerCount} of ${cup.maxPlayers} players`
+                : `${cup?.playerCount ?? 0} players`,
         prizeLabel: cup?.prizeLabel || '',
         prizeSentence: cup?.prizeLabel ? ` The purse stands at ${cup.prizeLabel}.` : '',
         finalsTeam1: cup?.finalsTeam1 || '',
@@ -787,9 +786,7 @@ export const composeGazetteIssue = (facts, now = new Date()) => {
 
     if (story === 'champion') {
         return {
-            headline: facts.event?.underdog
-                ? '{underdog} takes {cupName}'
-                : '{finalsWinner} takes {cupName}',
+            headline: facts.event?.underdog ? '{underdog} takes {cupName}' : '{finalsWinner} takes {cupName}',
             body: facts.event?.underdog
                 ? '{underdog} toppled favorite {favorite} in the final of {cupName}.{matchDetails}{prizeSentence}'
                 : '{finalsWinner} defeated {finalsOpponent} in the final of {cupName}.{matchDetails}{prizeSentence} The Gazette records it so.',
@@ -858,11 +855,7 @@ export const composeGazetteIssue = (facts, now = new Date()) => {
 export const isGazetteTickerCopy = (issue) => {
     const headline = String(issue?.headline || '');
     const body = String(issue?.body || '');
-    return (
-        issue?.story === 'live' ||
-        /maps have been reported/i.test(body) ||
-        /\bis underway\b/i.test(headline)
-    );
+    return issue?.story === 'live' || /maps have been reported/i.test(body) || /\bis underway\b/i.test(headline);
 };
 
 export const previewGazetteIssue = (facts, eventId, now = new Date()) => {

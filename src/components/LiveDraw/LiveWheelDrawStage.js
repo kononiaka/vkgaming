@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mulberry32 } from '../../utils/seededRandom';
 import { computeLiveWheelSpinRotationDeg, shouldAutoRevealLastWheelPlayer } from '../../utils/liveWheelSpin';
 import classes from './LiveDraw.module.css';
@@ -32,7 +32,7 @@ const LiveWheelDrawStage = ({
     const nextId = seedOrder[revealedCount];
     const nextName = playersById?.[nextId]?.name;
 
-    const drawWheel = () => {
+    const drawWheel = useCallback(() => {
         const canvas = canvasRef.current;
         if (!canvas) {
             return;
@@ -81,9 +81,9 @@ const LiveWheelDrawStage = ({
         ctx.strokeStyle = 'rgba(201, 162, 39, 0.55)';
         ctx.lineWidth = 2;
         ctx.stroke();
-    };
+    }, [remainingNames]);
 
-    const runSpin = () => {
+    const runSpin = useCallback(() => {
         if (isSpinning || !nextId || remainingNames.length <= 1) {
             return;
         }
@@ -118,11 +118,11 @@ const LiveWheelDrawStage = ({
                 onRevealNext();
             }
         }, spinDurationSec * 1000);
-    };
+    }, [isSpinning, nextId, remainingIds, remainingNames, revealedCount, seed, spinDurationSec, onRevealNext]);
 
     useEffect(() => {
         drawWheel();
-    }, [remainingNames]);
+    }, [drawWheel]);
 
     useEffect(() => {
         if (isSpinning) {
@@ -144,7 +144,7 @@ const LiveWheelDrawStage = ({
         }
         const timer = setTimeout(() => runSpin(), 3500);
         return () => clearTimeout(timer);
-    }, [autoDraw, isHost, revealedCount, seedOrder.length, isSpinning, nextId, remainingNames.length]);
+    }, [autoDraw, isHost, revealedCount, seedOrder.length, isSpinning, nextId, remainingNames.length, runSpin]);
 
     useEffect(() => {
         if (!shouldAutoRevealLastWheelPlayer(remainingNames.length, isSpinning)) {

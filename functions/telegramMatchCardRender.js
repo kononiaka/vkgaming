@@ -88,7 +88,7 @@ function el(type, props = {}, ...children) {
         type,
         props: {
             ...props,
-            children: flat.length <= 1 ? flat[0] ?? '' : flat
+            children: flat.length <= 1 ? (flat[0] ?? '') : flat
         }
     };
 }
@@ -771,30 +771,29 @@ function buildStatusCardTree(data) {
     const meta = statusMeta(status);
     const crest = getCrestDataUri();
     const isFinished = status === 'Tournament Finished';
-    const prizeLabel =
-        Number(prizePoolUsd) > 0 ? `Prize pool · $${Number(prizePoolUsd).toFixed(2)}` : null;
+    const prizeLabel = Number(prizePoolUsd) > 0 ? `Prize pool · $${Number(prizePoolUsd).toFixed(2)}` : null;
     const podium = Array.isArray(winners)
         ? winners
               .slice(0, 3)
               .map((entry) => {
                   if (typeof entry === 'string') {
                       return {
-                      label: '',
-                      place: '',
-                      color: '#f8f4ea',
-                      name: entry,
-                      avatarDataUri: null,
-                      stars: 0
+                          label: '',
+                          place: '',
+                          color: '#f8f4ea',
+                          name: entry,
+                          avatarDataUri: null,
+                          stars: 0
+                      };
+                  }
+                  return {
+                      label: entry.label || '',
+                      place: entry.place || '',
+                      color: entry.color || '#f8f4ea',
+                      name: entry.name || '',
+                      avatarDataUri: entry.avatarDataUri || null,
+                      stars: entry.stars || 0
                   };
-              }
-              return {
-                  label: entry.label || '',
-                  place: entry.place || '',
-                  color: entry.color || '#f8f4ea',
-                  name: entry.name || '',
-                  avatarDataUri: entry.avatarDataUri || null,
-                  stars: entry.stars || 0
-              };
               })
               .filter((entry) => entry.name)
         : [];

@@ -2,7 +2,11 @@ import { useContext, useEffect, useState } from 'react';
 import { FIREBASE_DATABASE_URL } from '../../config/firebase';
 import { authFetch } from '../../api/authFetch';
 import AuthContext from '../../store/auth-context';
-import { MIN_MATCHERINO_SEED_USD, normalizeMatcherinoUrl, validateMatcherinoPrizePoolSeed } from '../../utils/matcherino';
+import {
+    MIN_MATCHERINO_SEED_USD,
+    normalizeMatcherinoUrl,
+    validateMatcherinoPrizePoolSeed
+} from '../../utils/matcherino';
 
 import classes from './MatcherinoUrlEditor.module.css';
 
@@ -128,7 +132,9 @@ const MatcherinoUrlEditor = ({ tournamentId, initialUrl = '', onSaved, className
                 autoComplete="off"
             />
             {poolFeedback ? (
-                <p className={`${classes.poolFeedback} ${poolFeedback.includes('must be at least') ? classes.poolError : classes.poolHint}`}>
+                <p
+                    className={`${classes.poolFeedback} ${poolFeedback.includes('must be at least') ? classes.poolError : classes.poolHint}`}
+                >
                     {checkingPool ? 'Checking Matcherino balance…' : poolFeedback}
                 </p>
             ) : checkingPool ? (

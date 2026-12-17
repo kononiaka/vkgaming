@@ -51,8 +51,8 @@ const Privacy = () => (
             <h2>Third-party services</h2>
             <p>
                 The site uses Firebase (hosting / database / authentication), OAuth providers for login, and public APIs
-                (e.g. Matcherino bounty data for display). Those providers process data according to their terms. External
-                tip links open in a new tab; konoplay does not receive your full payment details from them.
+                (e.g. Matcherino bounty data for display). Those providers process data according to their terms.
+                External tip links open in a new tab; konoplay does not receive your full payment details from them.
             </p>
         </section>
 

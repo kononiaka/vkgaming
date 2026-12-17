@@ -58,9 +58,7 @@ describe('tournamentDemo', () => {
     });
 
     test('isDemoBracketMatch catches demo player pair', () => {
-        expect(
-            isDemoBracketMatch({ tournament: { name: 'Open Cup' }, team1: 'A', team2: 'B (demo)' })
-        ).toBe(true);
+        expect(isDemoBracketMatch({ tournament: { name: 'Open Cup' }, team1: 'A', team2: 'B (demo)' })).toBe(true);
     });
 
     test('readStoredDemoViewMode defaults to live', () => {

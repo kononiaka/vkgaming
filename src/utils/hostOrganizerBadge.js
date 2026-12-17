@@ -35,11 +35,7 @@ export function resolveHostOrganizerBadge({
         };
     }
 
-    if (
-        isTournamentOrganizer &&
-        hostPlanTier &&
-        Object.values(HOST_PLAN_TIER_IDS).includes(hostPlanTier)
-    ) {
+    if (isTournamentOrganizer && hostPlanTier && Object.values(HOST_PLAN_TIER_IDS).includes(hostPlanTier)) {
         return {
             show: true,
             variant: 'host',

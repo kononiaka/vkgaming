@@ -47,9 +47,9 @@ export const hasSecuredPoolFunding = (tournament) => {
 export const isLiveFundableTournament = (tournament) =>
     Boolean(
         tournament &&
-            isPlayerVisibleTournament(tournament) &&
-            FUNDABLE_TOURNAMENT_STATUSES.has(tournament.status) &&
-            hasSecuredPoolFunding(tournament)
+        isPlayerVisibleTournament(tournament) &&
+        FUNDABLE_TOURNAMENT_STATUSES.has(tournament.status) &&
+        hasSecuredPoolFunding(tournament)
     );
 
 /** Public tournaments in registration or live — shown in prize pool widgets. */
@@ -357,22 +357,23 @@ export const formatPrizePoolAmount = (amount) => {
 
 export const getPrizePoolHistoryEntries = (tournament, { limit = 25 } = {}) => {
     const raw = tournament?.prizePoolHistory;
-    const fromLedger = raw && typeof raw === 'object'
-        ? Object.entries(raw).map(([id, entry]) => ({
-              id,
-              type: entry?.type || 'donation',
-              provider: entry?.provider || null,
-              donorUsername: entry?.donorUsername || null,
-              amountUsd: Number(entry?.amountUsd) || 0,
-              paidUsd: entry?.paidUsd != null ? Number(entry.paidUsd) : null,
-              grossUsd: entry?.grossUsd != null ? Number(entry.grossUsd) : null,
-              poolShareUsd: entry?.poolShareUsd != null ? Number(entry.poolShareUsd) : null,
-              currency: entry?.currency || null,
-              splitAcross: Number(entry?.splitAcross) || 1,
-              targeted: Boolean(entry?.targeted),
-              at: entry?.at || null
-          }))
-        : [];
+    const fromLedger =
+        raw && typeof raw === 'object'
+            ? Object.entries(raw).map(([id, entry]) => ({
+                  id,
+                  type: entry?.type || 'donation',
+                  provider: entry?.provider || null,
+                  donorUsername: entry?.donorUsername || null,
+                  amountUsd: Number(entry?.amountUsd) || 0,
+                  paidUsd: entry?.paidUsd != null ? Number(entry.paidUsd) : null,
+                  grossUsd: entry?.grossUsd != null ? Number(entry.grossUsd) : null,
+                  poolShareUsd: entry?.poolShareUsd != null ? Number(entry.poolShareUsd) : null,
+                  currency: entry?.currency || null,
+                  splitAcross: Number(entry?.splitAcross) || 1,
+                  targeted: Boolean(entry?.targeted),
+                  at: entry?.at || null
+              }))
+            : [];
 
     // Older cups only have totals — surface host seed as a synthetic row when present.
     if (
@@ -382,7 +383,9 @@ export const getPrizePoolHistoryEntries = (tournament, { limit = 25 } = {}) => {
     ) {
         const paid = Number(tournament.hostSeedPaidUsd) || 0;
         const pool =
-            paid > 0 ? Math.round(paid * HOST_SEED_POOL_SHARE * 100) / 100 : Number(tournament.communityFundingUsd) || 0;
+            paid > 0
+                ? Math.round(paid * HOST_SEED_POOL_SHARE * 100) / 100
+                : Number(tournament.communityFundingUsd) || 0;
         fromLedger.push({
             id: 'legacy-host-seed',
             type: 'host_seed',

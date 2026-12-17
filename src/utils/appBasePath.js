@@ -78,11 +78,9 @@ export const isYouTubeCallbackPath = (pathname = window.location.pathname) =>
     /\/auth\/youtube\/callback\/?$/.test(pathname);
 
 /** Path-only: both providers use ?code=, so query alone is ambiguous. */
-export const shouldHandleTwitchOAuth = (pathname = window.location.pathname) =>
-    isTwitchCallbackPath(pathname);
+export const shouldHandleTwitchOAuth = (pathname = window.location.pathname) => isTwitchCallbackPath(pathname);
 
-export const shouldHandleYouTubeOAuth = (pathname = window.location.pathname) =>
-    isYouTubeCallbackPath(pathname);
+export const shouldHandleYouTubeOAuth = (pathname = window.location.pathname) => isYouTubeCallbackPath(pathname);
 
 export const shouldHandleOAuthCallback = (pathname = window.location.pathname) =>
     shouldHandleTwitchOAuth(pathname) || shouldHandleYouTubeOAuth(pathname);

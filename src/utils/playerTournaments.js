@@ -92,8 +92,8 @@ export const isPlayerRegisteredInTournament = (tournament, player) => {
             nickname: player.enteredNickname || player.name,
             firebaseUid: player.registeredUid || null
         }) ||
-            (player.id &&
-                Object.values(tournament.players).some((entry) => entry?.siteUserId && entry.siteUserId === player.id))
+        (player.id &&
+            Object.values(tournament.players).some((entry) => entry?.siteUserId && entry.siteUserId === player.id))
     );
 };
 

@@ -21,8 +21,7 @@ const StatsPopup = ({ stats, loading = false, onClose }) => {
     const tournament = stats.tournament;
     const hasTournamentSeries = Boolean(tournament?.all?.seriesTotal > 0);
     const yearHasSeries = Boolean(tournament?.thisYear?.seriesTotal > 0);
-    const showAllCupsCard =
-        yearHasSeries && tournament.all.seriesTotal !== tournament.thisYear.seriesTotal;
+    const showAllCupsCard = yearHasSeries && tournament.all.seriesTotal !== tournament.thisYear.seriesTotal;
 
     return (
         <div className={classes.backdrop} onClick={loading ? undefined : onClose}>
@@ -49,9 +48,7 @@ const StatsPopup = ({ stats, loading = false, onClose }) => {
                         <div className={classes.loadingState} aria-live="polite" aria-busy="true">
                             <div className={classes.spinner} aria-hidden="true" />
                             <p className={classes.loadingText}>Loading head-to-head stats…</p>
-                            <p className={classes.loadingHint}>
-                                Checking HotA Meta, Konoplay, and tournament series
-                            </p>
+                            <p className={classes.loadingHint}>Checking HotA Meta, Konoplay, and tournament series</p>
                         </div>
                     ) : (
                         <>
@@ -74,9 +71,7 @@ const StatsPopup = ({ stats, loading = false, onClose }) => {
                                                         : tournament.all.seriesScore}
                                                 </span>
                                                 <span className={classes.statHint}>
-                                                    {yearHasSeries
-                                                        ? 'By series this year'
-                                                        : 'By series · all cups'}
+                                                    {yearHasSeries ? 'By series this year' : 'By series · all cups'}
                                                 </span>
                                             </div>
                                             {showAllCupsCard && (
@@ -184,9 +179,7 @@ const StatsPopup = ({ stats, loading = false, onClose }) => {
                                 <section className={classes.section}>
                                     <h4 className={classes.sectionTitle}>
                                         Recent in game log
-                                        {stats.last5Games.length < 5
-                                            ? ` (${stats.last5Games.length})`
-                                            : ' (last 5)'}
+                                        {stats.last5Games.length < 5 ? ` (${stats.last5Games.length})` : ' (last 5)'}
                                     </h4>
                                     <p className={classes.statHint} style={{ marginBottom: '0.55rem' }}>
                                         Only matches saved under Games history — cup brackets above can show more.

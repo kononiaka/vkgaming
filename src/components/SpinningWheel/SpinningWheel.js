@@ -1,5 +1,5 @@
 import { FIREBASE_DATABASE_URL } from '../../config/firebase';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import StarsComponent from '../Stars/Stars';
 import classes from './SpinningWheel.module.css';
 import { fetchLeaderboard, getAvatar, lookForUserId } from '../../api/api';
@@ -355,7 +355,7 @@ const SpinningWheel = ({ players, onStartTournament, mode = 'kickoff' }) => {
     }, [preBracketPairs, players, isChampionsLeagueDraw]);
 
     // Draw the wheel on the canvas
-    const drawWheel = () => {
+    const drawWheel = useCallback(() => {
         const canvas = canvasRef.current;
         if (!canvas) {
             return; // Exit if canvas is not rendered (hidden)
@@ -432,7 +432,7 @@ const SpinningWheel = ({ players, onStartTournament, mode = 'kickoff' }) => {
             ctx.fillRect(particle.x - particle.size / 2, particle.y - particle.size / 2, particle.size, particle.size);
         });
         ctx.globalAlpha = 1;
-    };
+    }, [remainingPlayers, fadingSlice, fadingOpacity, particles]);
 
     const handleModalYes = () => {
         setFadingSlice(selectedPlayer); // Set the slice to break
@@ -618,7 +618,7 @@ const SpinningWheel = ({ players, onStartTournament, mode = 'kickoff' }) => {
     // Redraw the wheel whenever the remaining players, fading state, or particles change
     useEffect(() => {
         drawWheel();
-    }, [remainingPlayers, fadingOpacity, fadingSlice, particles]);
+    }, [drawWheel]);
 
     // Automatically add the last remaining player to the draw
     useEffect(() => {

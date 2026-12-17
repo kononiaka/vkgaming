@@ -27,10 +27,7 @@ export const POLAR_CHECKOUT_LINKS = Object.freeze({
     pro_49: reactOrVite(process.env.REACT_APP_POLAR_CHECKOUT_PRO_49, process.env.VITE_POLAR_CHECKOUT_PRO_49)
 });
 
-export const POLAR_PORTAL_URL = reactOrVite(
-    process.env.REACT_APP_POLAR_PORTAL_URL,
-    process.env.VITE_POLAR_PORTAL_URL
-);
+export const POLAR_PORTAL_URL = reactOrVite(process.env.REACT_APP_POLAR_PORTAL_URL, process.env.VITE_POLAR_PORTAL_URL);
 
 /**
  * @param {string} checkoutLink — Polar checkout link URL from the dashboard
@@ -68,9 +65,7 @@ export function buildPolarCheckoutUrlForProduct(productKey, uid) {
 
 export function isPolarCheckoutConfigured() {
     return Boolean(
-        POLAR_CHECKOUT_LINKS.standard_10 &&
-            POLAR_CHECKOUT_LINKS.all_access_20 &&
-            POLAR_CHECKOUT_LINKS.pro_49
+        POLAR_CHECKOUT_LINKS.standard_10 && POLAR_CHECKOUT_LINKS.all_access_20 && POLAR_CHECKOUT_LINKS.pro_49
     );
 }
 

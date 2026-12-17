@@ -175,14 +175,8 @@ const MatchAnnouncementCard = ({
 
         return (
             <div className={`${classes.playerCol} ${isLeft ? classes.playerColLeft : classes.playerColRight}`}>
-                <div
-                    className={`${classes.portraitSlot} ${hasStreamLinks ? classes.portraitSlotWithStreams : ''}`}
-                >
-                    <PlayerStreamBadges
-                        twitchLogin={twitchLogin}
-                        youtubeUrl={youtubeUrl}
-                        playerName={name}
-                    />
+                <div className={`${classes.portraitSlot} ${hasStreamLinks ? classes.portraitSlotWithStreams : ''}`}>
+                    <PlayerStreamBadges twitchLogin={twitchLogin} youtubeUrl={youtubeUrl} playerName={name} />
                     <PlayerPortrait avatar={avatar} name={name} stars={stars} />
                 </div>
                 <div className={classes.playerMeta}>

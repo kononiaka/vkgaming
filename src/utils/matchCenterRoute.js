@@ -13,9 +13,9 @@ export const getMatchCenterLink = (match) => {
 export const hasWatchableStreams = (match) =>
     Boolean(
         extractTwitchLogin(match?.commentatorStreamLogin) ||
-            extractTwitchLogin(match?.streamLogin) ||
-            extractTwitchLogin(match?.team1TwitchLogin) ||
-            extractTwitchLogin(match?.team2TwitchLogin)
+        extractTwitchLogin(match?.streamLogin) ||
+        extractTwitchLogin(match?.team1TwitchLogin) ||
+        extractTwitchLogin(match?.team2TwitchLogin)
     );
 
 export const parseMatchCenterParams = (tournamentId, stageIndex, pairIndex) => ({

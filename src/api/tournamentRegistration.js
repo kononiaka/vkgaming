@@ -13,10 +13,7 @@ import {
     tournamentRequiresHostConfirmation
 } from '../utils/tournamentParticipantStatus';
 import { getPlatformCupRegistrationBlockMessage } from '../utils/platformCup';
-import {
-    buildDoublesTeamRegistrationFields,
-    isDoublesTournament
-} from '../utils/tournamentDoubles';
+import { buildDoublesTeamRegistrationFields, isDoublesTournament } from '../utils/tournamentDoubles';
 
 export const canLeaveTournament = (tournament) => {
     const status = tournament?.status;
@@ -42,14 +39,11 @@ export const setTournamentBountyMode = async (tournamentId, enabled) => {
     }
     assertHostCanManageBounty(tournament);
 
-    const response = await authFetch(
-        `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/bountyMode.json`,
-        {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(enabled === true)
-        }
-    );
+    const response = await authFetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3/${tournamentId}/bountyMode.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(enabled === true)
+    });
     if (!response.ok) {
         throw new Error('Could not update bounty mode.');
     }
@@ -154,7 +148,7 @@ const buildPlayerPayload = async (nickname, tournament, registrationOptions = {}
         const teamName = String(registrationOptions.teamName || '').trim();
         const partnerNickname = String(registrationOptions.partnerNickname || '').trim();
         if (!partnerNickname) {
-            throw new Error('Enter your partner\'s nickname for 2v2 registration.');
+            throw new Error("Enter your partner's nickname for 2v2 registration.");
         }
         const partnerId = await lookForUserId(partnerNickname);
         if (!partnerId) {
@@ -162,11 +156,7 @@ const buildPlayerPayload = async (nickname, tournament, registrationOptions = {}
         }
         Object.assign(
             basePayload,
-            buildDoublesTeamRegistrationFields(
-                teamName,
-                partnerNickname,
-                data.enteredNickname || normalizedNickname
-            )
+            buildDoublesTeamRegistrationFields(teamName, partnerNickname, data.enteredNickname || normalizedNickname)
         );
     }
 

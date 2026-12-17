@@ -31,18 +31,16 @@ const {
 
 const db = admin.database();
 
-const NOTIFY_STATUSES = new Set([
-    'Registration Started',
-    'Registration finished!',
-    'Tournament Finished'
-]);
+const NOTIFY_STATUSES = new Set(['Registration Started', 'Registration finished!', 'Tournament Finished']);
 
 const DEDUPE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 const DEFAULT_FUNCTIONS_BASE = 'https://us-central1-test-prod-app-81915.cloudfunctions.net';
 
 function getFunctionsBaseUrl() {
     const cfg = functions.config().telegram || {};
-    const configured = String(cfg.functions_base_url || '').trim().replace(/\/$/, '');
+    const configured = String(cfg.functions_base_url || '')
+        .trim()
+        .replace(/\/$/, '');
     return configured || DEFAULT_FUNCTIONS_BASE;
 }
 
@@ -302,11 +300,7 @@ exports.notifyTelegramMatchSchedule = functions.database
                 stageIdx,
                 pairIdx
             });
-            await sendOnce(
-                dedupeKey,
-                text,
-                channelAnnouncementOptions({ parseMode: 'HTML', photoUrl })
-            );
+            await sendOnce(dedupeKey, text, channelAnnouncementOptions({ parseMode: 'HTML', photoUrl }));
         }
 
         await notifyLinkedUsersForPair({
@@ -530,10 +524,9 @@ exports.telegramTest = functions.https.onRequest(async (req, res) => {
         return res.status(500).send('Telegram is not configured. Set telegram.bot_token and telegram.channel_id.');
     }
 
-    const result = await sendTelegramMessage(
-        '✅ konoplay · уведомления подключены к каналу @vkgamingplay.',
-        { parseMode: 'HTML' }
-    );
+    const result = await sendTelegramMessage('✅ konoplay · уведомления подключены к каналу @vkgamingplay.', {
+        parseMode: 'HTML'
+    });
 
     if (!result.ok) {
         return res.status(500).send('Failed to send test message. Check function logs.');

@@ -103,10 +103,7 @@ const LiveMarbleRaceStage = ({
     const participantKey = useMemo(() => participantIds.join('\0'), [participantIds]);
 
     /** New on each mount / re-run draw — varies bounce paths while bracket order stays on seedOrder. */
-    const visualSeed = useMemo(
-        () => Math.floor(Math.random() * 0x7fffffff),
-        [seed, participantKey]
-    );
+    const visualSeed = useMemo(() => Math.floor(Math.random() * 0x7fffffff), []);
 
     const labelById = useMemo(() => {
         const map = {};
@@ -114,7 +111,7 @@ const LiveMarbleRaceStage = ({
             map[id] = playersById?.[id]?.name || id.slice(0, 6);
         });
         return map;
-    }, [participantKey, playersById, participantIds]);
+    }, [playersById, participantIds]);
 
     useEffect(() => {
         participantIdsRef.current = participantIds;
@@ -139,7 +136,7 @@ const LiveMarbleRaceStage = ({
     const legendHues = useMemo(() => {
         const world = createMarbleRaceWorld(seed, participantIds, visualSeed);
         return Object.fromEntries(world.marbles.map((m) => [m.id, m.colorHue]));
-    }, [seed, participantKey, participantIds, visualSeed]);
+    }, [seed, participantIds, visualSeed]);
 
     /** Fresh page load (hard refresh): replay from the top with a new visualSeed; bracket uses Firebase revealedCount. */
     useEffect(() => {
@@ -210,7 +207,7 @@ const LiveMarbleRaceStage = ({
 
         frameId = requestAnimationFrame(loop);
         return () => cancelAnimationFrame(frameId);
-    }, [seed, participantKey, visualSeed]);
+    }, [seed, participantKey, visualSeed, pauseRace]);
 
     const legendEntries = participantIds.map((id) => ({
         id,
@@ -233,10 +230,7 @@ const LiveMarbleRaceStage = ({
                         <span
                             className={classes.marbleLegendSwatch}
                             style={{
-                                background:
-                                    entry.hue != null
-                                        ? `hsl(${entry.hue}, 70%, 52%)`
-                                        : 'hsl(200, 70%, 52%)'
+                                background: entry.hue != null ? `hsl(${entry.hue}, 70%, 52%)` : 'hsl(200, 70%, 52%)'
                             }}
                         />
                         <span className={classes.marbleLegendName}>{entry.name}</span>

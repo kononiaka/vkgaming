@@ -19,7 +19,7 @@ export function generateDrawSeed(preferred) {
     if (typeof preferred === 'number' && Number.isFinite(preferred)) {
         return preferred >>> 0;
     }
-    return (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1;
+    return Math.floor(Math.random() * 0xffffffff) >>> 0 || 1;
 }
 
 /**

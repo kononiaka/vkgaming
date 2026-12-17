@@ -34,10 +34,8 @@ export const canDeleteTournament = (tournament, { isAdmin, userNickName, firebas
 };
 
 /** Admin or cup owner — Swiss / CS Swiss round generation and related progression. */
-export const canManageTournamentSwiss = (
-    tournament,
-    { isAdmin, userNickName, firebaseUid = getFirebaseUid() } = {}
-) => Boolean(isAdmin || isTournamentCreator(tournament, userNickName, firebaseUid));
+export const canManageTournamentSwiss = (tournament, { isAdmin, userNickName, firebaseUid = getFirebaseUid() } = {}) =>
+    Boolean(isAdmin || isTournamentCreator(tournament, userNickName, firebaseUid));
 
 export const canInviteTournamentPlayers = (
     tournament,

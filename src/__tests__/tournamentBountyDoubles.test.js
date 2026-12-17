@@ -35,9 +35,9 @@ describe('tournament bounty mode', () => {
     test('formatBountyKickoffTooltip prefers per-boss label then cup pool', () => {
         expect(formatBountyKickoffTooltip({ bountyLabel: '$15 Bounty' }, {})).toBe('$15 Bounty');
         expect(formatBountyKickoffTooltip({ bountyLabel: '10 Bounty' }, {})).toBe('$10 Bounty');
-        expect(
-            formatBountyKickoffTooltip({ isBossTarget: true }, { communityFundingUsd: 25 })
-        ).toBe('Kick-off bounty: $25.0');
+        expect(formatBountyKickoffTooltip({ isBossTarget: true }, { communityFundingUsd: 25 })).toBe(
+            'Kick-off bounty: $25.0'
+        );
     });
 
     test('detects bounty mode flag', () => {

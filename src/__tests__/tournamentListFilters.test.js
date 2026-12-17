@@ -107,9 +107,9 @@ describe('tournamentListFilters', () => {
 
         expect(getTournamentFormatFilterKey(double)).toBe('double');
         expect(getTournamentFormatFilterKey(swiss)).toBe('swissLeague');
-        expect(
-            filterTournaments([single, double, swiss], { formatFilter: 'double' }).map((row) => row.id)
-        ).toEqual(['double']);
+        expect(filterTournaments([single, double, swiss], { formatFilter: 'double' }).map((row) => row.id)).toEqual([
+            'double'
+        ]);
     });
 
     test('combines multiple filters', () => {

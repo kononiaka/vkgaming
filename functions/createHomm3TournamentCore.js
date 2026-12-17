@@ -10,19 +10,9 @@ const {
     tournamentUsesHotaMatchRegulations
 } = require('./hostPlansCore');
 
-const ALLOWED_PLATFORM_CUP_MODES = new Set([
-    '',
-    'twitch_only',
-    'youtube_only',
-    'twitch_vs_youtube'
-]);
+const ALLOWED_PLATFORM_CUP_MODES = new Set(['', 'twitch_only', 'youtube_only', 'twitch_vs_youtube']);
 
-const FORBIDDEN_KEYS = new Set([
-    'hostPlanTier',
-    'hostEntitlementVerified',
-    'createdByServer',
-    'entitlementConsumedAt'
-]);
+const FORBIDDEN_KEYS = new Set(['hostPlanTier', 'hostEntitlementVerified', 'createdByServer', 'entitlementConsumedAt']);
 
 function sanitizePlatformCupMode(raw) {
     if (raw === null || raw === undefined || raw === '') {
@@ -106,6 +96,41 @@ function createHomm3TournamentHandlerFactory(db, resolveDbUserId) {
         } else {
             delete tournament.isDemoCup;
         }
+
+        const SEASON_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+        const normalizeSeasonId = (value) =>
+            String(value || '')
+                .trim()
+                .toLowerCase()
+                .replace(/\s+/g, '-')
+                .replace(/[^a-z0-9-]/g, '')
+                .replace(/-+/g, '-')
+                .replace(/^-|-$/g, '');
+
+        const ALLOWED_SEASON_POINTS_PRESETS = new Set(['fast_cup_standard', 'major_cup']);
+        const rawSeasonId = tournamentInput.seasonId;
+        if (rawSeasonId === null || rawSeasonId === undefined || rawSeasonId === '') {
+            delete tournament.seasonId;
+        } else {
+            const seasonId = normalizeSeasonId(rawSeasonId);
+            if (!SEASON_ID_PATTERN.test(seasonId) || seasonId.length > 40) {
+                throw new functions.https.HttpsError('invalid-argument', 'Invalid season id.');
+            }
+            tournament.seasonId = seasonId;
+        }
+
+        if (tournamentInput.awardsSeasonPoints === false || tournament.isDemoCup === true) {
+            tournament.awardsSeasonPoints = false;
+        } else if (tournamentInput.awardsSeasonPoints === true) {
+            tournament.awardsSeasonPoints = true;
+        } else {
+            tournament.awardsSeasonPoints = tournament.isDemoCup !== true;
+        }
+
+        const preset = String(tournamentInput.seasonPointsPreset || 'fast_cup_standard')
+            .trim()
+            .toLowerCase();
+        tournament.seasonPointsPreset = ALLOWED_SEASON_POINTS_PRESETS.has(preset) ? preset : 'fast_cup_standard';
 
         const entitlementConfig = normalizeTournamentEntitlementConfig({
             maxPlayers: tournament.maxPlayers,

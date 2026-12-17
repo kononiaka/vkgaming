@@ -1,5 +1,5 @@
 import { FIREBASE_DATABASE_URL } from '../config/firebase';
-import { authFetch, getFirebaseUid } from './authFetch';
+import { authFetch } from './authFetch';
 import { splitHostSeedPayment } from '../utils/prizePoolData';
 
 /** Legacy Stripe checkout URLs removed from Firebase — do not call from UI. */
