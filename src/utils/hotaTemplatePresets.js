@@ -1,4 +1,5 @@
 import { HOTA_TEMPLATE_PRESET_IDS, HOTA_TEMPLATE_PRESETS, HOTA_TEMPLATE_PRESET_ORDER } from '../constants/hotaPresets';
+import { resolveStrictCastlePick } from './strictCastlePickRules';
 
 /**
  * @typedef {import('../constants/hotaPresets').HotaTemplatePresetId} HotaTemplatePresetId
@@ -197,9 +198,7 @@ export const buildHotaMatchRegulationsView = (tournament) => {
         return null;
     }
 
-    const strictCastlePick =
-        tournament.strictCastlePick === true ||
-        (tournament.templatePreset === HOTA_TEMPLATE_PRESET_IDS.JC_OUTCAST && tournament.strictCastlePick !== false);
+    const strictCastlePick = resolveStrictCastlePick(tournament);
 
     return {
         templateLabel: getHotaTemplateDisplayLabel(tournament),
