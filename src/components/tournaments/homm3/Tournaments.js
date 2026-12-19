@@ -48,6 +48,7 @@ import {
     canInviteTournamentPlayers,
     canKickTournamentPlayer,
     isPublicTournament,
+    isStrictCastlePickEnabled,
     isTournamentCreator,
     isTournamentDeleteBlocked
 } from '../../../utils/tournamentVisibility';
@@ -3437,7 +3438,7 @@ const TournamentList = () => {
                                     tournamentId={clickedId}
                                     tournamentStatus={tournamentStatus}
                                     tournamentWinners={tournamentWinnersObject}
-                                    strictCastlePick={Boolean(activeTournament.strictCastlePick)}
+                                    strictCastlePick={isStrictCastlePickEnabled(activeTournament)}
                                     createdBy={activeTournament.createdBy || null}
                                     createdByUid={activeTournament.createdByUid || null}
                                     matchRegulationsTournament={activeTournament}

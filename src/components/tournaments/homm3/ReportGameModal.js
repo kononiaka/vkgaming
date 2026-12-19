@@ -5,6 +5,11 @@ import { calculateAvailableCastlesFromBracket } from '../../../utils/tournamentB
 import { getGamesPerMatch, normalizeGameType } from './swissUtils';
 import HotaMatchRegulations from './HotaMatchRegulations';
 import { getMatchFormatLabel, isSeriesGameHidden } from './reportGameModalUtils';
+import {
+    getStrictCastleBorderColor,
+    getStrictCastlePickConfirmMessage,
+    isStrictCastlePickBlocked
+} from '../../../utils/strictCastlePickRules';
 import castleImg from '../../../image/castles/castle.jpeg';
 import rampartImg from '../../../image/castles/rampart.jpeg';
 import towerImg from '../../../image/castles/tower.jpeg';
@@ -227,77 +232,24 @@ const ReportGameModal = ({
     const calculateAvailableCastles = (apiCastles, pairsData) =>
         calculateAvailableCastlesFromBracket(apiCastles, pairsData);
 
-    // Get border color for a castle based on availability
-    const getCastleBorderColor = (castleName) => {
-        if (mockMode) {
-            const manualMark = castleMarkOverrides[castleName];
-            if (manualMark === 'selected') {
-                return '#4ade80';
+    const strictCastlePickContext = {
+        strictCastlePick,
+        mockMode,
+        availableCastles,
+        castleMarkOverrides
+    };
+
+    const getCastleBorderColor = (castleName) => getStrictCastleBorderColor({ castleName, ...strictCastlePickContext });
+
+    const isCastlePickRisky = (castleName) => isStrictCastlePickBlocked({ castleName, ...strictCastlePickContext });
+
+    const confirmRiskyCastlePick = (castleName, isSelected, isBanned, onToggle) => {
+        if (!isSelected && !isBanned && isCastlePickRisky(castleName)) {
+            if (!window.confirm(getStrictCastlePickConfirmMessage(castleName))) {
+                return;
             }
-            if (manualMark === 'deactivated') {
-                return '#f87171';
-            }
-            return '#CCCCCC';
         }
-
-        const manualMark = castleMarkOverrides[castleName];
-        if (manualMark === 'selected') {
-            return '#4ade80';
-        }
-        if (manualMark === 'deactivated') {
-            return '#f87171';
-        }
-
-        if (!strictCastlePick) {
-            return '#CCCCCC';
-        }
-
-        // If in 11/12 state (castleMarkOverrides has keys with null values), color by min/max
-        if (Object.keys(castleMarkOverrides).some((key) => castleMarkOverrides[key] === null)) {
-            if (availableCastles && availableCastles.length > 0) {
-                const castle = availableCastles.find((c) => c.name === castleName);
-                if (castle) {
-                    const totals = availableCastles.map((c) => c.total + (c.liveGames || 0));
-                    const minTotal = Math.min(...totals);
-                    const maxTotal = Math.max(...totals);
-                    const castleTotal = castle.total + (castle.liveGames || 0);
-                    if (castleTotal === minTotal) {
-                        return '#4ade80';
-                    } // Green for least played
-                    if (castleTotal === maxTotal) {
-                        return '#FFD700';
-                    } // Yellow for most played
-                }
-            }
-            return '#CCCCCC'; // Gray fallback
-        }
-
-        if (!availableCastles || availableCastles.length === 0) {
-            return '#CCCCCC'; // Default gray if no data
-        }
-
-        const castle = availableCastles.find((c) => c.name === castleName);
-        if (!castle) {
-            console.warn(
-                `Castle not found: ${castleName}. Available castles:`,
-                availableCastles.map((c) => c.name)
-            );
-            return '#CCCCCC'; // Default gray if castle not found
-        }
-
-        const totals = availableCastles.map((c) => c.total + (c.liveGames || 0));
-        const minTotal = Math.min(...totals);
-        const maxTotal = Math.max(...totals);
-
-        const castleTotal = castle.total + (castle.liveGames || 0);
-        const color =
-            castleTotal === minTotal
-                ? '#4ade80' // Green (less games played)
-                : castleTotal === maxTotal
-                  ? '#f87171' // Red (more games played)
-                  : '#FFD700'; // Yellow (equal)
-
-        return color;
+        onToggle();
     };
 
     // Initialize game results for bo-3
@@ -716,7 +668,7 @@ const ReportGameModal = ({
 
     const CastleTile = ({ castleName, isSelected, isBanned, isDisabled, hasSelection, onToggle }) => {
         const borderColor = getCastleBorderColor(castleName);
-        const isRestricted = !hasSelection && borderColor === '#f87171';
+        const isRestricted = !isSelected && !isBanned && isCastlePickRisky(castleName);
         const imageClass = [
             classes.castleImg,
             isSelected && classes.castleImgSelected,
@@ -726,14 +678,17 @@ const ReportGameModal = ({
             .filter(Boolean)
             .join(' ');
 
+        const handlePick = () => {
+            if (isDisabled) {
+                return;
+            }
+            confirmRiskyCastlePick(castleName, isSelected, isBanned, onToggle);
+        };
+
         return (
             <div
                 className={`${classes.castleTile} ${isDisabled ? classes.castleTileDisabled : ''}`}
-                onClick={() => {
-                    if (!isDisabled) {
-                        onToggle();
-                    }
-                }}
+                onClick={handlePick}
             >
                 <img
                     src={getCastleImageUrl(castleName)}
@@ -746,9 +701,7 @@ const ReportGameModal = ({
                     }}
                     onClick={(e) => {
                         e.stopPropagation();
-                        if (!isDisabled) {
-                            onToggle();
-                        }
+                        handlePick();
                     }}
                 />
                 {(isSelected || isBanned) && (

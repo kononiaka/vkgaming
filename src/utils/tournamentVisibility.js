@@ -1,5 +1,6 @@
 import { getFirebaseUid } from '../api/authFetch';
 import { isRegistrationOpen } from './tournamentAttendance';
+import { resolveStrictCastlePick } from './strictCastlePickRules';
 
 export const isPublicTournament = (tournament) => tournament?.isPublic !== false;
 
@@ -69,4 +70,4 @@ export const isPlayerVisibleTournament = (tournament) => {
     return status === 'Registration' || status === 'Registration Started' || status === 'Started!';
 };
 
-export const isStrictCastlePickEnabled = (tournament) => Boolean(tournament?.strictCastlePick);
+export const isStrictCastlePickEnabled = (tournament) => resolveStrictCastlePick(tournament);
