@@ -10,7 +10,7 @@ describe('manualKickoffBracket', () => {
         expect(tournamentUsesManualBracketSeed({ type: 'league', randomBracket: false })).toBe(false);
     });
 
-    test('buildManualKickoffBracket pads 3 players to semi bracket with one BYE', () => {
+    test('legacy 3-player kick-off pads to semi bracket with one BYE', () => {
         const players = makePlayers(['Hunter', 'BossA', 'BossB']);
         const { playoffPairs, stageLabels } = buildManualKickoffBracket(
             {

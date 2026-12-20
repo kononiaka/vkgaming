@@ -23,6 +23,8 @@ import { isDemoTournament } from '../../../utils/tournamentDemo';
 import { useAddTournament } from '../../../store/add-tournament-context';
 import { assignTournamentSeason, fetchSeasons } from '../../../api/seasons';
 import { refreshSeasonCupPointsAfterTournamentFinish } from '../../../api/seasonCupPoints';
+import { fetchUserEntitlements } from '../../../api/hostEntitlements';
+import { canUseSeasonCupPoints } from '../../../config/hostPlans';
 import { SEASON_POINTS_PRESETS } from '../../../utils/seasonCupPoints';
 import { deleteTournament, getTournamentData } from '../../tournaments/tournament_api';
 import SeasonBar from './Seasons/SeasonBar';
@@ -89,6 +91,8 @@ import { getTournamentEntryStars, refreshAndFreezeTournamentStars } from '../../
 import { parseTournamentHubTab, setTournamentHubTabParam } from '../../../utils/tournamentHub';
 import TournamentHub from './TournamentHub/TournamentHub';
 import HostOrganizerBadge from '../../billing/HostOrganizerBadge';
+import PilotBugReportButton from './PilotBugReportButton';
+import { hasHotaMatchRegulations } from '../../../utils/hotaTemplatePresets';
 import {
     calculateSwissTotalRounds,
     createSwissRoundDeadline,
@@ -342,6 +346,7 @@ const TournamentList = () => {
     const [commentatorActionKey, setCommentatorActionKey] = useState(null);
     const [registrationModalTournament, setRegistrationModalTournament] = useState(null);
     const [hotaRatingLeaderboard, setHotaRatingLeaderboard] = useState(null);
+    const [hostEntitlements, setHostEntitlements] = useState(null);
     const authCtx = useContext(AuthContext);
     const includeDemo = useIncludeDemoContent();
     let { userNickName, isLogged, isAdmin } = authCtx;
@@ -350,6 +355,33 @@ const TournamentList = () => {
         (tournament) => (isTournamentCreator(tournament, userNickName) || isAdmin) && canLeaveTournament(tournament),
         [userNickName, isAdmin]
     );
+
+    const canManageSeasonCupPoints = canUseSeasonCupPoints(hostEntitlements, isAdmin);
+
+    useEffect(() => {
+        const uid = getFirebaseUid();
+        if (!isLogged || !uid) {
+            setHostEntitlements(null);
+            return undefined;
+        }
+
+        let cancelled = false;
+        fetchUserEntitlements(uid)
+            .then((data) => {
+                if (!cancelled) {
+                    setHostEntitlements(data);
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setHostEntitlements(null);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [isLogged]);
 
     useEffect(() => {
         if (!isAdmin && ADMIN_ONLY_TOURNAMENT_FILTERS.has(listFilters.statusFilter)) {
@@ -2735,7 +2767,8 @@ const TournamentList = () => {
                                             </select>
                                         </label>
                                     ) : null}
-                                    {(isAdmin || isTournamentCreator(tournament, userNickName)) &&
+                                    {canManageSeasonCupPoints &&
+                                    (isAdmin || isTournamentCreator(tournament, userNickName)) &&
                                     tournament.seasonId ? (
                                         <div className={classes.seasonPointsRow}>
                                             <label className={classes.seasonAssign}>
@@ -3388,6 +3421,9 @@ const TournamentList = () => {
                         <button type="button" className={classes.tournamentBackBtn} onClick={closeTournamentView}>
                             ← Back to tournaments
                         </button>
+                        {hasHotaMatchRegulations(activeTournament) ? (
+                            <PilotBugReportButton tournament={activeTournament} tournamentId={clickedId} />
+                        ) : null}
                         <div className={classes.tournamentBanner}>
                             <h2 className={classes.tournamentFullPageTitle}>
                                 {activeTournament.name}
@@ -3446,6 +3482,11 @@ const TournamentList = () => {
                             )}
                         </TournamentHub>
                     </div>
+                    {hasHotaMatchRegulations(activeTournament) ? (
+                        <div className={classes.tournamentPilotBugFooter}>
+                            <PilotBugReportButton tournament={activeTournament} tournamentId={clickedId} />
+                        </div>
+                    ) : null}
                 </div>
                 {registrationModalNode}
             </>

@@ -9,7 +9,7 @@ const GrafBanner = (props) => (
     // });
 
     //TODO: make ticker
-    <a className={classes['footer-href']} onClick={props.handleGrafClick}>
+    <button type="button" className={classes['footer-href']} onClick={props.handleGrafClick}>
         <h6 className={classes['footer']}>
             <img src={logo} alt={'logo'} />
             <div className={classes['footer-logo-text']}>
@@ -17,7 +17,7 @@ const GrafBanner = (props) => (
                 Graf Studio{' '}
             </div>
         </h6>
-    </a>
+    </button>
 );
 
 export default GrafBanner;
