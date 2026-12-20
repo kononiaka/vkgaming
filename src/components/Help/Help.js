@@ -51,15 +51,33 @@ const Help = () => (
                 For account issues, include your konoplay nickname. For Matcherino or tip refunds, contact Matcherino,
                 Buy Me a Coffee, Donation Alerts, or MonoBank directly — konoplay cannot reverse third-party charges.
             </p>
-            <p className={classes.infoLead}>
-                Found a website bug? Use the{' '}
-                <Link to="/report-bug" className={classes.inlineLink}>
-                    Report bug
-                </Link>{' '}
-                form — it captures the page URL automatically.
-            </p>
         </section>
 
+        <section className={classes.bugReportSection} id="report-bug" aria-labelledby="helpReportBugTitle">
+            <div className={classes.bugReportCard}>
+                <div className={classes.bugReportIcon} aria-hidden>
+                    🐛
+                </div>
+                <div className={classes.bugReportBody}>
+                    <h2 id="helpReportBugTitle" className={classes.bugReportName}>
+                        Report a bug
+                    </h2>
+                    <p className={classes.bugReportDesc}>
+                        Something broken on the site? Open the bug form — we attach the page URL and browser info
+                        automatically. Sign in if the issue affects your account.
+                    </p>
+                    <p className={classes.bugReportHint}>
+                        During a <strong>HotA pilot cup</strong>, use <strong>Report bug</strong> on the tournament page
+                        so we get cup and match context too.
+                    </p>
+                    <Link to="/report-bug" className={classes.bugReportCta}>
+                        Open bug report form
+                    </Link>
+                </div>
+            </div>
+        </section>
+
+        <h2 className={classes.channelsHeading}>Community &amp; contact</h2>
         <ul className={classes.channelList}>
             {channels.map((channel) => (
                 <li key={channel.name} className={classes.channelItem}>
