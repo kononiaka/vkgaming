@@ -2,6 +2,7 @@ import {
     canCreateTournamentWithEntitlements,
     canSelectKickOffMaxPlayers,
     canSelectTournamentTypeBaseline,
+    canUseSeasonCupPoints,
     getRequiredTierForTournamentConfig,
     hasActiveProSubscription,
     hasHostTierAccess,
@@ -179,6 +180,23 @@ describe('host plan form selectors', () => {
         expect(canSelectKickOffMaxPlayers(null, 8, false, NOW)).toBe(false);
         expect(canSelectKickOffMaxPlayers(null, 16, false, NOW)).toBe(false);
         expect(canSelectKickOffMaxPlayers({ passes: { standard_10: 1, all_access_20: 0 } }, 16, false, NOW)).toBe(true);
+    });
+});
+
+describe('canUseSeasonCupPoints', () => {
+    const activePro = {
+        subscription: {
+            tier: HOST_PLAN_TIER_IDS.PRO_49,
+            status: 'active',
+            currentPeriodEnd: NOW + 86_400_000
+        }
+    };
+
+    test('admins and active Pro subscribers can use season cup points', () => {
+        expect(canUseSeasonCupPoints(null, true, NOW)).toBe(true);
+        expect(canUseSeasonCupPoints(activePro, false, NOW)).toBe(true);
+        expect(canUseSeasonCupPoints({ passes: { standard_10: 5, all_access_20: 1 } }, false, NOW)).toBe(false);
+        expect(canUseSeasonCupPoints(null, false, NOW)).toBe(false);
     });
 });
 

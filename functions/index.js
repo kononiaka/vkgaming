@@ -93,7 +93,8 @@ function parseTargetTournamentIds(raw) {
     return null;
 }
 
-async function allocateDonationToLivePrizePools(amount, currency, targetTournamentIds = null, meta = {}) {
+/** Reserved: split public tips into live cup prize pools (not wired since personal-only DA/BMC flow). */
+async function _allocateDonationToLivePrizePools(amount, currency, targetTournamentIds = null, meta = {}) {
     const usdAmount = normalizeDonationToUsd(amount, currency);
     const prizeShare = usdAmount * PUBLIC_DONATION_POOL_SHARE;
     const platformShare = usdAmount - prizeShare;
@@ -168,21 +169,6 @@ async function allocateDonationToLivePrizePools(amount, currency, targetTourname
     return { liveIds, sharePerTournament, prizeShare };
 }
 
-function findUserEntryByLobbyNickname(usersData, tipName) {
-    const normalised = String(tipName || '')
-        .trim()
-        .toLowerCase();
-    if (!normalised) {
-        return null;
-    }
-
-    return (
-        Object.entries(usersData || {}).find(
-            ([, user]) => user?.enteredNickname && String(user.enteredNickname).trim().toLowerCase() === normalised
-        ) || null
-    );
-}
-
 /** Profile donation tip name: donationNickname, with legacy daUsername / bmcUsername fallback. */
 function getUserDonationNickname(user) {
     const primary = String(user?.donationNickname || '').trim();
@@ -210,12 +196,6 @@ function findUserEntryByDonationNickname(usersData, tipName) {
             return donationName && donationName.toLowerCase() === normalised;
         }) || null
     );
-}
-
-async function findDbUserIdByNickname(nickname) {
-    const usersSnap = await db.ref('users').once('value');
-    const matchedEntry = findUserEntryByLobbyNickname(usersSnap.val() || {}, nickname);
-    return matchedEntry ? matchedEntry[0] : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -445,7 +425,9 @@ function parseBmcDonationPayload(event) {
 // ---------------------------------------------------------------------------
 exports.oauthCallback = functions.https.onRequest(async (req, res) => {
     const code = req.query.code;
-    if (!code) return res.status(400).send('Missing code parameter');
+    if (!code) {
+        return res.status(400).send('Missing code parameter');
+    }
 
     const clientSecret = functions.config().donationalerts.client_secret;
 
@@ -502,7 +484,9 @@ exports.pollDonations = functions.pubsub.schedule('every 5 minutes').onRun(async
 
     const usersSnapshot = await db.ref('users').once('value');
     const usersData = usersSnapshot.val();
-    if (!usersData) return null;
+    if (!usersData) {
+        return null;
+    }
 
     for (const donation of data.data) {
         await processDonation(donation, usersData);
@@ -1564,7 +1548,7 @@ exports.deleteAccount = functions.https.onCall(async (data, context) => {
     }
 });
 
-exports.reportBug = functions.https.onCall(async (data, context) => {
+exports.reportBug = functions.https.onCall(async (data, _context) => {
     const summary = String(data?.summary || '').trim();
     const description = String(data?.description || '').trim();
     const steps = String(data?.steps || '').trim();
@@ -1574,11 +1558,42 @@ exports.reportBug = functions.https.onCall(async (data, context) => {
     const reporterNickname = String(data?.reporterNickname || '').trim();
     const reporterUid = String(data?.reporterUid || '').trim();
     const severity = String(data?.severity || 'normal').trim();
+    const source =
+        String(data?.source || 'web')
+            .trim()
+            .slice(0, 32) || 'web';
+    const tournamentId =
+        String(data?.tournamentId || '')
+            .trim()
+            .slice(0, 64) || null;
+    const matchId =
+        String(data?.matchId || '')
+            .trim()
+            .slice(0, 64) || null;
+    const screenshotUrl =
+        String(data?.screenshotUrl || '')
+            .trim()
+            .slice(0, 500) || null;
+    const pageHash =
+        String(data?.pageHash || '')
+            .trim()
+            .slice(0, 200) || null;
+    const clientTimestamp =
+        String(data?.clientTimestamp || '')
+            .trim()
+            .slice(0, 40) || null;
+    const viewModeRaw = String(data?.viewMode || '')
+        .trim()
+        .toUpperCase();
+    const viewMode = viewModeRaw === 'DEMO' || viewModeRaw === 'LIVE' ? viewModeRaw : null;
+    const strictCastlePick = data?.strictCastlePick === true ? true : data?.strictCastlePick === false ? false : null;
 
     const allowedSeverity = new Set(['low', 'normal', 'high']);
     if (!allowedSeverity.has(severity)) {
         throw new functions.https.HttpsError('invalid-argument', 'Invalid severity value');
     }
+
+    const isPilotReport = source === 'pilot_hota';
 
     if (summary.length < 5 || summary.length > 160) {
         throw new functions.https.HttpsError('invalid-argument', 'Summary must be between 5 and 160 characters');
@@ -1586,6 +1601,10 @@ exports.reportBug = functions.https.onCall(async (data, context) => {
 
     if (description.length < 10 || description.length > 4000) {
         throw new functions.https.HttpsError('invalid-argument', 'Description must be between 10 and 4000 characters');
+    }
+
+    if (screenshotUrl && !/^https?:\/\/.+/i.test(screenshotUrl)) {
+        throw new functions.https.HttpsError('invalid-argument', 'Screenshot URL must use http or https');
     }
 
     if (steps.length > 2000) {
@@ -1608,7 +1627,14 @@ exports.reportBug = functions.https.onCall(async (data, context) => {
         reporterUid: reporterUid || null,
         severity,
         status: 'open',
-        source: 'web',
+        source,
+        tournamentId,
+        matchId,
+        viewMode,
+        strictCastlePick,
+        screenshotUrl,
+        pageHash,
+        clientTimestamp,
         createdAt: new Date().toISOString()
     };
 
@@ -1618,11 +1644,17 @@ exports.reportBug = functions.https.onCall(async (data, context) => {
         const { sendTelegramMessage, escapeHtml, getTelegramConfig } = require('./telegram');
         const siteUrl = getTelegramConfig().siteUrl;
         const adminLink = `${siteUrl}/#/report-bug`;
+        const title = isPilotReport ? '🐛 <b>HotA pilot bug report</b>' : '🐛 <b>Bug report</b>';
         const lines = [
-            '🐛 <b>Bug report</b>',
+            title,
             `<b>${escapeHtml(summary)}</b>`,
             escapeHtml(description.slice(0, 600)),
             pageUrl ? `Page: ${escapeHtml(pageUrl)}` : null,
+            tournamentId ? `Tournament: ${escapeHtml(tournamentId)}` : null,
+            matchId ? `Match: ${escapeHtml(matchId)}` : null,
+            viewMode ? `View: ${escapeHtml(viewMode)}` : null,
+            strictCastlePick != null ? `strictCastlePick: ${strictCastlePick}` : null,
+            screenshotUrl ? `Clip: ${escapeHtml(screenshotUrl)}` : null,
             `Reporter: ${escapeHtml(reporterNickname || 'Anonymous')}`,
             `Severity: ${escapeHtml(severity)}`,
             `ID: ${reportRef.key}`,

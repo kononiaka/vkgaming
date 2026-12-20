@@ -7,6 +7,7 @@ const { consumeHostEntitlementsForCreate } = require('./hostEntitlementsCore');
 const {
     normalizeTournamentEntitlementConfig,
     canCreateTournamentWithEntitlements,
+    hasActiveProSubscription,
     tournamentUsesHotaMatchRegulations
 } = require('./hostPlansCore');
 
@@ -119,18 +120,31 @@ function createHomm3TournamentHandlerFactory(db, resolveDbUserId) {
             tournament.seasonId = seasonId;
         }
 
-        if (tournamentInput.awardsSeasonPoints === false || tournament.isDemoCup === true) {
+        const entitlementsSnap = await db.ref(`users/${uid}/entitlements`).once('value');
+        const hostEntitlements = entitlementsSnap.val();
+        const canAwardSeasonCupPoints = isAdmin || hasActiveProSubscription(hostEntitlements);
+
+        if (tournament.isDemoCup === true) {
             tournament.awardsSeasonPoints = false;
         } else if (tournamentInput.awardsSeasonPoints === true) {
+            if (!canAwardSeasonCupPoints) {
+                throw new functions.https.HttpsError(
+                    'permission-denied',
+                    'Season cup points require Pro $49/mo or a site admin.'
+                );
+            }
             tournament.awardsSeasonPoints = true;
         } else {
-            tournament.awardsSeasonPoints = tournament.isDemoCup !== true;
+            tournament.awardsSeasonPoints = false;
         }
 
         const preset = String(tournamentInput.seasonPointsPreset || 'fast_cup_standard')
             .trim()
             .toLowerCase();
-        tournament.seasonPointsPreset = ALLOWED_SEASON_POINTS_PRESETS.has(preset) ? preset : 'fast_cup_standard';
+        tournament.seasonPointsPreset =
+            tournament.awardsSeasonPoints && ALLOWED_SEASON_POINTS_PRESETS.has(preset)
+                ? preset
+                : 'fast_cup_standard';
 
         const entitlementConfig = normalizeTournamentEntitlementConfig({
             maxPlayers: tournament.maxPlayers,
@@ -143,11 +157,7 @@ function createHomm3TournamentHandlerFactory(db, resolveDbUserId) {
             hotaMatchRegulations: tournamentUsesHotaMatchRegulations(tournament)
         });
 
-        const preGate = canCreateTournamentWithEntitlements(
-            (await db.ref(`users/${uid}/entitlements`).once('value')).val(),
-            entitlementConfig,
-            isAdmin
-        );
+        const preGate = canCreateTournamentWithEntitlements(hostEntitlements, entitlementConfig, isAdmin);
 
         if (!isAdmin && !preGate.allowed) {
             throw new functions.https.HttpsError(

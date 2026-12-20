@@ -1146,6 +1146,14 @@
     margin-bottom: 0.85rem;
 }
 
+.tournamentPilotBugFooter {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 0.75rem;
+    padding-top: 0.5rem;
+    border-top: var(--border-subtle);
+}
+
 .tournamentBanner {
     flex: 1;
     min-width: 0;

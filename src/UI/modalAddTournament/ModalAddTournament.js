@@ -12,6 +12,7 @@ import {
     getBaselineTierForTournamentType,
     getPassBalances,
     getRequiredTierForTournamentConfig,
+    canUseSeasonCupPoints,
     hasActiveProSubscription,
     hasHostTierAccess,
     HOST_PLAN_BADGE_LABELS,
@@ -21,7 +22,7 @@ import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } 
 import Modal from '../Modal/Modal';
 import classes from './ModalAddTournament.module.css';
 import {
-    isKickOffSize,
+    isKickOffCreateSize,
     KICK_OFF_SIZES,
     shuffleArray,
     setStageLabels
@@ -116,7 +117,7 @@ const Bracket = (props) => {
     const [isDemoCup, setIsDemoCup] = useState(false);
     const [seasonOptions, setSeasonOptions] = useState([]);
     const [seasonId, setSeasonId] = useState('');
-    const [awardsSeasonPoints, setAwardsSeasonPoints] = useState(true);
+    const [awardsSeasonPoints, setAwardsSeasonPoints] = useState(false);
     const [seasonPointsPreset, setSeasonPointsPreset] = useState(SEASON_POINTS_PRESETS.FAST_CUP_STANDARD);
     const [addingNewSeason, setAddingNewSeason] = useState(false);
     const [newSeasonName, setNewSeasonName] = useState('');
@@ -176,12 +177,12 @@ const Bracket = (props) => {
     const csSwissSizeInvalid =
         isCsSwiss && maxPlayers !== '' && Number.isFinite(parsedMaxPlayers) && !isCsSwissSize(parsedMaxPlayers);
     const kickOffSizeInvalid =
-        isKickOff && maxPlayers !== '' && Number.isFinite(parsedMaxPlayers) && !isKickOffSize(parsedMaxPlayers);
+        isKickOff && maxPlayers !== '' && Number.isFinite(parsedMaxPlayers) && !isKickOffCreateSize(parsedMaxPlayers);
     const isMaxPlayersValid =
         maxPlayers !== '' &&
         Number.isFinite(parsedMaxPlayers) &&
         parsedMaxPlayers >= minPlayersRequired &&
-        (!isKickOff || isKickOffSize(parsedMaxPlayers)) &&
+        (!isKickOff || isKickOffCreateSize(parsedMaxPlayers)) &&
         (!isCsSwiss || isCsSwissSize(parsedMaxPlayers)) &&
         (!isAnyChampionsLeague ||
             (isChampionsLeagueTwoGroup
@@ -229,7 +230,9 @@ const Bracket = (props) => {
             ? String(parsedMaxPlayers)
             : String(isChampionsLeagueTwoGroup ? CHAMPIONS_LEAGUE_TWO_GROUP_SIZES[0] : CHAMPIONS_LEAGUE_SIZES[0]);
     const kickOffMaxPlayers =
-        maxPlayers !== '' && isKickOffSize(parsedMaxPlayers) ? String(parsedMaxPlayers) : String(KICK_OFF_SIZES[0]);
+        maxPlayers !== '' && isKickOffCreateSize(parsedMaxPlayers)
+            ? String(parsedMaxPlayers)
+            : String(KICK_OFF_SIZES[0]);
     const kickOffPlayerOptions = KICK_OFF_SIZES.map((size) => ({
         value: String(size),
         label: `${size} players`
@@ -423,11 +426,13 @@ const Bracket = (props) => {
     );
 
     const hotaMatchRegulationsTier = HOST_PLAN_TIER_IDS.STANDARD_10;
+    const seasonCupPointsTier = HOST_PLAN_TIER_IDS.PRO_49;
 
     const hostPlanUiLocks = useMemo(() => {
         const canUseAllAccess = hasHostTierAccess(hostEntitlements, HOST_PLAN_TIER_IDS.ALL_ACCESS_20, isSiteAdmin);
         const canUseAdvancedSettings = hasHostTierAccess(hostEntitlements, advancedSettingsTier, isSiteAdmin);
         const canUseHotaMatchRegulations = hasHostTierAccess(hostEntitlements, hotaMatchRegulationsTier, isSiteAdmin);
+        const canUseSeasonCupPointsFeature = canUseSeasonCupPoints(hostEntitlements, isSiteAdmin);
 
         const isTypeOptionLocked = (type) =>
             !isSiteAdmin && !canSelectTournamentTypeBaseline(hostEntitlements, type, false);
@@ -439,6 +444,7 @@ const Bracket = (props) => {
             canUseAllAccess,
             canUseAdvancedSettings,
             canUseHotaMatchRegulations,
+            canUseSeasonCupPointsFeature,
             isTypeOptionLocked,
             isKickOffPlayerCountLocked
         };
@@ -471,6 +477,10 @@ const Bracket = (props) => {
 
     const handleOpenHotaUpgrade = () => {
         openHostPlanModalForTier(hotaMatchRegulationsTier);
+    };
+
+    const handleOpenSeasonCupPointsUpgrade = () => {
+        openHostPlanModalForTier(seasonCupPointsTier);
     };
 
     useEffect(() => {
@@ -512,6 +522,9 @@ const Bracket = (props) => {
             applyHotaRulesToForm(EMPTY_HOTA_RULES);
             hotaRulesDefaultedRef.current = false;
         }
+        if (!hostPlanUiLocks.canUseSeasonCupPointsFeature && awardsSeasonPoints) {
+            setAwardsSeasonPoints(false);
+        }
     }, [
         isSiteAdmin,
         entitlementsLoading,
@@ -520,7 +533,8 @@ const Bracket = (props) => {
         strictCastlePick,
         trimmedMatcherinoUrl,
         hotaRulesFormState,
-        applyHotaRulesToForm
+        applyHotaRulesToForm,
+        awardsSeasonPoints
     ]);
 
     useEffect(() => {
@@ -574,7 +588,7 @@ const Bracket = (props) => {
             setMaxPlayers(String(CHAMPIONS_LEAGUE_TWO_GROUP_SIZES[0]));
         }
 
-        if (nextType === 'kick-off' && !isKickOffSize(parsedMaxPlayers)) {
+        if (nextType === 'kick-off' && !isKickOffCreateSize(parsedMaxPlayers)) {
             setMaxPlayers(String(KICK_OFF_SIZES[0]));
         }
     };
@@ -669,7 +683,7 @@ const Bracket = (props) => {
             return;
         }
 
-        if (isKickOff && !isKickOffSize(maxPlayersCount)) {
+        if (isKickOff && !isKickOffCreateSize(maxPlayersCount)) {
             authCtx.setNotificationShown(
                 true,
                 `Kick-off requires exactly ${KICK_OFF_SIZES.join(', ')} max players.`,
@@ -735,6 +749,16 @@ const Bracket = (props) => {
             authCtx.setNotificationShown(
                 true,
                 `HotA template & rules require ${HOST_PLAN_BADGE_LABELS[hotaMatchRegulationsTier]} or higher.`,
+                'warning',
+                7
+            );
+            return;
+        }
+
+        if (!isSiteAdmin && !hostPlanUiLocks.canUseSeasonCupPointsFeature && awardsSeasonPoints) {
+            authCtx.setNotificationShown(
+                true,
+                `Season cup points require ${HOST_PLAN_BADGE_LABELS[seasonCupPointsTier]} or a site admin.`,
                 'warning',
                 7
             );
@@ -841,8 +865,12 @@ const Bracket = (props) => {
         if (trimmedSeasonId) {
             objTournament.seasonId = trimmedSeasonId;
         }
-        objTournament.awardsSeasonPoints = isDemoCup ? false : awardsSeasonPoints;
-        objTournament.seasonPointsPreset = seasonPointsPreset;
+        const seasonPointsEnabled =
+            !isDemoCup && (isSiteAdmin || hostPlanUiLocks.canUseSeasonCupPointsFeature) && awardsSeasonPoints;
+        objTournament.awardsSeasonPoints = seasonPointsEnabled;
+        objTournament.seasonPointsPreset = seasonPointsEnabled
+            ? seasonPointsPreset
+            : SEASON_POINTS_PRESETS.FAST_CUP_STANDARD;
 
         if (isSiteAdmin || hostPlanUiLocks.canUseHotaMatchRegulations) {
             Object.assign(
@@ -982,6 +1010,7 @@ const Bracket = (props) => {
     };
 
     const hotaFormLocked = !entitlementsLoading && !isSiteAdmin && !hostPlanUiLocks.canUseHotaMatchRegulations;
+    const seasonCupPointsLocked = !entitlementsLoading && !isSiteAdmin && !hostPlanUiLocks.canUseSeasonCupPointsFeature;
 
     return (
         <Modal onClick={props.onClose} addTournament={props.addTournament}>
@@ -1744,39 +1773,65 @@ const Bracket = (props) => {
                     </section>
 
                     <section className={classes.section}>
-                        <h3 className={classes.sectionTitle}>Season cup points</h3>
-                        <div className={classes.fieldGrid}>
-                            {!seasonId ? (
-                                <p className={classes.fieldHint}>
-                                    Choose a season under Basics to award cup points when this cup finishes.
-                                </p>
-                            ) : null}
-                            <div className={classes.field}>
-                                <label className={classes.label} htmlFor="seasonPointsPreset">
-                                    Points preset
-                                </label>
-                                <select
-                                    id="seasonPointsPreset"
-                                    value={seasonPointsPreset}
-                                    onChange={(event) => setSeasonPointsPreset(event.target.value)}
-                                >
-                                    <option value={SEASON_POINTS_PRESETS.FAST_CUP_STANDARD}>
-                                        Fast Cup standard (100 / 70 / 45 / 25)
-                                    </option>
-                                    <option value={SEASON_POINTS_PRESETS.MAJOR_CUP}>Major cup (2× multiplier)</option>
-                                </select>
-                            </div>
-                            <label className={classes.checkLabel} htmlFor="awardsSeasonPoints">
-                                <input
-                                    type="checkbox"
-                                    id="awardsSeasonPoints"
-                                    checked={awardsSeasonPoints && !isDemoCup}
-                                    disabled={isDemoCup}
-                                    onChange={(event) => setAwardsSeasonPoints(event.target.checked)}
-                                />
-                                Award season cup points when this cup finishes
-                            </label>
+                        <div className={`${classes.labelRow} ${classes.sectionTitleRow}`}>
+                            <h3 className={classes.sectionTitle}>Season cup points</h3>
+                            <PlanBadge tier={seasonCupPointsTier} />
                         </div>
+                        {entitlementsLoading ? (
+                            <p className={classes.fieldHint}>Checking your host plan…</p>
+                        ) : seasonCupPointsLocked ? (
+                            <div className={classes.planStopPanel}>
+                                <p className={classes.planStopBanner} role="status">
+                                    <strong>Pro organizer feature.</strong> Points presets and feeding the season
+                                    standings ladder require an active{' '}
+                                    <strong>{HOST_PLAN_BADGE_LABELS[seasonCupPointsTier]}</strong> subscription (or site
+                                    admin). You can still assign a season under Basics for grouping without awarding
+                                    points.
+                                </p>
+                                <button
+                                    type="button"
+                                    className={classes.upgradeBtn}
+                                    onClick={handleOpenSeasonCupPointsUpgrade}
+                                >
+                                    View Pro subscription
+                                </button>
+                            </div>
+                        ) : (
+                            <div className={classes.fieldGrid}>
+                                {!seasonId ? (
+                                    <p className={classes.fieldHint}>
+                                        Choose a season under Basics to award cup points when this cup finishes.
+                                    </p>
+                                ) : null}
+                                <div className={classes.field}>
+                                    <label className={classes.label} htmlFor="seasonPointsPreset">
+                                        Points preset
+                                    </label>
+                                    <select
+                                        id="seasonPointsPreset"
+                                        value={seasonPointsPreset}
+                                        onChange={(event) => setSeasonPointsPreset(event.target.value)}
+                                    >
+                                        <option value={SEASON_POINTS_PRESETS.FAST_CUP_STANDARD}>
+                                            Fast Cup standard (100 / 70 / 45 / 25)
+                                        </option>
+                                        <option value={SEASON_POINTS_PRESETS.MAJOR_CUP}>
+                                            Major cup (2× multiplier)
+                                        </option>
+                                    </select>
+                                </div>
+                                <label className={classes.checkLabel} htmlFor="awardsSeasonPoints">
+                                    <input
+                                        type="checkbox"
+                                        id="awardsSeasonPoints"
+                                        checked={awardsSeasonPoints && !isDemoCup}
+                                        disabled={isDemoCup}
+                                        onChange={(event) => setAwardsSeasonPoints(event.target.checked)}
+                                    />
+                                    Award season cup points when this cup finishes
+                                </label>
+                            </div>
+                        )}
                     </section>
 
                     <section className={classes.section}>

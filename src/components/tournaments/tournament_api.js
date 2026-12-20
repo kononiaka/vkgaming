@@ -202,9 +202,16 @@ const createPlayoffPairs = (
     return updatedPairs;
 };
 
-export const KICK_OFF_SIZES = [3, 4, 8, 16, 32, 64];
+/** Allowed max players when creating a new kick-off cup (UI + server create validation). */
+export const KICK_OFF_SIZES = [4, 8, 16, 32, 64];
 
-export const isKickOffSize = (maxPlayers) => KICK_OFF_SIZES.includes(Number(maxPlayers));
+/** Old cups in the database may still use a 3-player semi + BYE layout. */
+export const LEGACY_KICK_OFF_PLAYER_COUNT = 3;
+
+export const isKickOffCreateSize = (maxPlayers) => KICK_OFF_SIZES.includes(Number(maxPlayers));
+
+export const isKickOffSize = (maxPlayers) =>
+    isKickOffCreateSize(maxPlayers) || Number(maxPlayers) === LEGACY_KICK_OFF_PLAYER_COUNT;
 
 /** Opening-round slot count (3-player cups use a 4-slot semi bracket with one BYE). */
 export function getKickoffBracketSlotCount(maxPlayers) {

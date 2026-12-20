@@ -204,6 +204,14 @@ export function hasActiveProSubscription(entitlements, now = Date.now()) {
     return Number.isFinite(periodEnd) && periodEnd > now;
 }
 
+/** Season ladder cup points (preset + awards on finish) — Pro subscription or site admin only. */
+export function canUseSeasonCupPoints(entitlements, isAdmin = false, now = Date.now()) {
+    if (isAdmin) {
+        return true;
+    }
+    return hasActiveProSubscription(entitlements, now);
+}
+
 export function getPassBalances(entitlements) {
     const passes = entitlements?.passes ?? EMPTY_PASSES;
     return {

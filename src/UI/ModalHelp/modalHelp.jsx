@@ -12,19 +12,19 @@ const ModalHelp = (props) => (
         <p className={classes.help_subtitle}>Reach out to us:</p>
         <div className={classes.discord_logo_block}>
             <div className={classes.discord_logo}></div>
-            <a href="https://discord.gg/9edXZJZZ" target="_blank">
+            <a href="https://discord.gg/9edXZJZZ" target="_blank" rel="noreferrer">
                 Contact us in Discord
             </a>
         </div>
         <div className={classes.tg_logo_block}>
             <div className={classes.tg_logo}></div>
-            <a href="https://t.me/vkgamingplay" target="_blank">
+            <a href="https://t.me/vkgamingplay" target="_blank" rel="noreferrer">
                 Contact us in Telegram
             </a>
         </div>
         <div className={classes.youtube_logo_block}>
             <div className={classes.youtube_logo}></div>
-            <a href="https://www.youtube.com/channel/UCtATty8dW9ryDyrICQ63aqQ" target="_blank">
+            <a href="https://www.youtube.com/channel/UCtATty8dW9ryDyrICQ63aqQ" target="_blank" rel="noreferrer">
                 Follow us on YouTube
             </a>
         </div>

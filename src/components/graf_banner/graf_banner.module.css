@@ -6,6 +6,11 @@
     line-height: 0;
     z-index: 120;
     pointer-events: none;
+    border: none;
+    background: transparent;
+    padding: 0;
+    font: inherit;
+    text-align: inherit;
 }
 
 .footer-href:hover {

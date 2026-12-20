@@ -40,11 +40,7 @@ describe('resolveStrictCastlePick', () => {
 });
 
 describe('strict castle border and blocking', () => {
-    const castles = [
-        apiRow('Castle-Замок', 3),
-        apiRow('Rampart-Оплот', 1),
-        apiRow('Tower-Башня', 2)
-    ];
+    const castles = [apiRow('Castle-Замок', 3), apiRow('Rampart-Оплот', 1), apiRow('Tower-Башня', 2)];
 
     test('open pick mode uses neutral borders', () => {
         expect(

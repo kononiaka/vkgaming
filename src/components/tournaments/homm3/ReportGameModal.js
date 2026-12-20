@@ -5,6 +5,7 @@ import { calculateAvailableCastlesFromBracket } from '../../../utils/tournamentB
 import { getGamesPerMatch, normalizeGameType } from './swissUtils';
 import HotaMatchRegulations from './HotaMatchRegulations';
 import { getMatchFormatLabel, isSeriesGameHidden } from './reportGameModalUtils';
+import PilotBugReportButton from './PilotBugReportButton';
 import {
     getStrictCastleBorderColor,
     getStrictCastlePickConfirmMessage,
@@ -746,6 +747,16 @@ const ReportGameModal = ({
                 )}
 
                 <HotaMatchRegulations tournament={matchRegulationsTournament} compact />
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.5rem' }}>
+                    <PilotBugReportButton
+                        tournament={matchRegulationsTournament}
+                        tournamentId={tournamentId}
+                        matchId={pairId}
+                        strictCastlePick={strictCastlePick}
+                        variant="inline"
+                    />
+                </div>
 
                 {/* Player Header Bar at Top - STICKY (only for series matches) */}
                 {isSeriesMatch && (
