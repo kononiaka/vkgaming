@@ -21,6 +21,7 @@ import NotFound from './pages/NotFound';
 import SupportPage from './pages/SupportPage';
 import HelpPage from './pages/HelpPage';
 import ReportBugPage from './pages/ReportBugPage';
+import PilotBugReportsAdminPage from './pages/PilotBugReportsAdminPage';
 import RulesPage from './pages/RulesPage';
 import TermsPage from './pages/TermsPage';
 import PrivacyPage from './pages/PrivacyPage';
@@ -57,6 +58,10 @@ function App() {
                     <Route path="/support" element={<SupportPage />} />
                     <Route path="/help" element={<HelpPage />} />
                     <Route path="/report-bug" element={<ReportBugPage />} />
+                    <Route
+                        path="/admin/pilot-bug-reports"
+                        element={authCtx.isAdmin ? <PilotBugReportsAdminPage /> : <Navigate to="/" replace />}
+                    />
                     <Route path="/rules" element={<RulesPage />} />
                     <Route path="/terms" element={<TermsPage />} />
                     <Route path="/privacy" element={<PrivacyPage />} />

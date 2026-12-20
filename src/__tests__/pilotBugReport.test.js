@@ -1,10 +1,13 @@
 import {
     buildPilotBugReportContext,
+    buildPilotBugReportPayload,
     buildPilotBugSummary,
+    formatPilotBugReportClipboard,
     getPilotBugReportCooldownRemainingMs,
     markPilotBugReportCooldown,
     PILOT_BUG_REPORT_COOLDOWN_MS,
     PILOT_BUG_REPORT_STORAGE_KEY,
+    PILOT_BUG_REPORT_STATUSES,
     validatePilotBugReportForm
 } from '../utils/pilotBugReport';
 
@@ -56,6 +59,47 @@ describe('pilotBugReport utils', () => {
 
     test('buildPilotBugSummary trims to summary line', () => {
         expect(buildPilotBugSummary('First line\nsecond')).toBe('First line');
+    });
+
+    test('buildPilotBugReportPayload matches pilotBugReports v1 schema', () => {
+        const context = buildPilotBugReportContext({
+            tournamentId: 'cup-1',
+            matchId: 'm-1',
+            viewMode: 'LIVE',
+            strictCastlePick: false,
+            pageWindow: {
+                location: { href: 'https://konoplay.com/', hash: '#/tournaments/homm3/cup-1' },
+                navigator: { userAgent: 'jest' }
+            }
+        });
+
+        const payload = buildPilotBugReportPayload({
+            message: 'Something broke during castle pick flow.',
+            screenshotUrl: 'https://example.com/clip',
+            context,
+            reporterUid: 'twitch:123'
+        });
+
+        expect(PILOT_BUG_REPORT_STATUSES).toContain(payload.status);
+        expect(payload.status).toBe('new');
+        expect(payload.message.length).toBeGreaterThanOrEqual(10);
+        expect(typeof payload.createdAt).toBe('number');
+        expect(payload.route).toBe('#/tournaments/homm3/cup-1');
+        expect(payload.reporterUid).toBe('twitch:123');
+        expect(payload.mode).toBe('LIVE');
+        expect(payload.tournamentId).toBe('cup-1');
+        expect(payload.screenshotUrl).toBe('https://example.com/clip');
+    });
+
+    test('formatPilotBugReportClipboard includes message and ids', () => {
+        const text = formatPilotBugReportClipboard('rep-1', {
+            status: 'new',
+            createdAt: 1_700_000_000_000,
+            route: '#/live',
+            message: 'Bracket stuck after report.'
+        });
+        expect(text).toContain('rep-1');
+        expect(text).toContain('Bracket stuck after report.');
     });
 
     test('client cooldown helpers use localStorage', () => {

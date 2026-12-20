@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 
-import { submitPilotBugReport } from '../../../api/reportBug';
-import { getFirebaseUid } from '../../../api/authFetch';
+import { submitPilotBugReport } from '../../../api/pilotBugReports';
 import { useIncludeDemoContent } from '../../../context/demo-view-mode-context';
 import AuthContext from '../../../store/auth-context';
 import { hasHotaMatchRegulations } from '../../../utils/hotaTemplatePresets';
@@ -119,9 +119,7 @@ const PilotBugReportButton = ({
             const result = await submitPilotBugReport({
                 description: validation.description,
                 screenshotUrl: validation.screenshotUrl,
-                context,
-                reporterNickname: authCtx.userNickName || '',
-                reporterUid: getFirebaseUid() || ''
+                context
             });
 
             markPilotBugReportCooldown();
@@ -192,6 +190,17 @@ const PilotBugReportButton = ({
                                         </>
                                     ) : null}
                                     .
+                                </p>
+                                <div className={classes.actions}>
+                                    <button type="button" className={classes.secondaryBtn} onClick={closeModal}>
+                                        Close
+                                    </button>
+                                </div>
+                            </>
+                        ) : !authCtx.isLogged ? (
+                            <>
+                                <p className={classes.lead}>
+                                    Sign in so we can attach your reporter ID. <Link to="/auth">Continue with Twitch</Link>
                                 </p>
                                 <div className={classes.actions}>
                                     <button type="button" className={classes.secondaryBtn} onClick={closeModal}>

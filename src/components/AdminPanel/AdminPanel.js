@@ -166,6 +166,9 @@ const AdminPanel = () => {
                     <Link to="/games/homm3" className={classes.matchLogLink}>
                         Open match log
                     </Link>
+                    <Link to="/admin/pilot-bug-reports" className={classes.matchLogLink}>
+                        Pilot bug reports
+                    </Link>
                     <Link to="/gazette" className={classes.matchLogLink}>
                         Open Gazette desk
                         {gazetteNewsCount > 0 ? (

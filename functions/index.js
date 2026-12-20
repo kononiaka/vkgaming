@@ -1669,6 +1669,41 @@ exports.reportBug = functions.https.onCall(async (data, _context) => {
     return { reportId: reportRef.key };
 });
 
+exports.notifyPilotBugReportCreated = functions.database.ref('/pilotBugReports/{reportId}').onCreate(async (snap, context) => {
+    const report = snap.val();
+    if (!report) {
+        return null;
+    }
+
+    const reportId = context.params.reportId;
+    const message = String(report.message || '').trim();
+
+    try {
+        const { sendTelegramMessage, escapeHtml, getTelegramConfig } = require('./telegram');
+        const siteUrl = getTelegramConfig().siteUrl;
+        const adminLink = `${siteUrl}/#/admin/pilot-bug-reports`;
+        const lines = [
+            '🐛 <b>HotA pilot bug report</b>',
+            escapeHtml(message.slice(0, 600)),
+            report.route ? `Route: ${escapeHtml(String(report.route).slice(0, 200))}` : null,
+            report.tournamentId ? `Tournament: ${escapeHtml(String(report.tournamentId))}` : null,
+            report.matchId ? `Match: ${escapeHtml(String(report.matchId))}` : null,
+            report.mode ? `Mode: ${escapeHtml(String(report.mode))}` : null,
+            report.strictCastlePick != null ? `strictCastlePick: ${report.strictCastlePick}` : null,
+            report.screenshotUrl ? `Clip: ${escapeHtml(String(report.screenshotUrl).slice(0, 200))}` : null,
+            report.reporterUid ? `UID: ${escapeHtml(String(report.reporterUid).slice(0, 80))}` : null,
+            `ID: ${escapeHtml(reportId)}`,
+            adminLink ? `Admin: ${escapeHtml(adminLink)}` : null
+        ].filter(Boolean);
+
+        await sendTelegramMessage(lines.join('\n'), { parseMode: 'HTML' });
+    } catch (notifyError) {
+        console.error('notifyPilotBugReportCreated failed:', notifyError);
+    }
+
+    return null;
+});
+
 const { createHomm3TournamentHandlerFactory } = require('./createHomm3TournamentCore');
 exports.createHomm3Tournament = functions.https.onCall(createHomm3TournamentHandlerFactory(db, resolveDbUserId));
 

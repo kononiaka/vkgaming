@@ -104,6 +104,8 @@ describe('production readiness — codebase wiring', () => {
 
     test('database rules file exists for RTDB deploy', () => {
         expect(fs.existsSync(path.join(process.cwd(), 'database.rules.json'))).toBe(true);
+        const rulesSource = readRepoFile('database.rules.json');
+        expect(rulesSource).toMatch(/pilotBugReports/);
     });
 
     test('host SaaS billing (Polar) is wired in app and functions', () => {

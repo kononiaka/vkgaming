@@ -5,6 +5,9 @@ export const PILOT_BUG_DESCRIPTION_MIN = 10;
 export const PILOT_BUG_DESCRIPTION_MAX = 1000;
 export const PILOT_BUG_SCREENSHOT_URL_MAX = 500;
 
+/** @type {readonly ['new', 'triaged', 'fixed', 'wontfix']} */
+export const PILOT_BUG_REPORT_STATUSES = Object.freeze(['new', 'triaged', 'fixed', 'wontfix']);
+
 const URL_PATTERN = /^https?:\/\/.+/i;
 
 /**
@@ -140,6 +143,75 @@ export const formatPilotBugContextBlock = (context) => {
         context.strictCastlePick != null ? `strictCastlePick: ${context.strictCastlePick}` : null,
         context.timestamp ? `Client time: ${context.timestamp}` : null
     ].filter(Boolean);
+
+    return lines.join('\n');
+};
+
+/**
+ * RTDB record for `pilotBugReports/{reportId}` (v1 schema).
+ *
+ * @param {{
+ *   message: string,
+ *   screenshotUrl?: string,
+ *   context: ReturnType<typeof buildPilotBugReportContext>,
+ *   reporterUid: string
+ * }}
+ */
+export const buildPilotBugReportPayload = ({ message, screenshotUrl = '', context, reporterUid }) => {
+    const routeSource = context.hash || context.href || '';
+    const route = routeSource ? String(routeSource).trim().slice(0, 500) : '/';
+
+    /** @type {Record<string, unknown>} */
+    const payload = {
+        message: String(message).trim(),
+        createdAt: Date.now(),
+        route,
+        reporterUid: String(reporterUid).trim(),
+        status: 'new'
+    };
+
+    if (context.tournamentId) {
+        payload.tournamentId = context.tournamentId;
+    }
+    if (context.matchId) {
+        payload.matchId = context.matchId;
+    }
+    if (context.viewMode === 'LIVE' || context.viewMode === 'DEMO') {
+        payload.mode = context.viewMode;
+    }
+    if (context.strictCastlePick === true || context.strictCastlePick === false) {
+        payload.strictCastlePick = context.strictCastlePick;
+    }
+    if (screenshotUrl) {
+        payload.screenshotUrl = screenshotUrl;
+    }
+    if (context.userAgent) {
+        payload.userAgent = context.userAgent;
+    }
+
+    return payload;
+};
+
+/**
+ * @param {string} reportId
+ * @param {object} report
+ */
+export const formatPilotBugReportClipboard = (reportId, report) => {
+    const lines = [
+        `Pilot bug report ${reportId}`,
+        `Status: ${report.status || 'new'}`,
+        `Created: ${report.createdAt ? new Date(report.createdAt).toISOString() : 'n/a'}`,
+        `Route: ${report.route || 'n/a'}`,
+        report.reporterUid ? `Reporter UID: ${report.reporterUid}` : null,
+        report.tournamentId ? `Tournament: ${report.tournamentId}` : null,
+        report.matchId ? `Match: ${report.matchId}` : null,
+        report.mode ? `Mode: ${report.mode}` : null,
+        report.strictCastlePick != null ? `strictCastlePick: ${report.strictCastlePick}` : null,
+        report.screenshotUrl ? `Screenshot: ${report.screenshotUrl}` : null,
+        report.userAgent ? `User-Agent: ${report.userAgent}` : null,
+        '',
+        report.message || ''
+    ].filter((line) => line !== null);
 
     return lines.join('\n');
 };

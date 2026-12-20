@@ -188,6 +188,14 @@
             ".read": "auth != null && root.child('meta').child('admins').child(auth.uid).val() === true",
             ".write": false
         },
+        "pilotBugReports": {
+            ".read": "auth != null && root.child('meta').child('admins').child(auth.uid).val() === true",
+            "$reportId": {
+                ".read": "auth != null && root.child('meta').child('admins').child(auth.uid).val() === true",
+                ".write": "auth != null && ((!data.exists() && newData.hasChildren(['message', 'createdAt', 'route', 'status', 'reporterUid']) && newData.child('message').isString() && newData.child('message').val().length >= 10 && newData.child('message').val().length <= 1000 && newData.child('createdAt').isNumber() && newData.child('route').isString() && newData.child('route').val().length >= 1 && newData.child('route').val().length <= 500 && newData.child('status').val() === 'new' && newData.child('reporterUid').val() === auth.uid) || (data.exists() && root.child('meta').child('admins').child(auth.uid).val() === true && newData.child('message').val() === data.child('message').val() && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('route').val() === data.child('route').val() && newData.child('reporterUid').val() === data.child('reporterUid').val() && newData.child('tournamentId').val() === data.child('tournamentId').val() && newData.child('matchId').val() === data.child('matchId').val() && newData.child('mode').val() === data.child('mode').val() && newData.child('strictCastlePick').val() === data.child('strictCastlePick').val() && newData.child('screenshotUrl').val() === data.child('screenshotUrl').val() && newData.child('userAgent').val() === data.child('userAgent').val() && (newData.child('status').val() === 'new' || newData.child('status').val() === 'triaged' || newData.child('status').val() === 'fixed' || newData.child('status').val() === 'wontfix')))",
+                ".validate": "newData.hasChildren(['message', 'createdAt', 'route', 'status', 'reporterUid'])"
+            }
+        },
         "gazette": {
             "current": {
                 ".read": true,
