@@ -180,6 +180,10 @@
             ".read": false,
             ".write": false
         },
+        "liveStreams": {
+            ".read": true,
+            ".write": false
+        },
         "prizePoolFunding": {
             ".read": true,
             ".write": false

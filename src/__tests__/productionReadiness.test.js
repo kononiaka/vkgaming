@@ -51,6 +51,26 @@ describe('production readiness — codebase wiring', () => {
         expect(functionsSource).toMatch(/client_credentials/);
     });
 
+    test('twitchEventSub webhook and subscribe script are wired', () => {
+        const functionsSource = readRepoFile('functions/index.js');
+        const rulesSource = readRepoFile('database.rules.json');
+        const envExample = readRepoFile('.env.example');
+
+        expect(functionsSource).toMatch(/exports\.twitchEventSub/);
+        expect(functionsSource).toMatch(/twitchEventSub/);
+        expect(fs.existsSync(path.join(process.cwd(), 'functions/twitchEventSub.js'))).toBe(true);
+        expect(fs.existsSync(path.join(process.cwd(), 'scripts/twitch-subscribe.js'))).toBe(true);
+        expect(rulesSource).toMatch(/liveStreams/);
+        expect(envExample).toMatch(/twitch\.webhook_secret/);
+    });
+
+    test('Twitch chat cup announcements are wired', () => {
+        const functionsSource = readRepoFile('functions/index.js');
+        expect(functionsSource).toMatch(/twitchNotifications/);
+        expect(fs.existsSync(path.join(process.cwd(), 'functions/twitchChat.js'))).toBe(true);
+        expect(fs.existsSync(path.join(process.cwd(), 'scripts/twitch-chat-authorize.js'))).toBe(true);
+    });
+
     test('youtubeAuth function is exported', () => {
         const functionsSource = readRepoFile('functions/index.js');
         expect(functionsSource).toMatch(/exports\.youtubeAuth/);

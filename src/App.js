@@ -74,7 +74,10 @@ function App() {
                     <Route path="/live" element={<LiveArenaPage />} />
                     <Route path="/auth/twitch/callback" element={<TwitchCallback />} />
                     <Route path="/auth/youtube/callback" element={<YouTubeCallback />} />
-                    {!authCtx.isLogged && <Route path="/auth" element={<AuthPage />} />}
+                    <Route
+                        path="/auth"
+                        element={authCtx.isLogged ? <Navigate to="/profile" replace /> : <AuthPage />}
+                    />
                     <Route path="/profile" element={authCtx.isLogged ? <UserProfile /> : <Navigate to="/auth" />} />
                     <Route path="*" element={<NotFound />} />
                 </Routes>

@@ -600,6 +600,21 @@ const { createPolarWebhookHandler } = require('./polarWebhook');
 // ---------------------------------------------------------------------------
 exports.polarWebhook = functions.https.onRequest(createPolarWebhookHandler(db));
 
+const { createTwitchEventSubHandler } = require('./twitchEventSub');
+
+// ---------------------------------------------------------------------------
+// twitchEventSub — Twitch EventSub webhooks (stream.online / stream.offline).
+// Register subscriptions with: node scripts/twitch-subscribe.js --callback <URL> --login <name>
+// Callback URL:
+// https://us-central1-test-prod-app-81915.cloudfunctions.net/twitchEventSub
+// Config:
+//   firebase functions:config:set twitch.client_id="..." twitch.client_secret="..." \
+//     twitch.webhook_secret="..." twitch.discord_webhook_url="https://discord.com/api/webhooks/..."
+// Local functions/.env: TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET, TWITCH_WEBHOOK_SECRET, DISCORD_WEBHOOK_URL
+// ---------------------------------------------------------------------------
+exports.twitchEventSub = functions.https.onRequest(createTwitchEventSubHandler(db));
+
+
 // ---------------------------------------------------------------------------
 // Country detection from login IP (ISO 3166-1 alpha-2 only; IP is not stored)
 // ---------------------------------------------------------------------------
@@ -1709,6 +1724,12 @@ exports.createHomm3Tournament = functions.https.onCall(createHomm3TournamentHand
 
 // Telegram channel notifications (@vkgamingplay) — see telegramNotifications.js
 Object.assign(exports, require('./telegramNotifications'));
+// Twitch chat announcements (Konoplay channel) — see twitchNotifications.js
+Object.assign(exports, require('./twitchNotifications'));
+const { createTwitchAnnounceOAuthHandler } = require('./twitchAnnounceOAuth');
+// One-time OAuth for cup/game chat posts — register redirect URI in Twitch Developer Console:
+// https://us-central1-test-prod-app-81915.cloudfunctions.net/twitchAnnounceOAuth
+exports.twitchAnnounceOAuth = functions.https.onRequest(createTwitchAnnounceOAuthHandler());
 Object.assign(exports, require('./telegramBot'));
 Object.assign(exports, require('./telegramMatchCard'));
 Object.assign(exports, require('./gazette'));
