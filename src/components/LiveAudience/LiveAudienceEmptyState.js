@@ -11,7 +11,7 @@ const COPY = {
     'match-center': {
         kicker: 'Match center',
         title: 'No fixtures on the slate',
-        body: 'Live maps and upcoming pairs appear once a real tournament starts. Smoke-test brackets stay in Demo view for admins only.',
+        body: 'Live maps and upcoming pairs will appear here once the next cup kicks off. Register for an open tournament to join the bracket.',
         action: { to: '/tournaments/homm3?status=registration', label: 'Find a cup to join' }
     },
     'live-arena': {
@@ -29,7 +29,7 @@ const COPY = {
     'prize-pool': {
         kicker: 'Prize desk',
         title: 'No live prize pools',
-        body: 'When a public cup links Matcherino or opens registration, crowdfunded totals surface here — never from staging smoke events.',
+        body: 'When a public cup opens registration or links a Matcherino pool, live totals will appear here.',
         action: { to: '/support', label: 'Support the project' }
     }
 };

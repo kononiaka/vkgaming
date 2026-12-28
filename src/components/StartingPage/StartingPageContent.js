@@ -357,6 +357,7 @@ const StartingPageContent = () => {
         [liveGames]
     );
     const remainingUpcoming = previewUpcoming;
+    const matchCenterFullyEmpty = previewLive.length === 0 && upcomingMatches.length === 0;
     const hotaWinProbPairs = useMemo(
         () => [...previewLive, ...previewUpcoming].map((match) => ({ team1: match.team1, team2: match.team2 })),
         [previewLive, previewUpcoming]
@@ -451,10 +452,10 @@ const StartingPageContent = () => {
                                 <LiveAudienceEmptyState variant="match-center" />
                             )}
 
-                            <div className={classes.matchFeedBlock}>
-                                <h3 className={classes.matchCenterLabel}>Upcoming matches</h3>
-                                {upcomingMatches.length > 0 ? (
-                                    remainingUpcoming.length > 0 ? (
+                            {!matchCenterFullyEmpty ? (
+                                <div className={classes.matchFeedBlock}>
+                                    <h3 className={classes.matchCenterLabel}>Upcoming matches</h3>
+                                    {upcomingMatches.length > 0 ? (
                                         <>
                                             <div className={classes.announcementList}>
                                                 {remainingUpcoming.map((match, index) =>
@@ -471,11 +472,11 @@ const StartingPageContent = () => {
                                                 </Link>
                                             )}
                                         </>
-                                    ) : null
-                                ) : (
-                                    <LiveAudienceEmptyState variant="match-center" />
-                                )}
-                            </div>
+                                    ) : (
+                                        <p className={classes.emptyUpcoming}>No upcoming pairs scheduled yet.</p>
+                                    )}
+                                </div>
+                            ) : null}
                         </div>
                     </div>
                 </div>
