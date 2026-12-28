@@ -24,7 +24,7 @@ import { useAddTournament } from '../../../store/add-tournament-context';
 import { assignTournamentSeason, fetchSeasons } from '../../../api/seasons';
 import { refreshSeasonCupPointsAfterTournamentFinish } from '../../../api/seasonCupPoints';
 import { fetchUserEntitlements } from '../../../api/hostEntitlements';
-import { canUseSeasonCupPoints } from '../../../config/hostPlans';
+import { canAssignTournamentSeason, canUseSeasonCupPoints } from '../../../config/hostPlans';
 import { SEASON_POINTS_PRESETS } from '../../../utils/seasonCupPoints';
 import { deleteTournament, getTournamentData } from '../../tournaments/tournament_api';
 import SeasonBar from './Seasons/SeasonBar';
@@ -357,6 +357,7 @@ const TournamentList = () => {
     );
 
     const canManageSeasonCupPoints = canUseSeasonCupPoints(hostEntitlements, isAdmin);
+    const canAssignSeasonOnCup = canAssignTournamentSeason(hostEntitlements, isAdmin);
 
     useEffect(() => {
         const uid = getFirebaseUid();
@@ -582,6 +583,15 @@ const TournamentList = () => {
     };
 
     const handleAssignSeason = async (cupId, seasonId) => {
+        if (!isAdmin && !canAssignSeasonOnCup && seasonId) {
+            authCtx.setNotificationShown(
+                true,
+                'Assigning a season requires an All-Access ($20) pass or Pro subscription.',
+                'warning',
+                7
+            );
+            return;
+        }
         setSeasonSavingId(cupId);
         try {
             const nextId = await assignTournamentSeason(cupId, seasonId);
@@ -2746,7 +2756,7 @@ const TournamentList = () => {
                                             </span>
                                         ) : null}
                                     </h3>
-                                    {(isAdmin || isTournamentCreator(tournament, userNickName)) &&
+                                    {(isAdmin || (isTournamentCreator(tournament, userNickName) && canAssignSeasonOnCup)) &&
                                     seasons.length > 0 ? (
                                         <label className={classes.seasonAssign}>
                                             Season

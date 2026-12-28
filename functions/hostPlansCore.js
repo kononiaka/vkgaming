@@ -264,6 +264,11 @@ function hasHostTierAccess(entitlements, tier, isAdmin = false, now = Date.now()
     return false;
 }
 
+/** Assign cups to a season — $20 All-Access pass, Pro, or site admin (mirrors src/config/hostPlans.js). */
+function canAssignTournamentSeason(entitlements, isAdmin = false, now = Date.now()) {
+    return hasHostTierAccess(entitlements, HOST_PLAN_TIER_IDS.ALL_ACCESS_20, isAdmin, now);
+}
+
 /** Kick-off slot count only (no Matcherino / loser bracket). */
 function canSelectKickOffMaxPlayers(entitlements, maxPlayers, isAdmin = false, now = Date.now()) {
     const requiredTier = getRequiredTierForTournamentConfig({
@@ -371,6 +376,7 @@ module.exports = {
     hasActiveProSubscription,
     getPassBalances,
     hasHostTierAccess,
+    canAssignTournamentSeason,
     canSelectKickOffMaxPlayers,
     canSelectTournamentTypeBaseline,
     canCreateTournamentWithEntitlements,

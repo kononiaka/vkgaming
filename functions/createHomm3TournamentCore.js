@@ -8,6 +8,7 @@ const {
     normalizeTournamentEntitlementConfig,
     canCreateTournamentWithEntitlements,
     hasActiveProSubscription,
+    canAssignTournamentSeason,
     tournamentUsesHotaMatchRegulations
 } = require('./hostPlansCore');
 
@@ -98,6 +99,9 @@ function createHomm3TournamentHandlerFactory(db, resolveDbUserId) {
             delete tournament.isDemoCup;
         }
 
+        const entitlementsSnap = await db.ref(`users/${uid}/entitlements`).once('value');
+        const hostEntitlements = entitlementsSnap.val();
+
         const SEASON_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
         const normalizeSeasonId = (value) =>
             String(value || '')
@@ -117,11 +121,15 @@ function createHomm3TournamentHandlerFactory(db, resolveDbUserId) {
             if (!SEASON_ID_PATTERN.test(seasonId) || seasonId.length > 40) {
                 throw new functions.https.HttpsError('invalid-argument', 'Invalid season id.');
             }
+            if (!isAdmin && !canAssignTournamentSeason(hostEntitlements, false)) {
+                throw new functions.https.HttpsError(
+                    'permission-denied',
+                    'Assigning a season requires an All-Access ($20) tournament pass, Pro subscription, or site admin.'
+                );
+            }
             tournament.seasonId = seasonId;
         }
 
-        const entitlementsSnap = await db.ref(`users/${uid}/entitlements`).once('value');
-        const hostEntitlements = entitlementsSnap.val();
         const canAwardSeasonCupPoints = isAdmin || hasActiveProSubscription(hostEntitlements);
 
         if (tournament.isDemoCup === true) {

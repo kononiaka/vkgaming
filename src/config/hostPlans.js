@@ -204,6 +204,11 @@ export function hasActiveProSubscription(entitlements, now = Date.now()) {
     return Number.isFinite(periodEnd) && periodEnd > now;
 }
 
+/** Assign cups to a season (Road to Championship grouping) — $20 All-Access, Pro, or site admin. */
+export function canAssignTournamentSeason(entitlements, isAdmin = false, now = Date.now()) {
+    return hasHostTierAccess(entitlements, HOST_PLAN_TIER_IDS.ALL_ACCESS_20, isAdmin, now);
+}
+
 /** Season ladder cup points (preset + awards on finish) — Pro subscription or site admin only. */
 export function canUseSeasonCupPoints(entitlements, isAdmin = false, now = Date.now()) {
     if (isAdmin) {

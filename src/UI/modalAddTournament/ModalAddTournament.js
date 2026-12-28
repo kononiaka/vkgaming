@@ -12,6 +12,7 @@ import {
     getBaselineTierForTournamentType,
     getPassBalances,
     getRequiredTierForTournamentConfig,
+    canAssignTournamentSeason,
     canUseSeasonCupPoints,
     hasActiveProSubscription,
     hasHostTierAccess,
@@ -373,6 +374,10 @@ const Bracket = (props) => {
 
     const handleCreateNewSeason = async (event) => {
         event.preventDefault();
+        if (!isSiteAdmin && !hostPlanUiLocks.canAssignSeasonFeature) {
+            handleOpenSeasonFeatureUpgrade();
+            return;
+        }
         const name = newSeasonName.trim();
         if (!name) {
             setNewSeasonError('Season name is required.');
@@ -426,12 +431,14 @@ const Bracket = (props) => {
     );
 
     const hotaMatchRegulationsTier = HOST_PLAN_TIER_IDS.STANDARD_10;
+    const seasonFeatureTier = HOST_PLAN_TIER_IDS.ALL_ACCESS_20;
     const seasonCupPointsTier = HOST_PLAN_TIER_IDS.PRO_49;
 
     const hostPlanUiLocks = useMemo(() => {
         const canUseAllAccess = hasHostTierAccess(hostEntitlements, HOST_PLAN_TIER_IDS.ALL_ACCESS_20, isSiteAdmin);
         const canUseAdvancedSettings = hasHostTierAccess(hostEntitlements, advancedSettingsTier, isSiteAdmin);
         const canUseHotaMatchRegulations = hasHostTierAccess(hostEntitlements, hotaMatchRegulationsTier, isSiteAdmin);
+        const canAssignSeasonFeature = canAssignTournamentSeason(hostEntitlements, isSiteAdmin);
         const canUseSeasonCupPointsFeature = canUseSeasonCupPoints(hostEntitlements, isSiteAdmin);
 
         const isTypeOptionLocked = (type) =>
@@ -444,6 +451,7 @@ const Bracket = (props) => {
             canUseAllAccess,
             canUseAdvancedSettings,
             canUseHotaMatchRegulations,
+            canAssignSeasonFeature,
             canUseSeasonCupPointsFeature,
             isTypeOptionLocked,
             isKickOffPlayerCountLocked
@@ -481,6 +489,10 @@ const Bracket = (props) => {
 
     const handleOpenSeasonCupPointsUpgrade = () => {
         openHostPlanModalForTier(seasonCupPointsTier);
+    };
+
+    const handleOpenSeasonFeatureUpgrade = () => {
+        openHostPlanModalForTier(seasonFeatureTier);
     };
 
     useEffect(() => {
@@ -525,6 +537,15 @@ const Bracket = (props) => {
         if (!hostPlanUiLocks.canUseSeasonCupPointsFeature && awardsSeasonPoints) {
             setAwardsSeasonPoints(false);
         }
+        if (!hostPlanUiLocks.canAssignSeasonFeature) {
+            if (seasonId) {
+                setSeasonId('');
+            }
+            if (addingNewSeason) {
+                setAddingNewSeason(false);
+                setNewSeasonError('');
+            }
+        }
     }, [
         isSiteAdmin,
         entitlementsLoading,
@@ -534,7 +555,9 @@ const Bracket = (props) => {
         trimmedMatcherinoUrl,
         hotaRulesFormState,
         applyHotaRulesToForm,
-        awardsSeasonPoints
+        awardsSeasonPoints,
+        seasonId,
+        addingNewSeason
     ]);
 
     useEffect(() => {
@@ -755,6 +778,16 @@ const Bracket = (props) => {
             return;
         }
 
+        if (!isSiteAdmin && !hostPlanUiLocks.canAssignSeasonFeature && seasonId.trim()) {
+            authCtx.setNotificationShown(
+                true,
+                `Seasons require ${HOST_PLAN_BADGE_LABELS[seasonFeatureTier]} or a site admin.`,
+                'warning',
+                7
+            );
+            return;
+        }
+
         if (!isSiteAdmin && !hostPlanUiLocks.canUseSeasonCupPointsFeature && awardsSeasonPoints) {
             authCtx.setNotificationShown(
                 true,
@@ -862,7 +895,7 @@ const Bracket = (props) => {
         }
 
         const trimmedSeasonId = seasonId.trim();
-        if (trimmedSeasonId) {
+        if (trimmedSeasonId && (isSiteAdmin || hostPlanUiLocks.canAssignSeasonFeature)) {
             objTournament.seasonId = trimmedSeasonId;
         }
         const seasonPointsEnabled =
@@ -1010,6 +1043,7 @@ const Bracket = (props) => {
     };
 
     const hotaFormLocked = !entitlementsLoading && !isSiteAdmin && !hostPlanUiLocks.canUseHotaMatchRegulations;
+    const seasonFeatureLocked = !entitlementsLoading && !isSiteAdmin && !hostPlanUiLocks.canAssignSeasonFeature;
     const seasonCupPointsLocked = !entitlementsLoading && !isSiteAdmin && !hostPlanUiLocks.canUseSeasonCupPointsFeature;
 
     return (
@@ -1243,9 +1277,32 @@ const Bracket = (props) => {
                                 </div>
                             </div>
                             <div className={`${classes.field} ${classes.fieldWide}`}>
-                                <label className={classes.label} htmlFor="tournamentSeasonId">
-                                    Season
-                                </label>
+                                <div className={classes.labelRow}>
+                                    <label className={classes.label} htmlFor="tournamentSeasonId">
+                                        Season
+                                    </label>
+                                    <PlanBadge tier={seasonFeatureTier} />
+                                </div>
+                                {entitlementsLoading ? (
+                                    <p className={classes.fieldHint}>Checking your tournament passes…</p>
+                                ) : seasonFeatureLocked ? (
+                                    <div className={classes.planStopPanel}>
+                                        <p className={classes.planStopBanner} role="status">
+                                            <strong>All-Access feature.</strong> Grouping cups under a season for Road
+                                            to Championship requires{' '}
+                                            <strong>{HOST_PLAN_BADGE_LABELS[seasonFeatureTier]}</strong> (or Pro / site
+                                            admin).
+                                        </p>
+                                        <button
+                                            type="button"
+                                            className={classes.upgradeBtn}
+                                            onClick={handleOpenSeasonFeatureUpgrade}
+                                        >
+                                            View passes
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <>
                                 <select
                                     id="tournamentSeasonId"
                                     className={classes.select}
@@ -1263,7 +1320,9 @@ const Bracket = (props) => {
                                 <p className={classes.fieldHint}>
                                     Optional. Finished cups in a season feed Road to Championship standings.
                                 </p>
-                                {addingNewSeason ? (
+                                    </>
+                                )}
+                                {!seasonFeatureLocked && addingNewSeason ? (
                                     <form className={classes.newSeasonForm} onSubmit={handleCreateNewSeason}>
                                         <label className={classes.label} htmlFor="newSeasonName">
                                             New season name
@@ -1785,8 +1844,8 @@ const Bracket = (props) => {
                                     <strong>Pro organizer feature.</strong> Points presets and feeding the season
                                     standings ladder require an active{' '}
                                     <strong>{HOST_PLAN_BADGE_LABELS[seasonCupPointsTier]}</strong> subscription (or site
-                                    admin). You can still assign a season under Basics for grouping without awarding
-                                    points.
+                                    admin). Season grouping under Basics requires{' '}
+                                    <strong>{HOST_PLAN_BADGE_LABELS[seasonFeatureTier]}</strong>.
                                 </p>
                                 <button
                                     type="button"

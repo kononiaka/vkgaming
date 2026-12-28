@@ -4,13 +4,17 @@ const admin = require('firebase-admin');
 const {
     isTelegramConfigured,
     sendTelegramMessage,
+    editTelegramChannelMessage,
     escapeHtml,
     formatSchedule,
+    formatTournamentDateRu,
     tournamentLink,
     matchCenterLink,
     matchPairLink,
     getTelegramConfig,
-    useDigestOnlyMode
+    useDigestOnlyMode,
+    appendTelegramHashtags,
+    inlineUrlKeyboard
 } = require('./telegram');
 
 const {
@@ -76,8 +80,10 @@ function buildMatchCardPhotoUrl(params = {}) {
 function channelAnnouncementOptions(options = {}) {
     const { announcementImageUrl } = getTelegramConfig();
     const photoUrl = options.photoUrl || announcementImageUrl || '';
+    const routing = options.routing || null;
     return {
         ...options,
+        ...(routing ? { routing } : {}),
         ...(photoUrl ? { photoUrl } : {})
     };
 }
@@ -86,11 +92,50 @@ async function getTournamentSummary(tournamentId) {
     const snap = await db.ref(`tournaments/heroes3/${tournamentId}`).once('value');
     const data = snap.val() || {};
     return {
+        id: tournamentId,
         name: data.name || 'Турнир',
         status: data.status || '',
         date: data.date || '',
-        isPublic: data.isPublic !== false
+        isPublic: data.isPublic !== false,
+        isDemoCup: data.isDemoCup === true,
+        players: data.players || null,
+        winners: data.winners || null
     };
+}
+
+function tournamentRoutingPayload(tournament) {
+    return {
+        tournamentId: tournament.id,
+        tournament: {
+            name: tournament.name,
+            isDemoCup: tournament.isDemoCup,
+            players: tournament.players,
+            winners: tournament.winners
+        }
+    };
+}
+
+function tournamentStatusHashtags(status) {
+    switch (status) {
+        case 'Registration Started':
+            return ['tournament', 'registration'];
+        case 'Registration finished!':
+            return ['tournament'];
+        case 'Tournament Finished':
+            return ['tournament', 'results'];
+        default:
+            return [];
+    }
+}
+
+function tournamentStatusReplyMarkup(status, tournamentLinkUrl) {
+    if (status === 'Registration Started') {
+        return inlineUrlKeyboard([{ text: 'Регистрация / Join', url: tournamentLinkUrl }]);
+    }
+    if (status === 'Tournament Finished') {
+        return inlineUrlKeyboard([{ text: 'Сетка и результаты / Results', url: tournamentLinkUrl }]);
+    }
+    return null;
 }
 
 async function getPairSummary(tournamentId, stageIdx, pairIdx) {
@@ -117,7 +162,12 @@ async function sendOnce(dedupeKey, text, options = {}) {
 
     const result = await sendTelegramMessage(text, options);
     if (result.ok) {
-        await ref.set({ sentAt: new Date().toISOString() });
+        await ref.set({
+            sentAt: new Date().toISOString(),
+            chatId: result.chatId || '',
+            messageId: result.messageId ?? null,
+            usedPhoto: Boolean(result.usedPhoto)
+        });
     }
 
     return result;
@@ -196,22 +246,90 @@ function statusNotificationText(status, tournament) {
     const { siteUrl } = getTelegramConfig();
     const link = tournamentLink(siteUrl, tournament.id || '');
     const home = matchCenterLink(siteUrl);
+    let body = null;
 
     switch (status) {
         case 'Registration Started':
-            return (
+            body =
                 `📝 <b>Открыта регистрация</b>\n` +
                 `${name}\n` +
-                (tournament.date ? `Дата: ${escapeHtml(tournament.date)}\n` : '') +
-                `\n<a href="${link}">Турнир</a> · <a href="${home}">Матч-центр</a>`
-            );
+                (tournament.date ? `Дата: ${escapeHtml(formatTournamentDateRu(tournament.date))}\n` : '') +
+                `\n<a href="${link}">Турнир</a> · <a href="${home}">Матч-центр</a>`;
+            break;
         case 'Registration finished!':
-            return `🔒 <b>Регистрация закрыта</b>\n${name}\n\n<a href="${link}">Сетка</a>`;
+            body = `🔒 <b>Регистрация закрыта</b>\n${name}\n\n<a href="${link}">Сетка</a>`;
+            break;
         case 'Tournament Finished':
-            return `🏆 <b>Турнир завершён</b>\n${name}\n\n<a href="${link}">Итоги</a>`;
+            body = `🏆 <b>Турнир завершён</b>\n${name}\n\n<a href="${link}">Итоги</a>`;
+            break;
         default:
             return null;
     }
+
+    return appendTelegramHashtags(body, tournamentStatusHashtags(status));
+}
+
+async function postTournamentStatusToTelegram(status, tournament) {
+    const routing = tournamentRoutingPayload(tournament);
+    const text = statusNotificationText(status, tournament);
+    if (!text) {
+        return null;
+    }
+
+    const { siteUrl } = getTelegramConfig();
+    const link = tournamentLink(siteUrl, tournament.id || '');
+    const markup = tournamentStatusReplyMarkup(status, link);
+    const messageOptions = channelAnnouncementOptions({
+        parseMode: 'HTML',
+        routing,
+        replyMarkup: markup,
+        photoUrl: buildMatchCardPhotoUrl({
+            type: 'status',
+            tournamentId: tournament.id,
+            status
+        })
+    });
+
+    if (status === 'Registration Started') {
+        const dedupeKey = `status-${tournament.id}-${status}`;
+        const result = await sendOnce(dedupeKey, text, messageOptions);
+        if (result?.ok && result.messageId != null) {
+            await db.ref(`meta/telegramTournamentPosts/${tournament.id}`).set({
+                chatId: result.chatId,
+                messageId: result.messageId,
+                usedPhoto: Boolean(result.usedPhoto),
+                status,
+                updatedAt: new Date().toISOString()
+            });
+        }
+        return result;
+    }
+
+    if (status === 'Tournament Finished') {
+        const postSnap = await db.ref(`meta/telegramTournamentPosts/${tournament.id}`).once('value');
+        const post = postSnap.val();
+        if (post?.chatId && post.messageId != null) {
+            const editResult = await editTelegramChannelMessage(post.chatId, post.messageId, text, {
+                parseMode: 'HTML',
+                replyMarkup: markup,
+                usedPhoto: Boolean(post.usedPhoto),
+                disablePreview: false
+            });
+            if (editResult.ok) {
+                await db.ref(`meta/telegramTournamentPosts/${tournament.id}`).update({
+                    status,
+                    updatedAt: new Date().toISOString()
+                });
+                await db.ref(`meta/telegramNotifications/status-${tournament.id}-Tournament Finished`).set({
+                    sentAt: new Date().toISOString(),
+                    edited: true
+                });
+            }
+            return editResult;
+        }
+    }
+
+    return sendOnce(`status-${tournament.id}-${status}`, text, messageOptions);
 }
 
 function formatSeriesScore(pair) {
@@ -250,23 +368,7 @@ exports.notifyTelegramTournamentStatus = functions.database
             return null;
         }
 
-        const text = statusNotificationText(after, tournament);
-        if (!text) {
-            return null;
-        }
-
-        await sendOnce(
-            `status-${tournamentId}-${after}`,
-            text,
-            channelAnnouncementOptions({
-                parseMode: 'HTML',
-                photoUrl: buildMatchCardPhotoUrl({
-                    type: 'status',
-                    tournamentId,
-                    status: after
-                })
-            })
-        );
+        await postTournamentStatusToTelegram(after, tournament);
         return null;
     });
 
@@ -300,7 +402,15 @@ exports.notifyTelegramMatchSchedule = functions.database
                 stageIdx,
                 pairIdx
             });
-            await sendOnce(dedupeKey, text, channelAnnouncementOptions({ parseMode: 'HTML', photoUrl }));
+            await sendOnce(
+                dedupeKey,
+                text,
+                channelAnnouncementOptions({
+                    parseMode: 'HTML',
+                    photoUrl,
+                    routing: tournamentRoutingPayload({ ...tournament, id: tournamentId })
+                })
+            );
         }
 
         await notifyLinkedUsersForPair({
@@ -363,7 +473,15 @@ exports.notifyTelegramMatchLive = functions.database
         });
 
         if (!useDigestOnlyMode()) {
-            await sendOnce(dedupeKey, text, channelAnnouncementOptions({ parseMode: 'HTML', photoUrl }));
+            await sendOnce(
+                dedupeKey,
+                text,
+                channelAnnouncementOptions({
+                    parseMode: 'HTML',
+                    photoUrl,
+                    routing: tournamentRoutingPayload({ ...tournament, id: tournamentId })
+                })
+            );
         }
 
         await notifyLinkedUsersForPair({
@@ -421,6 +539,7 @@ exports.notifyTelegramMatchResult = functions.database
                 text,
                 channelAnnouncementOptions({
                     parseMode: 'HTML',
+                    routing: tournamentRoutingPayload({ ...tournament, id: tournamentId }),
                     ...(photoUrl ? { photoUrl } : {})
                 })
             );
@@ -524,9 +643,12 @@ exports.telegramTest = functions.https.onRequest(async (req, res) => {
         return res.status(500).send('Telegram is not configured. Set telegram.bot_token and telegram.channel_id.');
     }
 
-    const result = await sendTelegramMessage('✅ konoplay · уведомления подключены к каналу @vkgamingplay.', {
-        parseMode: 'HTML'
-    });
+    const { channelId, testChatId } = getTelegramConfig();
+    const targetLabel = channelId || testChatId || 'chat';
+    const result = await sendTelegramMessage(
+        appendTelegramHashtags(`✅ konoplay · уведомления подключены (${escapeHtml(targetLabel)}).`, ['release']),
+        { parseMode: 'HTML' }
+    );
 
     if (!result.ok) {
         return res.status(500).send('Failed to send test message. Check function logs.');

@@ -2,6 +2,7 @@ import {
     canCreateTournamentWithEntitlements,
     canSelectKickOffMaxPlayers,
     canSelectTournamentTypeBaseline,
+    canAssignTournamentSeason,
     canUseSeasonCupPoints,
     getRequiredTierForTournamentConfig,
     hasActiveProSubscription,
@@ -180,6 +181,24 @@ describe('host plan form selectors', () => {
         expect(canSelectKickOffMaxPlayers(null, 8, false, NOW)).toBe(false);
         expect(canSelectKickOffMaxPlayers(null, 16, false, NOW)).toBe(false);
         expect(canSelectKickOffMaxPlayers({ passes: { standard_10: 1, all_access_20: 0 } }, 16, false, NOW)).toBe(true);
+    });
+});
+
+describe('canAssignTournamentSeason', () => {
+    const activePro = {
+        subscription: {
+            tier: HOST_PLAN_TIER_IDS.PRO_49,
+            status: 'active',
+            currentPeriodEnd: NOW + 86_400_000
+        }
+    };
+
+    test('requires $20 All-Access pass, Pro, or admin', () => {
+        expect(canAssignTournamentSeason(null, true, NOW)).toBe(true);
+        expect(canAssignTournamentSeason(activePro, false, NOW)).toBe(true);
+        expect(canAssignTournamentSeason({ passes: { standard_10: 0, all_access_20: 1 } }, false, NOW)).toBe(true);
+        expect(canAssignTournamentSeason({ passes: { standard_10: 3, all_access_20: 0 } }, false, NOW)).toBe(false);
+        expect(canAssignTournamentSeason(null, false, NOW)).toBe(false);
     });
 });
 

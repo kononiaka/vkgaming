@@ -1641,7 +1641,7 @@ exports.reportBug = functions.https.onCall(async (data, _context) => {
     await reportRef.set(report);
 
     try {
-        const { sendTelegramMessage, escapeHtml, getTelegramConfig } = require('./telegram');
+        const { sendTelegramStaffMessage, escapeHtml, getTelegramConfig } = require('./telegram');
         const siteUrl = getTelegramConfig().siteUrl;
         const adminLink = `${siteUrl}/#/report-bug`;
         const title = isPilotReport ? '🐛 <b>HotA pilot bug report</b>' : '🐛 <b>Bug report</b>';
@@ -1661,7 +1661,7 @@ exports.reportBug = functions.https.onCall(async (data, _context) => {
             adminLink ? `Form: ${escapeHtml(adminLink)}` : null
         ].filter(Boolean);
 
-        await sendTelegramMessage(lines.join('\n'), { parseMode: 'HTML' });
+        await sendTelegramStaffMessage(lines.join('\n'), { parseMode: 'HTML' });
     } catch (notifyError) {
         console.error('reportBug telegram notification failed:', notifyError);
     }
@@ -1679,7 +1679,7 @@ exports.notifyPilotBugReportCreated = functions.database.ref('/pilotBugReports/{
     const message = String(report.message || '').trim();
 
     try {
-        const { sendTelegramMessage, escapeHtml, getTelegramConfig } = require('./telegram');
+        const { sendTelegramStaffMessage, escapeHtml, getTelegramConfig } = require('./telegram');
         const siteUrl = getTelegramConfig().siteUrl;
         const adminLink = `${siteUrl}/#/admin/pilot-bug-reports`;
         const lines = [
@@ -1696,7 +1696,7 @@ exports.notifyPilotBugReportCreated = functions.database.ref('/pilotBugReports/{
             adminLink ? `Admin: ${escapeHtml(adminLink)}` : null
         ].filter(Boolean);
 
-        await sendTelegramMessage(lines.join('\n'), { parseMode: 'HTML' });
+        await sendTelegramStaffMessage(lines.join('\n'), { parseMode: 'HTML' });
     } catch (notifyError) {
         console.error('notifyPilotBugReportCreated failed:', notifyError);
     }

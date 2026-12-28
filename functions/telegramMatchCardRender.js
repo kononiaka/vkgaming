@@ -329,11 +329,21 @@ function formatScheduleLabel(iso) {
         weekday: 'short',
         day: 'numeric',
         month: 'short',
+        year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
         hour12: false,
-        timeZone: 'Europe/Kyiv'
+        timeZone: 'Europe/Kyiv',
+        timeZoneName: 'short'
     });
+}
+
+function formatStatusCardDateLabel(raw) {
+    if (!raw) {
+        return '';
+    }
+    const formatted = formatScheduleLabel(raw);
+    return formatted === 'TBD' ? '' : formatted;
 }
 
 function statusMeta(status) {
@@ -982,7 +992,7 @@ function buildStatusCardTree(data) {
                           color: 'rgba(248,244,234,0.55)'
                       }
                   },
-                  truncateName(String(tournamentDate), 40)
+                  truncateName(formatStatusCardDateLabel(tournamentDate), 48)
               )
             : null
     );
