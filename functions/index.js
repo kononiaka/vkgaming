@@ -1724,11 +1724,14 @@ exports.createHomm3Tournament = functions.https.onCall(createHomm3TournamentHand
 
 // Telegram channel notifications (@vkgamingplay) — see telegramNotifications.js
 Object.assign(exports, require('./telegramNotifications'));
-// Twitch chat announcements (Konoplay channel) — see twitchNotifications.js
+// Cup announcements in Discord (#announcements + demo webhook) — see discordNotifications.js
+Object.assign(exports, require('./discordNotifications'));
+// Twitch chat cup posts (optional; disabled by default — use Discord instead)
 Object.assign(exports, require('./twitchNotifications'));
 const { createTwitchAnnounceOAuthHandler } = require('./twitchAnnounceOAuth');
 // One-time OAuth for cup/game chat posts — register redirect URI in Twitch Developer Console:
-// https://us-central1-test-prod-app-81915.cloudfunctions.net/twitchAnnounceOAuth
+// Production channel: https://us-central1-test-prod-app-81915.cloudfunctions.net/twitchAnnounceOAuth
+// Demo cups (Telegram test_chat parity): .../twitchAnnounceOAuth?mode=demo
 exports.twitchAnnounceOAuth = functions.https.onRequest(createTwitchAnnounceOAuthHandler());
 Object.assign(exports, require('./telegramBot'));
 Object.assign(exports, require('./telegramMatchCard'));

@@ -71,6 +71,14 @@ describe('production readiness — codebase wiring', () => {
         expect(fs.existsSync(path.join(process.cwd(), 'scripts/twitch-chat-authorize.js'))).toBe(true);
     });
 
+    test('Discord cup announcements are wired', () => {
+        const functionsSource = readRepoFile('functions/index.js');
+        const envExample = readRepoFile('.env.example');
+        expect(functionsSource).toMatch(/discordNotifications/);
+        expect(fs.existsSync(path.join(process.cwd(), 'functions/discordAnnounce.js'))).toBe(true);
+        expect(envExample).toMatch(/discord\.announcements_webhook_url/);
+    });
+
     test('youtubeAuth function is exported', () => {
         const functionsSource = readRepoFile('functions/index.js');
         expect(functionsSource).toMatch(/exports\.youtubeAuth/);

@@ -1,9 +1,9 @@
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
 
-const { isDemoTournament } = require('./tournamentDemo');
 const {
     isTwitchAnnounceConfigured,
+    shouldRouteTwitchAnnounceToDemo,
     sendTwitchOnce,
     getTwitchAnnounceConfig,
     tournamentLink,
@@ -43,17 +43,27 @@ async function getPairSummary(tournamentId, stageIdx, pairIdx) {
     return snap.val() || {};
 }
 
+function twitchRoutingForTournament(tournament) {
+    return { tournament, tournamentId: tournament.id };
+}
+
 async function shouldSkipTwitchForTournament(tournament) {
-    if (!(await isTwitchAnnounceConfigured())) {
-        return true;
-    }
     if (!tournament.isPublic) {
         return true;
     }
-    if (isDemoTournament(tournament, tournament.id)) {
+    const demo = shouldRouteTwitchAnnounceToDemo(twitchRoutingForTournament(tournament));
+    if (!(await isTwitchAnnounceConfigured({ demo }))) {
+        if (demo) {
+            console.warn('Twitch demo channel not configured — skip (same idea as Telegram test_chat_id)');
+        }
         return true;
     }
     return false;
+}
+
+async function postTwitchForTournament(tournament, dedupeKey, text) {
+    const demo = shouldRouteTwitchAnnounceToDemo(twitchRoutingForTournament(tournament));
+    return sendTwitchOnce(dedupeKey, text, { demo });
 }
 
 function formatSeriesScore(pair) {
@@ -130,7 +140,7 @@ exports.notifyTwitchTournamentStatus = functions.database
             return null;
         }
 
-        await sendTwitchOnce(`status-${tournamentId}-${after}`, text);
+        await postTwitchForTournament(tournament, `status-${tournamentId}-${after}`, text);
         return null;
     });
 
@@ -160,7 +170,7 @@ exports.notifyTwitchMatchSchedule = functions.database
             return null;
         }
 
-        await sendTwitchOnce(`schedule-${tournamentId}-${stageIdx}-${pairIdx}-${after}`, text);
+        await postTwitchForTournament(tournament, `schedule-${tournamentId}-${stageIdx}-${pairIdx}-${after}`, text);
         return null;
     });
 
@@ -201,7 +211,7 @@ exports.notifyTwitchMatchLive = functions.database
             `${mapLabel}: ${after.castle1} vs ${after.castle2}\n` +
             watchLink;
 
-        await sendTwitchOnce(`live-${tournamentId}-${stageIdx}-${pairIdx}-${gameIdx}`, text);
+        await postTwitchForTournament(tournament, `live-${tournamentId}-${stageIdx}-${pairIdx}-${gameIdx}`, text);
         return null;
     });
 
@@ -242,6 +252,6 @@ exports.notifyTwitchMatchResult = functions.database
             `Winner: ${after}\n` +
             link;
 
-        await sendTwitchOnce(`result-${tournamentId}-${stageIdx}-${pairIdx}-${after}`, text);
+        await postTwitchForTournament(tournament, `result-${tournamentId}-${stageIdx}-${pairIdx}-${after}`, text);
         return null;
     });
