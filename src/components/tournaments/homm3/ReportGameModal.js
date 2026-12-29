@@ -1,10 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import classes from './ReportGameModal.module.css';
 import { getAvatar, lookForUserId, fetchCastlesList, getPairProgress, savePairProgress } from '../../../api/api';
 import { calculateAvailableCastlesFromBracket } from '../../../utils/tournamentBracketNavigation';
 import { getGamesPerMatch, normalizeGameType } from './swissUtils';
 import HotaMatchRegulations from './HotaMatchRegulations';
-import { getMatchFormatLabel, isSeriesGameHidden } from './reportGameModalUtils';
+import {
+    getMatchFormatLabel,
+    getReportModalAnchorGameIndex,
+    isSeriesGameHidden
+} from './reportGameModalUtils';
 import PilotBugReportButton from './PilotBugReportButton';
 import {
     getStrictCastleBorderColor,
@@ -77,19 +81,7 @@ const ReportGameModal = ({
         };
     }, [pairId, tournamentId]);
 
-    // Scroll to the target game section once content is ready
-    useEffect(() => {
-        if (initialGameId == null || !progressLoaded) {
-            return;
-        }
-        const timer = setTimeout(() => {
-            const el = document.getElementById(`report-game-section-${initialGameId}`);
-            if (el) {
-                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-        }, 250);
-        return () => clearTimeout(timer);
-    }, [initialGameId, progressLoaded]);
+    const modalRef = useRef(null);
 
     // All state is initialized only after progress is loaded
     const [selectedWinner, setSelectedWinner] = useState('');
@@ -351,6 +343,32 @@ const ReportGameModal = ({
             }
         }
     }, [pair, bestOf, isSeriesMatch]);
+
+    // Scroll the modal to the live / current game once content is ready
+    useEffect(() => {
+        if (!progressLoaded) {
+            return;
+        }
+        const anchorIdx =
+            initialGameId != null ? initialGameId : getReportModalAnchorGameIndex(pair);
+        if (anchorIdx == null) {
+            return;
+        }
+        const timer = setTimeout(() => {
+            const section = document.getElementById(`report-game-section-${anchorIdx}`);
+            const modal = modalRef.current;
+            if (!section) {
+                return;
+            }
+            const headerOffset = 72;
+            if (modal) {
+                modal.scrollTo({ top: Math.max(0, section.offsetTop - headerOffset), behavior: 'smooth' });
+            } else {
+                section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [initialGameId, progressLoaded, pair, gameResults.length, score1, score2]);
 
     // Calculate available castles when playoffPairs changes
     React.useEffect(() => {
@@ -728,7 +746,7 @@ const ReportGameModal = ({
                 onClose();
             }}
         >
-            <div className={classes.modal} onClick={(e) => e.stopPropagation()}>
+            <div ref={modalRef} className={classes.modal} onClick={(e) => e.stopPropagation()}>
                 <button
                     className={classes.closeButton}
                     disabled={isSubmitting}

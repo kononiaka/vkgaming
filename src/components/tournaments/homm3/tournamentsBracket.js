@@ -26,6 +26,7 @@ import LiveDrawCeremony from '../../LiveDraw/LiveDrawCeremony';
 import { usesLiveDraw } from '../../../utils/liveDraw';
 import Modal from '../../Modal/Modal.js';
 import ReportGameModal from './ReportGameModal';
+import { getReportModalAnchorGameIndex } from './reportGameModalUtils';
 import { applyBountyClaimOnMatchFinish } from '../../../utils/tournamentBounty';
 import { isDoublesTournament } from '../../../utils/tournamentDoubles';
 import LeagueBracket from './LeagueBracket';
@@ -497,7 +498,9 @@ export const TournamentBracket = ({
                     savePairProgress(tournamentId, pairId, null);
                 }
                 const gameParam = searchParams.get('game');
-                setSelectedInitialGameId(gameParam !== null ? Number(gameParam) : null);
+                setSelectedInitialGameId(
+                    gameParam !== null ? Number(gameParam) : getReportModalAnchorGameIndex(pair)
+                );
                 setSelectedStageIndex(targetStageIndex);
                 setSelectedPairIndex(targetPairIndex);
                 setShowReportGameModal(true);
@@ -2176,6 +2179,7 @@ export const TournamentBracket = ({
         if (pair.gameStatus !== 'PartiallyProcessed') {
             savePairProgress(tournamentId, pairId, null);
         }
+        setSelectedInitialGameId(getReportModalAnchorGameIndex(pair));
         setSelectedStageIndex(stageIdx);
         setSelectedPairIndex(pairIdx);
         setShowReportGameModal(true);
