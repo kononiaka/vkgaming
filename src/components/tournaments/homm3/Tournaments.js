@@ -51,6 +51,7 @@ import TournamentListScopeTabs from './TournamentListScopeTabs';
 import LiveDrawCeremony from '../../LiveDraw/LiveDrawCeremony';
 import { usesLiveDraw } from '../../../utils/liveDraw';
 import StarsComponent from '../../Stars/Stars';
+import { SwosPodiumCupForPlace } from '../../SwosPodiumCup/SwosPodiumCup';
 import classes from './Tournaments.module.css';
 import { TournamentBracket, renderPlayerList } from './tournamentsBracket';
 import {
@@ -96,6 +97,12 @@ import {
     getPendingCommentatorRequests
 } from '../../../utils/tournamentCommentators';
 import { getTournamentEntryStars, refreshAndFreezeTournamentStars } from '../../../utils/playerStars';
+import {
+    TOURNAMENT_SKILL_TIER_HEADER_LABEL,
+    TOURNAMENT_SKILL_TIER_HEADER_TITLE,
+    TOURNAMENT_WINNERS_CUP_LABEL,
+    TOURNAMENT_WINNERS_CUP_TITLE
+} from '../../../utils/tournamentCardUi';
 import { parseTournamentHubTab, setTournamentHubTabParam } from '../../../utils/tournamentHub';
 import TournamentHub from './TournamentHub/TournamentHub';
 import HostOrganizerBadge from '../../billing/HostOrganizerBadge';
@@ -264,16 +271,41 @@ const getWinnerStars = (tournament, winnerName) => {
     return getTournamentEntryStars(match?.stars);
 };
 
-const renderTournamentAverageStars = (tournament) => {
+const renderTournamentComplexityAside = (tournament) => {
     const averageStars = getAverageTournamentStars(tournament);
     if (averageStars === null) {
         return null;
     }
 
+    const rounded = roundToHalfStar(averageStars);
+    const displayableWinners = getDisplayableWinnerEntries(tournament.winners);
+    const showWinnersCupNote = displayableWinners.length > 0;
+
+    const starsTitle =
+        rounded > 0
+            ? `${TOURNAMENT_SKILL_TIER_HEADER_TITLE} Current average: ${averageStars.toFixed(1)}.`
+            : TOURNAMENT_SKILL_TIER_HEADER_TITLE;
+
     return (
-        <span className={classes.tournamentAverageStars} title={`Average player stars: ${averageStars.toFixed(1)}`}>
-            <StarsComponent stars={roundToHalfStar(averageStars)} />
-        </span>
+        <div className={classes.tournamentComplexityAside}>
+            <p className={classes.tournamentComplexityHelp} title={TOURNAMENT_SKILL_TIER_HEADER_TITLE}>
+                {TOURNAMENT_SKILL_TIER_HEADER_LABEL}
+            </p>
+            {showWinnersCupNote ? (
+                <p className={classes.tournamentComplexityHelp} title={TOURNAMENT_WINNERS_CUP_TITLE}>
+                    {TOURNAMENT_WINNERS_CUP_LABEL}
+                </p>
+            ) : null}
+            <div className={classes.tournamentAverageStarsRow} title={starsTitle}>
+                {rounded > 0 ? (
+                    <StarsComponent stars={rounded} />
+                ) : (
+                    <span className={classes.tournamentAverageStarsDash} aria-hidden="true">
+                        —
+                    </span>
+                )}
+            </div>
+        </div>
     );
 };
 
@@ -2732,22 +2764,6 @@ const TournamentList = () => {
                     const tournament = row.tournament;
                     maxTournamnetPlayers = tournament.maxPlayers;
 
-                    const getPlaceLabel = (place) => {
-                        const raw = String(place || '')
-                            .toLowerCase()
-                            .trim();
-                        if (raw === '1' || raw.startsWith('1st') || raw.includes('1st ')) {
-                            return '1st';
-                        }
-                        if (raw === '2' || raw.startsWith('2nd') || raw.includes('2nd ')) {
-                            return '2nd';
-                        }
-                        if (raw === '3' || raw.startsWith('3rd') || raw.includes('3rd ')) {
-                            return '3rd';
-                        }
-                        return place;
-                    };
-
                     const displayableWinners = getDisplayableWinnerEntries(tournament.winners);
                     const matcherinoCupUrl = getTournamentMatcherinoUrl(tournament);
                     const confirmedRosterCount = countConfirmedBracketParticipants(
@@ -2975,7 +2991,7 @@ const TournamentList = () => {
                                         ) : null}
                                     </div>
                                 </div>
-                                {renderTournamentAverageStars(tournament)}
+                                {renderTournamentComplexityAside(tournament)}
                             </header>
                             <div className={classes.cardBody}>
                                 <div className={classes.cardMain}>
@@ -3473,7 +3489,9 @@ const TournamentList = () => {
                                             <h4>Winners</h4>
                                             {displayableWinners.map(([place, winner]) => (
                                                 <div key={place} className={classes.winnerItem}>
-                                                    <span className={classes.placeOrdinal}>{getPlaceLabel(place)}</span>
+                                                    <span className={classes.placeOrdinal}>
+                                                        <SwosPodiumCupForPlace place={place} size={20} />
+                                                    </span>
                                                     <span className={classes.winnerNameLarge}>{winner}</span>
                                                     <span className={classes.winnerStars}>
                                                         <StarsComponent

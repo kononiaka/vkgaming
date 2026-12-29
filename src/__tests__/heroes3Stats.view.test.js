@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Heroes3Stats from '../components/Games/Heroes3/Stats/Heroes3Stats';
+import { LocaleProvider } from '../i18n/locale-context';
 import { FIREBASE_DATABASE_URL, FIREBASE_FUNCTIONS_BASE } from '../config/firebase';
 import { useIncludeDemoContent } from '../context/demo-view-mode-context';
 
@@ -10,9 +11,11 @@ jest.mock('../context/demo-view-mode-context', () => ({
 
 const renderStats = () =>
     render(
-        <MemoryRouter>
-            <Heroes3Stats />
-        </MemoryRouter>
+        <LocaleProvider>
+            <MemoryRouter>
+                <Heroes3Stats />
+            </MemoryRouter>
+        </LocaleProvider>
     );
 
 describe('Heroes3Stats view', () => {

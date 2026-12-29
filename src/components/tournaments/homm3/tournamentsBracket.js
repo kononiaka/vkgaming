@@ -89,6 +89,8 @@ import {
 } from '../../../utils/tournamentBracketNavigation';
 import { fetchHeadToHeadStats } from '../../../utils/headToHeadStats';
 import { authFetch } from '../../../api/authFetch';
+import SwosPodiumCup from '../../SwosPodiumCup/SwosPodiumCup';
+import cupClasses from '../../SwosPodiumCup/SwosPodiumCup.module.css';
 import classes from './tournamentsBracket.module.css';
 import { getCastleImage } from '../../../utils/castleImages';
 import TournamentRosterList from './TournamentRosterList';
@@ -4077,18 +4079,21 @@ export const TournamentBracket = ({
                             {tournamentWinners && (
                                 <div className={classes.headerWinners}>
                                     {!isPlaceholderWinnerName(tournamentWinners['1st place']) && (
-                                        <span className={classes.headerWinnerGold}>
-                                            🥇 Gold: {tournamentWinners['1st place']}
+                                        <span className={`${classes.headerWinnerGold} ${cupClasses.headerWinner}`}>
+                                            <SwosPodiumCup tier="gold" size={16} />
+                                            {tournamentWinners['1st place']}
                                         </span>
                                     )}
                                     {!isPlaceholderWinnerName(tournamentWinners['2nd place']) && (
-                                        <span className={classes.headerWinnerSilver}>
-                                            🥈 Silver: {tournamentWinners['2nd place']}
+                                        <span className={`${classes.headerWinnerSilver} ${cupClasses.headerWinner}`}>
+                                            <SwosPodiumCup tier="silver" size={16} />
+                                            {tournamentWinners['2nd place']}
                                         </span>
                                     )}
                                     {!isPlaceholderWinnerName(tournamentWinners['3rd place']) && (
-                                        <span className={classes.headerWinnerBronze}>
-                                            🥉 Bronze: {tournamentWinners['3rd place']}
+                                        <span className={`${classes.headerWinnerBronze} ${cupClasses.headerWinner}`}>
+                                            <SwosPodiumCup tier="bronze" size={16} />
+                                            {tournamentWinners['3rd place']}
                                         </span>
                                     )}
                                 </div>

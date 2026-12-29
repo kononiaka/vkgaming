@@ -342,15 +342,50 @@
     color: rgba(160, 210, 255, 0.95);
 }
 
-.tournamentAverageStars {
-    display: inline-flex;
-    align-items: center;
+.tournamentComplexityAside {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
     flex-shrink: 0;
-    margin-top: 0.15rem;
-    opacity: 0.92;
+    margin-top: 0;
+    text-align: right;
+    gap: 0.2rem;
 }
 
-.tournamentAverageStars img {
+.tournamentComplexityHelp {
+    margin: 0;
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    line-height: 1.2;
+    color: var(--color-text-dim);
+    white-space: nowrap;
+}
+
+.tournamentAverageStarsRow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.35rem;
+}
+
+.tournamentAverageStarsLabel {
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+
+.tournamentAverageStarsDash {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+    line-height: 1;
+}
+
+.tournamentComplexityAside img {
     height: 18px !important;
 }
 
@@ -1047,13 +1082,11 @@
 }
 
 .placeOrdinal {
+    display: inline-flex;
     flex-shrink: 0;
-    min-width: 1.6rem;
-    color: var(--color-gold);
-    font-family: var(--font-display);
-    font-size: 0.52rem;
-    letter-spacing: 0.04em;
-    line-height: 1.2;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.35rem;
 }
 
 .winnersPreview {

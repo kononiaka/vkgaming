@@ -30,6 +30,9 @@ import { fetchSeasons } from '../../api/seasons';
 import { fetchSeasonCupStandings } from '../../api/seasonCupPoints';
 import { SEASON_FINALS_QUALIFY_COUNT } from '../../utils/seasonCupPoints';
 import { suggestSeasonId } from '../../utils/seasonData';
+import SwosPodiumCup, { SwosPodiumMedalCounts } from '../SwosPodiumCup/SwosPodiumCup';
+import { getPodiumTierFromRank } from '../../utils/podiumPlaceTier';
+import { useLocale } from '../../i18n/locale-context';
 import classes from './Leaderboard.module.css';
 
 const HOTA_FETCH_LIMIT = 500;
@@ -180,6 +183,7 @@ const buildRegisteredBottomPlayers = (hotaPlayers, offLeaderboardPlayers) => {
 };
 
 const Leaderboard = () => {
+    const { t } = useLocale();
     const authCtx = useContext(AuthContext);
     const includeDemo = useIncludeDemoContent();
     const [hotaPlayers, setHotaPlayers] = useState([]);
@@ -543,12 +547,16 @@ const Leaderboard = () => {
             .filter(Boolean)
             .join(' ');
 
+        const rankTier = getPodiumTierFromRank(player.rank);
+
         return (
             <tr
                 key={`${player.username}-${player.rankLabel || player.rank || 'off'}`}
                 className={rowClass || undefined}
             >
-                <td className={`${classes.rankCol} ${classes.mobileHide}`}>{formatRankLabel(player)}</td>
+                <td className={`${classes.rankCol} ${classes.mobileHide}`}>
+                    {rankTier ? <SwosPodiumCup tier={rankTier} size={18} /> : formatRankLabel(player)}
+                </td>
                 <td className={`${classes.colPlayer} ${classes.mobileHide}`}>{renderPlayerLink(player)}</td>
                 <td className={classes.colRating}>
                     <div className={classes.mobileRatingCell}>
@@ -697,27 +705,17 @@ const Leaderboard = () => {
         );
     };
 
-    const formatMedals = (medals) => {
-        const gold = medals?.gold ?? 0;
-        const silver = medals?.silver ?? 0;
-        const bronze = medals?.bronze ?? 0;
-        if (!gold && !silver && !bronze) {
-            return '—';
-        }
-        return `${gold > 0 ? `🥇${gold} ` : ''}${silver > 0 ? `🥈${silver} ` : ''}${bronze > 0 ? `🥉${bronze}` : ''}`.trim();
-    };
-
     return (
         <div className={`${classes.leaderboard} data-page`}>
-            <h2 className={classes.pageTitle}>Leaderboard</h2>
+            <h2 className={classes.pageTitle}>{t('leaderboard.title')}</h2>
             <p className={classes.pageSubtitle}>
                 {leaderboardView === LEADERBOARD_VIEWS.SEASON
-                    ? 'Season Standings (Cup Points) — Fast Cups in a season feed the Road to Championship.'
+                    ? t('leaderboard.subtitle.season')
                     : usingHota
-                      ? `Top ${TOP_TABLE_COUNT} HotA ranked players, plus registered Konoplay members below with their real global rank.`
-                      : 'Konoplay cup ratings — HotA Meta unavailable, showing site fallback.'}
+                      ? t('leaderboard.subtitle.hota', { count: TOP_TABLE_COUNT })
+                      : t('leaderboard.subtitle.fallback')}
             </p>
-            <div className={classes.viewToggle} role="tablist" aria-label="Leaderboard view">
+            <div className={classes.viewToggle} role="tablist" aria-label={t('leaderboard.viewAria')}>
                 <button
                     type="button"
                     role="tab"
@@ -727,7 +725,7 @@ const Leaderboard = () => {
                     }
                     onClick={() => setLeaderboardView(LEADERBOARD_VIEWS.RATING)}
                 >
-                    ELO / rating
+                    {t('leaderboard.tab.rating')}
                 </button>
                 <button
                     type="button"
@@ -738,19 +736,21 @@ const Leaderboard = () => {
                     }
                     onClick={() => setLeaderboardView(LEADERBOARD_VIEWS.SEASON)}
                 >
-                    Season cup points
+                    {t('leaderboard.tab.season')}
                 </button>
             </div>
             {leaderboardView === LEADERBOARD_VIEWS.SEASON ? (
                 <div className={classes.seasonToolbar}>
                     <label className={classes.seasonSelectLabel} htmlFor="leaderboardSeasonSelect">
-                        Season
+                        {t('leaderboard.season')}
                         <select
                             id="leaderboardSeasonSelect"
                             value={selectedSeasonId}
                             onChange={(event) => setSelectedSeasonId(event.target.value)}
                         >
-                            {!seasonOptions.length ? <option value="">No seasons yet</option> : null}
+                            {!seasonOptions.length ? (
+                                <option value="">{t('leaderboard.noSeasons')}</option>
+                            ) : null}
                             {seasonOptions.map((season) => (
                                 <option key={season.id} value={season.id}>
                                     {season.name}
@@ -759,20 +759,27 @@ const Leaderboard = () => {
                         </select>
                     </label>
                     <span className={classes.qualifyBadge}>
-                        Top {SEASON_FINALS_QUALIFY_COUNT} qualify for Season Finals
+                        {t('leaderboard.qualify', { count: SEASON_FINALS_QUALIFY_COUNT })}
                     </span>
                 </div>
             ) : null}
             {usingHota && leaderboardView === LEADERBOARD_VIEWS.RATING && (
-                <div className={classes.sourceBadge}>Ranked by HotA Meta</div>
+                <div className={classes.sourceBadge}>{t('leaderboard.sourceHota')}</div>
             )}
 
             {leaderboardView === LEADERBOARD_VIEWS.RATING ? (
                 <div className={classes.starsLegend}>
                     <StarsComponent stars={SITE_STARS_MAX} />
                     <div className={classes.starsLegendText}>
-                        <strong>Site stars</strong> —{' '}
-                        {`Konoplay skill tier (${SITE_STARS_MIN}–${SITE_STARS_MAX} scale). Top 50 earns ${SITE_STARS_TOP50_MIN}–${SITE_STARS_MAX} stars by rank${usingHota ? ' on HotA Meta' : ', based on cup ratings'}.`}
+                        <strong>{t('leaderboard.siteStarsStrong')}</strong> —{' '}
+                        {t('leaderboard.siteStarsLegend', {
+                            min: SITE_STARS_MIN,
+                            max: SITE_STARS_MAX,
+                            topMin: SITE_STARS_TOP50_MIN,
+                            suffix: usingHota
+                                ? t('leaderboard.siteStarsSuffixHota')
+                                : t('leaderboard.siteStarsSuffixCup')
+                        })}
                     </div>
                 </div>
             ) : null}
@@ -782,15 +789,15 @@ const Leaderboard = () => {
                     {authCtx.isAdmin && (
                         <div className={classes.toolbarActions}>
                             <button type="button" className={classes.btnSecondary} onClick={syncSiteStarsToProfiles}>
-                                Sync site stars to profiles
+                                {t('leaderboard.syncStars')}
                             </button>
                             <button type="button" className={classes.btnSecondary} onClick={snapshotCurrentRanks}>
-                                Snapshot Konoplay ranks
+                                {t('leaderboard.snapshotRanks')}
                             </button>
                         </div>
                     )}
                     <div className={classes.metaText}>
-                        Last Konoplay rank snapshot: <strong>{formatTimestamp(lastRankSnapshot)}</strong>
+                        {t('leaderboard.lastSnapshot')} <strong>{formatTimestamp(lastRankSnapshot)}</strong>
                     </div>
                 </div>
             ) : null}
@@ -801,37 +808,46 @@ const Leaderboard = () => {
                         type="text"
                         value={searchTerm}
                         onChange={(event) => setSearchTerm(event.target.value)}
-                        placeholder="Search player by nickname..."
+                        placeholder={t('leaderboard.searchPlaceholder')}
                         className={classes.searchInput}
                     />
                     {hasSearchTerm && !matchedPlayer && (
-                        <div className={classes.searchHint}>No player found for "{searchTerm.trim()}"</div>
+                        <div className={classes.searchHint}>
+                            {t('leaderboard.searchNotFound', { query: searchTerm.trim() })}
+                        </div>
                     )}
                 </div>
             ) : null}
 
             {loading && leaderboardView === LEADERBOARD_VIEWS.RATING && (
-                <p className={classes.loading}>Loading leaderboard...</p>
+                <p className={classes.loading}>{t('leaderboard.loading')}</p>
             )}
             {loadError && <p className={classes.loadError}>{loadError}</p>}
 
             {leaderboardView === LEADERBOARD_VIEWS.RATING && hasSearchTerm && matchedPlayer && (
                 <div className={classes.searchResultCard}>
                     <div className={classes.searchResultTitle}>
-                        Found: {matchedPlayer.username} (Rank #{formatRankLabel(matchedPlayer)})
+                        {t('leaderboard.searchFound', {
+                            name: matchedPlayer.username,
+                            rank: formatRankLabel(matchedPlayer)
+                        })}
                     </div>
-                    <div className={classes.searchResultSubtitle}>4 above and 5 below by rating</div>
+                    <div className={classes.searchResultSubtitle}>{t('leaderboard.searchContext')}</div>
 
                     <table className={classes.searchTable}>
                         <thead>
                             <tr>
-                                <th className={classes.mobileHide}>Rank</th>
-                                <th className={classes.mobileHide}>Player</th>
-                                <th>Rating</th>
-                                <th className={classes.mobileHide}>Games</th>
-                                {usingHota && <th className={classes.mobileHide}>Win rate</th>}
-                                {!usingHota && <th className={classes.mobileHide}>Change</th>}
-                                <th>Site stars</th>
+                                <th className={classes.mobileHide}>{t('leaderboard.col.rank')}</th>
+                                <th className={classes.mobileHide}>{t('leaderboard.col.player')}</th>
+                                <th>{t('leaderboard.col.rating')}</th>
+                                <th className={classes.mobileHide}>{t('leaderboard.col.games')}</th>
+                                {usingHota && (
+                                    <th className={classes.mobileHide}>{t('leaderboard.col.winRate')}</th>
+                                )}
+                                {!usingHota && (
+                                    <th className={classes.mobileHide}>{t('leaderboard.col.change')}</th>
+                                )}
+                                <th>{t('leaderboard.col.stars')}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -880,24 +896,31 @@ const Leaderboard = () => {
 
             {leaderboardView === LEADERBOARD_VIEWS.SEASON && (
                 <>
-                    {seasonLoading ? <p className={classes.loading}>Loading season standings…</p> : null}
+                    {seasonLoading ? <p className={classes.loading}>{t('leaderboard.loadingSeason')}</p> : null}
                     {!seasonLoading && (
                         <>
                             <div className={classes.sectionHeader}>
-                                <h3 className={classes.sectionTitle}>{selectedSeasonName || 'Season'} — cup points</h3>
+                                <h3 className={classes.sectionTitle}>
+                                    {t('leaderboard.seasonPoints', {
+                                        season: selectedSeasonName || t('leaderboard.seasonFallback')
+                                    })}
+                                </h3>
                             </div>
                             <table className={classes.dataTable}>
                                 <thead>
                                     <tr>
                                         <th>#</th>
-                                        <th>Player</th>
-                                        <th>Points</th>
-                                        <th className={classes.mobileHide}>Cups</th>
-                                        <th className={classes.mobileHide}>Medals</th>
+                                        <th>{t('leaderboard.col.player')}</th>
+                                        <th>{t('leaderboard.col.points')}</th>
+                                        <th className={classes.mobileHide}>{t('leaderboard.col.cups')}</th>
+                                        <th className={classes.mobileHide}>{t('leaderboard.col.medals')}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {seasonStandings.map((row, index) => (
+                                    {seasonStandings.map((row, index) => {
+                                        const standingRank = row.rank ?? index + 1;
+                                        const standingRankTier = getPodiumTierFromRank(standingRank);
+                                        return (
                                         <tr
                                             key={row.entryKey || row.nickname}
                                             className={[
@@ -907,13 +930,22 @@ const Leaderboard = () => {
                                                 .filter(Boolean)
                                                 .join(' ')}
                                         >
-                                            <td>{row.rank ?? index + 1}</td>
+                                            <td>
+                                                {standingRankTier ? (
+                                                    <SwosPodiumCup tier={standingRankTier} size={18} />
+                                                ) : (
+                                                    standingRank
+                                                )}
+                                            </td>
                                             <td>{renderSeasonPlayerCell(row)}</td>
                                             <td>{row.totalPoints ?? 0}</td>
                                             <td className={classes.mobileHide}>{row.cupsPlayed ?? 0}</td>
-                                            <td className={classes.mobileHide}>{formatMedals(row.medals)}</td>
+                                            <td className={classes.mobileHide}>
+                                                <SwosPodiumMedalCounts medals={row.medals} />
+                                            </td>
                                         </tr>
-                                    ))}
+                                        );
+                                    })}
                                 </tbody>
                             </table>
                             {seasonStandings.length === 0 ? <LiveAudienceEmptyState variant="leaderboard" /> : null}
@@ -925,10 +957,16 @@ const Leaderboard = () => {
             {leaderboardView === LEADERBOARD_VIEWS.RATING && !loading && !loadError && (
                 <>
                     <div className={classes.sectionHeader}>
-                        <h3 className={classes.sectionTitle}>Top {usingHota ? TOP_TABLE_COUNT : 10}</h3>
+                        <h3 className={classes.sectionTitle}>
+                            {t('leaderboard.topRated', { count: usingHota ? TOP_TABLE_COUNT : 10 })}
+                        </h3>
                         {usingHota && (
                             <p className={classes.sectionNote}>
-                                Rankings #{1}–#{TOP_TABLE_COUNT} from HotA Meta (of {HOTA_FETCH_LIMIT} fetched).
+                                {t('leaderboard.hotaRangeNote', {
+                                    from: 1,
+                                    to: TOP_TABLE_COUNT,
+                                    fetched: HOTA_FETCH_LIMIT
+                                })}
                             </p>
                         )}
                     </div>
@@ -937,17 +975,25 @@ const Leaderboard = () => {
                         <thead>
                             <tr>
                                 <th className={classes.mobileHide}>#</th>
-                                <th className={`${classes.colPlayer} ${classes.mobileHide}`}>Player</th>
-                                <th className={classes.colRating}>Rating</th>
-                                <th className={classes.mobileHide}>Games</th>
-                                {usingHota && <th className={classes.mobileHide}>Win rate</th>}
-                                {usingHota && <th className={classes.mobileHide}>Peak</th>}
-                                {!usingHota && <th className={classes.mobileHide}>Change</th>}
+                                <th className={`${classes.colPlayer} ${classes.mobileHide}`}>
+                                    {t('leaderboard.col.player')}
+                                </th>
+                                <th className={classes.colRating}>{t('leaderboard.col.rating')}</th>
+                                <th className={classes.mobileHide}>{t('leaderboard.col.games')}</th>
+                                {usingHota && (
+                                    <th className={classes.mobileHide}>{t('leaderboard.col.winRate')}</th>
+                                )}
+                                {usingHota && (
+                                    <th className={classes.mobileHide}>{t('leaderboard.col.peak')}</th>
+                                )}
+                                {!usingHota && (
+                                    <th className={classes.mobileHide}>{t('leaderboard.col.change')}</th>
+                                )}
                                 <th className={classes.colStars}>
-                                    Site stars
+                                    {t('leaderboard.col.stars')}
                                     <span className={`${classes.columnHint} ${classes.mobileHide}`}>
                                         {' '}
-                                        (max {SITE_STARS_MAX})
+                                        {t('leaderboard.starsMaxHint', { max: SITE_STARS_MAX })}
                                     </span>
                                 </th>
                             </tr>
@@ -962,10 +1008,11 @@ const Leaderboard = () => {
                     {usingHota && visibleRegisteredBottomPlayers.length > 0 && (
                         <section className={classes.bottomSection}>
                             <div className={classes.sectionHeader}>
-                                <h3 className={classes.sectionTitle}>Registered Konoplay players</h3>
+                                <h3 className={classes.sectionTitle}>
+                                    {t('leaderboard.registeredSectionTitle')}
+                                </h3>
                                 <p className={classes.sectionNote}>
-                                    Site members outside the top {TOP_TABLE_COUNT}. Rank is their real HotA position —
-                                    climb the ladder and check back after ranked games.
+                                    {t('leaderboard.registeredSectionNote', { count: TOP_TABLE_COUNT })}
                                 </p>
                             </div>
 
@@ -973,16 +1020,18 @@ const Leaderboard = () => {
                                 <thead>
                                     <tr>
                                         <th className={classes.mobileHide}>#</th>
-                                        <th className={`${classes.colPlayer} ${classes.mobileHide}`}>Player</th>
-                                        <th className={classes.colRating}>Rating</th>
-                                        <th className={classes.mobileHide}>Games</th>
-                                        <th className={classes.mobileHide}>Win rate</th>
-                                        <th className={classes.mobileHide}>Peak</th>
+                                        <th className={`${classes.colPlayer} ${classes.mobileHide}`}>
+                                            {t('leaderboard.col.player')}
+                                        </th>
+                                        <th className={classes.colRating}>{t('leaderboard.col.rating')}</th>
+                                        <th className={classes.mobileHide}>{t('leaderboard.col.games')}</th>
+                                        <th className={classes.mobileHide}>{t('leaderboard.col.winRate')}</th>
+                                        <th className={classes.mobileHide}>{t('leaderboard.col.peak')}</th>
                                         <th className={classes.colStars}>
-                                            Site stars
+                                            {t('leaderboard.col.stars')}
                                             <span className={`${classes.columnHint} ${classes.mobileHide}`}>
                                                 {' '}
-                                                (max {SITE_STARS_MAX})
+                                                {t('leaderboard.starsMaxHint', { max: SITE_STARS_MAX })}
                                             </span>
                                         </th>
                                     </tr>

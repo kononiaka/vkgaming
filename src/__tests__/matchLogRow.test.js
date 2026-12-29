@@ -1,6 +1,18 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import MatchLogRow from '../components/Games/Heroes3/MatchLogRow';
+import { LocaleProvider } from '../i18n/locale-context';
 import { normalizeMatchLogGame } from '../utils/matchLogDetails';
+
+const renderMatchLogRow = (game, { locale = 'en' } = {}) => {
+    if (locale) {
+        window.localStorage.setItem('konoplay-locale', locale);
+    }
+    return render(
+        <LocaleProvider>
+            <MatchLogRow game={game} onSelect={() => {}} />
+        </LocaleProvider>
+    );
+};
 
 describe('MatchLogRow', () => {
     test('renders compact row with formatted date, badges, and winner highlight', () => {
@@ -32,7 +44,7 @@ describe('MatchLogRow', () => {
             'row-1'
         );
 
-        render(<MatchLogRow game={game} onSelect={() => {}} />);
+        renderMatchLogRow(game);
 
         expect(screen.getByText(/Nov/i)).toBeInTheDocument();
         expect(screen.getByText('Autumn Cup')).toBeInTheDocument();
@@ -69,7 +81,7 @@ describe('MatchLogRow', () => {
             'row-expand'
         );
 
-        render(<MatchLogRow game={game} onSelect={() => {}} />);
+        renderMatchLogRow(game);
 
         fireEvent.click(screen.getByRole('button', { name: 'Expand maps' }));
 
@@ -90,11 +102,31 @@ describe('MatchLogRow', () => {
             'row-2'
         );
 
-        render(<MatchLogRow game={game} onSelect={() => {}} />);
+        renderMatchLogRow(game);
 
         expect(screen.getByText('Mini Cup')).toBeInTheDocument();
         expect(screen.getByText('X')).toBeInTheDocument();
         expect(screen.getByText('Y')).toBeInTheDocument();
         expect(screen.queryByText('BO-')).not.toBeInTheDocument();
+    });
+
+    test('shows Russian castle names when locale is ru', () => {
+        const game = normalizeMatchLogGame(
+            {
+                opponent1: 'Alice',
+                opponent2: 'Bob',
+                opponent1Castle: 'Cove',
+                opponent2Castle: 'Fortress-Болото',
+                games: [{ castle1: 'Conflux', castle2: 'Dungeon' }]
+            },
+            'row-ru'
+        );
+
+        renderMatchLogRow(game, { locale: 'ru' });
+
+        expect(screen.getByText('Пиратская бухта')).toBeInTheDocument();
+        expect(screen.getByText('Болото')).toBeInTheDocument();
+        expect(screen.queryByText('Cove')).not.toBeInTheDocument();
+        expect(screen.queryByText('Fortress')).not.toBeInTheDocument();
     });
 });

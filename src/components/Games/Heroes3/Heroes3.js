@@ -16,9 +16,28 @@ import {
     normalizeMatchLogGame
 } from '../../../utils/matchLogDetails';
 import { CASTLE_CANONICAL } from '../../../utils/tournamentMetaStats';
+import { useLocale } from '../../../i18n/locale-context';
+import { formatCastleDisplayName } from '../../../utils/castleDisplayName';
 import classes from './Heroes3.module.css';
 
+const LINK_PLACEHOLDER = '\u2063';
+
+const insertLink = (text, linkEl) => {
+    const parts = text.split(LINK_PLACEHOLDER);
+    if (parts.length < 2) {
+        return text;
+    }
+    return (
+        <>
+            {parts[0]}
+            {linkEl}
+            {parts[1]}
+        </>
+    );
+};
+
 const Heroes3Games = () => {
+    const { locale, t } = useLocale();
     const includeDemo = useIncludeDemoContent();
     const authCtx = useContext(AuthContext);
     const { openAddGame } = useAddGame();
@@ -181,17 +200,19 @@ const Heroes3Games = () => {
         return [...new Set([...CASTLE_CANONICAL, ...fromData])].sort((a, b) => a.localeCompare(b));
     }, [tournamentGames]);
 
+    const hotaMetaLink = (
+        <a href="https://hotameta.com/" target="_blank" rel="noopener noreferrer">
+            {t('matchLog.hotaMeta')}
+        </a>
+    );
+
     return (
         <div className={`${classes.gamesContainer} data-page`}>
             <div className={classes.pageHeader}>
                 <div>
-                    <h2 className={classes.pageTitle}>Tournament match log</h2>
+                    <h2 className={classes.pageTitle}>{t('matchLog.title')}</h2>
                     <p className={classes.pageSubtitle}>
-                        Cup and bracket matches reported on konoplay. For ranked lobby history and meta stats, see{' '}
-                        <a href="https://hotameta.com/" target="_blank" rel="noopener noreferrer">
-                            HotA Meta
-                        </a>
-                        .
+                        {insertLink(t('matchLog.subtitle', { link: LINK_PLACEHOLDER }), hotaMetaLink)}
                     </p>
                 </div>
                 {authCtx.isAdmin && (
@@ -199,29 +220,29 @@ const Heroes3Games = () => {
                         type="button"
                         className={classes.addGameBtn}
                         onClick={openAddGame}
-                        title="Manually add a tournament match (admin)"
+                        title={t('matchLog.addGameTitle')}
                     >
-                        Add game
+                        {t('matchLog.addGame')}
                     </button>
                 )}
             </div>
             {!isLoaded ? (
-                <p className={classes.loading}>Loading matches...</p>
+                <p className={classes.loading}>{t('matchLog.loading')}</p>
             ) : tournamentGames.length === 0 ? (
-                <p className={classes.loading}>No tournament matches reported yet.</p>
+                <p className={classes.loading}>{t('matchLog.empty')}</p>
             ) : (
                 <>
                     <div className={classes.controls}>
                         <div className={classes.searchBox}>
                             <label className={classes.controlLabel} htmlFor="games-search-tournament">
-                                Tournament name
+                                {t('matchLog.tournamentName')}
                             </label>
                             <div className={classes.combobox}>
                                 <input
                                     id="games-search-tournament"
                                     type="text"
                                     className={classes.searchInput}
-                                    placeholder="Type to filter..."
+                                    placeholder={t('matchLog.filterPlaceholder')}
                                     value={searchTournament}
                                     onChange={(e) => handleTournamentChange(e.target.value)}
                                     onFocus={() => updateTournamentSuggestions(searchTournament)}
@@ -281,20 +302,20 @@ const Heroes3Games = () => {
                         </div>
                         <div className={classes.searchBox}>
                             <label className={classes.controlLabel} htmlFor="games-search-player">
-                                Search player
+                                {t('matchLog.searchPlayer')}
                             </label>
                             <input
                                 id="games-search-player"
                                 type="text"
                                 className={classes.searchInput}
-                                placeholder="Player name..."
+                                placeholder={t('matchLog.playerPlaceholder')}
                                 value={searchPlayer}
                                 onChange={(e) => setSearchPlayer(e.target.value)}
                             />
                         </div>
                         <div className={classes.sortBox}>
                             <label className={classes.controlLabel} htmlFor="games-filter-castle">
-                                Faction
+                                {t('matchLog.faction')}
                             </label>
                             <select
                                 id="games-filter-castle"
@@ -302,24 +323,24 @@ const Heroes3Games = () => {
                                 value={filterCastle}
                                 onChange={(e) => setFilterCastle(e.target.value)}
                             >
-                                <option value="">All factions</option>
+                                <option value="">{t('matchLog.allFactions')}</option>
                                 {castleOptions.map((name) => (
                                     <option key={name} value={name}>
-                                        {name}
+                                        {formatCastleDisplayName(name, locale)}
                                     </option>
                                 ))}
                             </select>
                         </div>
                         <div className={classes.searchBox}>
                             <label className={classes.controlLabel} htmlFor="games-filter-template">
-                                Template
+                                {t('matchLog.template')}
                             </label>
                             <div className={classes.combobox}>
                                 <input
                                     id="games-filter-template"
                                     type="text"
                                     className={classes.searchInput}
-                                    placeholder="Map template..."
+                                    placeholder={t('matchLog.templatePlaceholder')}
                                     value={filterTemplate}
                                     onChange={(e) => handleTemplateChange(e.target.value)}
                                     onFocus={() => updateTemplateSuggestions(filterTemplate)}
@@ -375,7 +396,7 @@ const Heroes3Games = () => {
                         </div>
                         <div className={classes.sortBox}>
                             <label className={classes.controlLabel} htmlFor="games-sort">
-                                Sort by
+                                {t('matchLog.sortBy')}
                             </label>
                             <select
                                 id="games-sort"
@@ -383,21 +404,13 @@ const Heroes3Games = () => {
                                 value={sortBy}
                                 onChange={(e) => setSortBy(e.target.value)}
                             >
-                                <option value="date-desc">Date (newest first)</option>
-                                <option value="date-asc">Date (oldest first)</option>
+                                <option value="date-desc">{t('matchLog.sortNewest')}</option>
+                                <option value="date-asc">{t('matchLog.sortOldest')}</option>
                             </select>
                         </div>
                     </div>
-                    {sortedGames.length === 0 && <p className={classes.noResults}>No matches match your filters.</p>}
+                    {sortedGames.length === 0 && <p className={classes.noResults}>{t('matchLog.noResults')}</p>}
                     <div className={classes.matchLogTable}>
-                        <div className={classes.matchLogHeader} aria-hidden="true">
-                            <span>Date</span>
-                            <span>Tournament</span>
-                            <span>Player 1</span>
-                            <span>Score</span>
-                            <span>Player 2</span>
-                            <span />
-                        </div>
                         <div className={classes.matchLogBody}>
                             {sortedGames.map((game) => (
                                 <MatchLogRow key={game.id} game={game} onSelect={setSelectedGame} />

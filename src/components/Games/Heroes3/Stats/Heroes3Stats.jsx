@@ -12,7 +12,25 @@ import {
     summarizeKonoplayCupTotals
 } from '../../../../utils/tournamentMetaStats';
 import { normalizeMatchLogGame } from '../../../../utils/matchLogDetails';
+import { useLocale } from '../../../../i18n/locale-context';
+import { formatCastleDisplayName } from '../../../../utils/castleDisplayName';
 import classes from './Heroes3Stats.module.css';
+
+const LINK_PLACEHOLDER = '\u2063';
+
+const insertLink = (text, linkEl) => {
+    const parts = text.split(LINK_PLACEHOLDER);
+    if (parts.length < 2) {
+        return text;
+    }
+    return (
+        <>
+            {parts[0]}
+            {linkEl}
+            {parts[1]}
+        </>
+    );
+};
 
 const getCastleImage = (name) => {
     const match = ALL_CASTLES.find((castle) => castle.name === name);
@@ -20,6 +38,7 @@ const getCastleImage = (name) => {
 };
 
 const Heroes3Stats = () => {
+    const { locale, t } = useLocale();
     const includeDemo = useIncludeDemoContent();
     const [castles, setCastles] = useState([]);
     const [inProgressCastles, setInProgressCastles] = useState(new Set());
@@ -128,7 +147,7 @@ const Heroes3Stats = () => {
                 setHotaFactions(factions);
             } catch (error) {
                 console.error('HotA Meta fetch failed:', error);
-                setHotaError('HotA Meta data is unavailable right now.');
+                setHotaError(true);
             } finally {
                 setHotaLoaded(true);
             }
@@ -179,13 +198,18 @@ const Heroes3Stats = () => {
                     <td className={classes.rankCol}>{index + 1}</td>
                     <td className={classes.castleCol}>
                         <div className={`${classes.castleCell} ${castleLoadClass}`}>
-                            {castleImage && <img src={castleImage} alt={castleName} className={classes.castleThumb} />}
-                            <span className={classes.castleName}>{castleName}</span>
-                            {hasInProgressGame && (
-                                <span
-                                    className={classes.liveDot}
-                                    title="Game in progress — total includes ongoing matches"
+                            {castleImage && (
+                                <img
+                                    src={castleImage}
+                                    alt={formatCastleDisplayName(castleName, locale)}
+                                    className={classes.castleThumb}
                                 />
+                            )}
+                            <span className={classes.castleName}>
+                                {formatCastleDisplayName(castleName, locale)}
+                            </span>
+                            {hasInProgressGame && (
+                                <span className={classes.liveDot} title={t('stats.liveGameTitle')} />
                             )}
                         </div>
                     </td>
@@ -195,11 +219,11 @@ const Heroes3Stats = () => {
                     <td className={classes.rateCol}>
                         <span className={classes.rateValue}>{winRate}%</span>
                         {showSmallSample && (
-                            <span
-                                className={classes.sampleNote}
-                                title="Win rate from few cup maps — treat as indicative, not proof of balance"
-                            >
-                                {castleTotal} map{castleTotal === 1 ? '' : 's'}
+                            <span className={classes.sampleNote} title={t('stats.sampleWinRateTitle')}>
+                                {t(
+                                    castleTotal === 1 ? 'stats.mapCount' : 'stats.mapCountPlural',
+                                    { count: castleTotal }
+                                )}
                             </span>
                         )}
                         <div className={classes.rateBar}>
@@ -213,55 +237,60 @@ const Heroes3Stats = () => {
             );
         });
 
+    const hotaMetaLink = (
+        <a
+            href="https://hotameta.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={classes.externalLink}
+        >
+            hotameta.com
+        </a>
+    );
+
     return (
         <div className={classes.page}>
-            <h1 className={classes.pageTitle}>Castle Statistics</h1>
+            <h1 className={classes.pageTitle}>{t('stats.title')}</h1>
             <p className={classes.pageSubtitle}>
-                Primary faction win rates from HotA ranked meta. Konoplay cup stats are shown separately below.{' '}
-                <Link to="/games/homm3">Back to games</Link>
+                {t('stats.subtitle')}{' '}
+                <Link to="/games/homm3">{t('stats.backToGames')}</Link>
             </p>
 
             <section className={classes.section}>
                 <div className={classes.sectionHeader}>
                     <div>
-                        <h2 className={classes.sectionTitle}>HotA ranked meta</h2>
+                        <h2 className={classes.sectionTitle}>{t('stats.hotaTitle')}</h2>
                         <p className={classes.sectionNote}>
-                            Primary source — global faction stats from{' '}
-                            <a
-                                href="https://hotameta.com/"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className={classes.externalLink}
-                            >
-                                hotameta.com
-                            </a>
-                            . Bulwark maps to Kronverk on konoplay.
+                            {insertLink(
+                                t('stats.hotaNote', { link: LINK_PLACEHOLDER }),
+                                hotaMetaLink
+                            )}
                         </p>
                     </div>
                 </div>
 
                 {!hotaLoaded ? (
-                    <p className={classes.loading}>Loading HotA Meta...</p>
+                    <p className={classes.loading}>{t('stats.loadingHota')}</p>
                 ) : hotaError ? (
-                    <p className={classes.hotaError}>{hotaError}</p>
+                    <p className={classes.hotaError}>{t('stats.hotaError')}</p>
                 ) : (
                     <>
                         {hotaSummary && (
                             <div className={classes.summaryGrid}>
                                 {hotaFactions.length > 0 && (
                                     <div className={classes.summaryCard}>
-                                        <span className={classes.summaryLabel}>Factions</span>
+                                        <span className={classes.summaryLabel}>{t('stats.factions')}</span>
                                         <span className={classes.summaryValue}>{hotaFactions.length}</span>
                                     </div>
                                 )}
                                 <div className={classes.summaryCard}>
-                                    <span className={classes.summaryLabel}>Ranked matches</span>
+                                    <span className={classes.summaryLabel}>{t('stats.rankedMatches')}</span>
                                     <span className={classes.summaryValue}>
                                         {hotaSummary.total_matches?.toLocaleString()}
                                     </span>
                                 </div>
                                 <div className={classes.summaryCard}>
-                                    <span className={classes.summaryLabel}>Unique players</span>
+                                    <span className={classes.summaryLabel}>{t('stats.uniquePlayers')}</span>
                                     <span className={classes.summaryValue}>
                                         {hotaSummary.total_players?.toLocaleString()}
                                     </span>
@@ -270,17 +299,17 @@ const Heroes3Stats = () => {
                         )}
 
                         {hotaFactions.length === 0 ? (
-                            <p className={classes.noData}>Faction breakdown unavailable from HotA Meta right now.</p>
+                            <p className={classes.noData}>{t('stats.factionsUnavailable')}</p>
                         ) : (
                             <div className={classes.tableWrapper}>
                                 <table className={classes.dataTable}>
                                     <thead>
                                         <tr>
-                                            <th className={classes.rankCol}>Rank</th>
-                                            <th>Faction</th>
-                                            <th className={classes.numCol}>Ranked games</th>
-                                            <th className={classes.numCol}>Pick rate</th>
-                                            <th>Win rate</th>
+                                            <th className={classes.rankCol}>{t('stats.rank')}</th>
+                                            <th>{t('stats.faction')}</th>
+                                            <th className={classes.numCol}>{t('stats.rankedGames')}</th>
+                                            <th className={classes.numCol}>{t('stats.pickRate')}</th>
+                                            <th>{t('stats.winRate')}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -292,6 +321,16 @@ const Heroes3Stats = () => {
                                             const displayName = mapping?.name || faction.faction_name;
                                             const hotaRate = faction.winrate?.toFixed(1) ?? '0.0';
                                             const castleImage = getCastleImage(konoplayName);
+                                            const label =
+                                                locale === 'ru'
+                                                    ? formatCastleDisplayName(konoplayName, locale)
+                                                    : displayName;
+                                            const aliasEn =
+                                                locale === 'ru' && konoplayName !== displayName
+                                                    ? displayName
+                                                    : konoplayName !== displayName
+                                                      ? konoplayName
+                                                      : null;
 
                                             return (
                                                 <tr
@@ -304,16 +343,16 @@ const Heroes3Stats = () => {
                                                             {castleImage && (
                                                                 <img
                                                                     src={castleImage}
-                                                                    alt={displayName}
+                                                                    alt={label}
                                                                     className={classes.castleThumb}
                                                                 />
                                                             )}
                                                             <span className={classes.castleName}>
-                                                                {displayName}
-                                                                {konoplayName !== displayName && (
+                                                                {label}
+                                                                {aliasEn && (
                                                                     <span className={classes.alias}>
                                                                         {' '}
-                                                                        ({konoplayName})
+                                                                        ({aliasEn})
                                                                     </span>
                                                                 )}
                                                             </span>
@@ -350,17 +389,17 @@ const Heroes3Stats = () => {
             </section>
 
             <section className={classes.section}>
-                <h2 className={classes.sectionTitle}>Konoplay cups</h2>
+                <h2 className={classes.sectionTitle}>{t('stats.konoplayTitle')}</h2>
                 <p className={classes.sectionNote}>
-                    Supplemental — win rates from tournaments and reported games on this site only. Each row is one
-                    castle; every finished map adds one win and one loss across two towns. Bulwark is merged into
-                    Kronverk.
+                    {t('stats.konoplayNote')}
                     {!totals.totalsConsistent && isLoaded && totals.castleAppearances > 0 && (
                         <>
                             {' '}
                             <span className={classes.sampleNote}>
-                                Cup totals look uneven ({totals.wins} wins vs {totals.losses} losses) — some maps may be
-                                missing or unreported.
+                                {t('stats.konoplayNoteUneven', {
+                                    wins: totals.wins,
+                                    losses: totals.losses
+                                })}
                             </span>
                         </>
                     )}
@@ -369,19 +408,19 @@ const Heroes3Stats = () => {
                 <div className={classes.toolbar}>
                     <div className={classes.summaryGrid}>
                         <div className={classes.summaryCard}>
-                            <span className={classes.summaryLabel}>Castles</span>
+                            <span className={classes.summaryLabel}>{t('stats.castles')}</span>
                             <span className={classes.summaryValue}>{castles.length}</span>
                         </div>
                         <div className={classes.summaryCard}>
-                            <span className={classes.summaryLabel}>Map games</span>
+                            <span className={classes.summaryLabel}>{t('stats.mapGames')}</span>
                             <span className={classes.summaryValue}>{totals.mapGames}</span>
                         </div>
                         <div className={classes.summaryCard}>
-                            <span className={classes.summaryLabel}>Wins</span>
+                            <span className={classes.summaryLabel}>{t('stats.wins')}</span>
                             <span className={classes.summaryValue}>{totals.wins}</span>
                         </div>
                         <div className={classes.summaryCard}>
-                            <span className={classes.summaryLabel}>Losses</span>
+                            <span className={classes.summaryLabel}>{t('stats.losses')}</span>
                             <span className={classes.summaryValue}>{totals.losses}</span>
                         </div>
                     </div>
@@ -389,32 +428,32 @@ const Heroes3Stats = () => {
                     <div className={classes.legend}>
                         <span className={classes.legendItem}>
                             <span className={`${classes.legendDot} ${classes.legendDotHigh}`} />
-                            Most played
+                            {t('stats.legendMost')}
                         </span>
                         <span className={classes.legendItem}>
                             <span className={`${classes.legendDot} ${classes.legendDotMedium}`} />
-                            Average
+                            {t('stats.legendAvg')}
                         </span>
                         <span className={classes.legendItem}>
                             <span className={`${classes.legendDot} ${classes.legendDotLow}`} />
-                            Least played
+                            {t('stats.legendLeast')}
                         </span>
                     </div>
                 </div>
 
                 {!isLoaded ? (
-                    <p className={classes.loading}>Loading castle statistics...</p>
+                    <p className={classes.loading}>{t('stats.loadingCastles')}</p>
                 ) : (
                     <div className={classes.tableWrapper}>
                         <table className={classes.dataTable}>
                             <thead>
                                 <tr>
-                                    <th className={classes.rankCol}>Rank</th>
-                                    <th>Castle</th>
-                                    <th className={classes.numCol}>Maps</th>
-                                    <th className={classes.numCol}>Wins</th>
-                                    <th className={classes.numCol}>Losses</th>
-                                    <th>Win rate</th>
+                                    <th className={classes.rankCol}>{t('stats.rank')}</th>
+                                    <th>{t('stats.castle')}</th>
+                                    <th className={classes.numCol}>{t('stats.maps')}</th>
+                                    <th className={classes.numCol}>{t('stats.wins')}</th>
+                                    <th className={classes.numCol}>{t('stats.losses')}</th>
+                                    <th>{t('stats.winRate')}</th>
                                 </tr>
                             </thead>
                             <tbody>{getRows()}</tbody>

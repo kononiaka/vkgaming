@@ -109,6 +109,15 @@ export const isDemoBracketMatch = ({ tournament, team1, team2 } = {}) => {
     return false;
 };
 
+const matchRecordParticipantNames = (game) => {
+    if (!game) {
+        return [];
+    }
+    return [game.opponent1, game.opponent2, game.team1, game.team2].filter(
+        (name) => typeof name === 'string' && name.trim()
+    );
+};
+
 export const isDemoMatchRecord = (game, tournamentsById = {}) => {
     if (!game) {
         return false;
@@ -123,7 +132,7 @@ export const isDemoMatchRecord = (game, tournamentsById = {}) => {
         return true;
     }
 
-    if (isDemoPlayerName(game.team1) || isDemoPlayerName(game.team2)) {
+    if (matchRecordParticipantNames(game).some((name) => isDemoPlayerName(name))) {
         return true;
     }
 

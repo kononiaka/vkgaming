@@ -5,6 +5,7 @@ import {
     hasDemoPlayerNameSuffix,
     isDemoBracketMatch,
     isDemoCup,
+    isDemoMatchRecord,
     isDemoTournament,
     isKnownDemoTournamentName,
     readStoredDemoViewMode,
@@ -59,6 +60,23 @@ describe('tournamentDemo', () => {
 
     test('isDemoBracketMatch catches demo player pair', () => {
         expect(isDemoBracketMatch({ tournament: { name: 'Open Cup' }, team1: 'A', team2: 'B (demo)' })).toBe(true);
+    });
+
+    test('isDemoMatchRecord uses match log opponent fields', () => {
+        expect(
+            isDemoMatchRecord({
+                tournamentName: 'VK-Gaming-3',
+                opponent1: 'Xedoss (demo)',
+                opponent2: 'Ramzes (demo)'
+            })
+        ).toBe(true);
+        expect(
+            isDemoMatchRecord({
+                tournamentName: 'Spring Cup',
+                opponent1: 'Alice',
+                opponent2: 'Bob'
+            })
+        ).toBe(false);
     });
 
     test('readStoredDemoViewMode defaults to live', () => {

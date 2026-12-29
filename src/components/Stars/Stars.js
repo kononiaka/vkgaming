@@ -39,7 +39,22 @@ const getStarImageFilename = (stars) => {
     }
 };
 
-const StarsComponent = ({ stars }) => (
-    <>{stars !== '-' && <img src={getStarImageFilename(stars)} alt={`Stars: ${stars}`} style={{ height: '30px' }} />}</>
-);
+const StarsComponent = ({ stars }) => {
+    if (stars === '-' || stars == null || stars === '') {
+        return null;
+    }
+
+    const numericStars = Number(stars);
+    if (!Number.isFinite(numericStars) || numericStars <= 0) {
+        return null;
+    }
+
+    const src = getStarImageFilename(numericStars);
+    if (!src) {
+        return null;
+    }
+
+    return <img src={src} alt={`${numericStars} star rating`} style={{ height: '30px' }} />;
+};
+
 export default StarsComponent;

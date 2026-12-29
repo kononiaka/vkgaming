@@ -1,0 +1,32 @@
+.cup {
+    display: inline-block;
+    vertical-align: middle;
+    flex-shrink: 0;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+}
+
+.medalCounts {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.55rem;
+}
+
+.medalCount {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    line-height: 1;
+}
+
+.medalCountValue {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.headerWinner {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}

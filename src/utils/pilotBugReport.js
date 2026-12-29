@@ -1,3 +1,5 @@
+import { PILOT_BUG_KNOWN_UI_NOTES } from './tournamentCardUi';
+
 export const PILOT_BUG_REPORT_COOLDOWN_MS = 45_000;
 export const PILOT_BUG_REPORT_STORAGE_KEY = 'konoplay.pilotBugReport.cooldownUntil';
 
@@ -141,7 +143,8 @@ export const formatPilotBugContextBlock = (context) => {
         context.matchId ? `Match: ${context.matchId}` : null,
         context.viewMode ? `View: ${context.viewMode}` : null,
         context.strictCastlePick != null ? `strictCastlePick: ${context.strictCastlePick}` : null,
-        context.timestamp ? `Client time: ${context.timestamp}` : null
+        context.timestamp ? `Client time: ${context.timestamp}` : null,
+        `Known UI: ${PILOT_BUG_KNOWN_UI_NOTES}`
     ].filter(Boolean);
 
     return lines.join('\n');

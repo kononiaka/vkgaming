@@ -22,7 +22,7 @@ const PartnersAndStreamers = () => {
                                 <img
                                     className={classes.logo}
                                     src={partner.logoUrl}
-                                    alt=""
+                                    alt={partner.name}
                                     loading="lazy"
                                     decoding="async"
                                 />

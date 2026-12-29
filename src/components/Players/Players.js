@@ -38,6 +38,7 @@ import { fetchSeasons } from '../../api/seasons';
 import { fetchSeasonCupStandings } from '../../api/seasonCupPoints';
 import { SEASON_FINALS_QUALIFY_COUNT } from '../../utils/seasonCupPoints';
 import { suggestSeasonId } from '../../utils/seasonData';
+import { SwosPodiumMedalCounts } from '../SwosPodiumCup/SwosPodiumCup';
 import {
     deriveBestWorstFaction,
     deriveBestWorstOpponent,
@@ -962,9 +963,7 @@ export const PlayerProfileContent = ({
                                         <div className={classes.statusItem}>
                                             <span className={classes.statusLabel}>Season medals</span>
                                             <span className={classes.statusValue}>
-                                                {seasonCupSummary.medals
-                                                    ? `🥇${seasonCupSummary.medals.gold ?? 0} 🥈${seasonCupSummary.medals.silver ?? 0} 🥉${seasonCupSummary.medals.bronze ?? 0}`
-                                                    : '—'}
+                                                <SwosPodiumMedalCounts medals={seasonCupSummary.medals} />
                                             </span>
                                         </div>
                                         {seasonCupSummary.qualifiesForFinals ? (
