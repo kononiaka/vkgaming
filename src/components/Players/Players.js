@@ -26,7 +26,8 @@ import GameMechanicsStats from './GameMechanicsStats';
 import HotaPlayerStats from './HotaPlayerStats';
 import MyUpcomingMatchesSection from '../MyUpcomingMatches/MyUpcomingMatchesSection';
 import PlayerTournamentsSection from '../Profile/PlayerTournamentsSection';
-import { fetchMyUpcomingMatches } from '../../utils/myUpcomingMatches';
+import { fetchMyMatchCollections, fetchMyUpcomingMatches } from '../../utils/myUpcomingMatches';
+import { useIncludeDemoContent } from '../../context/demo-view-mode-context';
 import { fetchPlayerTournaments } from '../../utils/playerTournaments';
 import { fetchTournamentCastleStatsForPlayer } from '../../utils/tournamentHeadToHead';
 import LobbyNicknameField from '../Profile/LobbyNicknameField';
@@ -101,6 +102,7 @@ export const PlayerProfileContent = ({
     children
 }) => {
     const { t } = useLocale();
+    const includeDemo = useIncludeDemoContent();
     const [player, setPlayer] = useState(null);
     const [leaderboardPlace, setLeaderboardPlace] = useState(null);
     const [streak, setStreak] = useState([]);
@@ -121,6 +123,9 @@ export const PlayerProfileContent = ({
     const [hotaData, setHotaData] = useState({ status: 'idle' });
     const [profileSiteStars, setProfileSiteStars] = useState(null);
     const [upcomingMatches, setUpcomingMatches] = useState([]);
+    const [finishedMatches, setFinishedMatches] = useState([]);
+    const [tournamentsById, setTournamentsById] = useState({});
+    const [matchesRefreshKey, setMatchesRefreshKey] = useState(0);
     const [attendedTournaments, setAttendedTournaments] = useState([]);
     const [hostEntitlements, setHostEntitlements] = useState(null);
     const [seasonCupSummary, setSeasonCupSummary] = useState(null);
@@ -227,28 +232,51 @@ export const PlayerProfileContent = ({
     useEffect(() => {
         if (!player?.enteredNickname) {
             setUpcomingMatches([]);
+            setFinishedMatches([]);
             return undefined;
         }
 
         let cancelled = false;
 
-        fetchMyUpcomingMatches(player.enteredNickname)
-            .then((matches) => {
+        const loadMatches = async () => {
+            try {
+                if (settingsSlot) {
+                    const [collections, tournamentsResponse] = await Promise.all([
+                        fetchMyMatchCollections(player.enteredNickname, FIREBASE_DATABASE_URL, { includeDemo }),
+                        fetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3.json`)
+                    ]);
+                    const tournamentsData =
+                        tournamentsResponse.ok ? await tournamentsResponse.json() : {};
+                    if (!cancelled) {
+                        setUpcomingMatches(collections.active);
+                        setFinishedMatches(collections.finished);
+                        setTournamentsById(tournamentsData || {});
+                    }
+                    return;
+                }
+
+                const matches = await fetchMyUpcomingMatches(player.enteredNickname, FIREBASE_DATABASE_URL, {
+                    includeDemo
+                });
                 if (!cancelled) {
                     setUpcomingMatches(matches);
+                    setFinishedMatches([]);
                 }
-            })
-            .catch((error) => {
+            } catch (error) {
                 console.error('Error fetching upcoming matches:', error);
                 if (!cancelled) {
                     setUpcomingMatches([]);
+                    setFinishedMatches([]);
                 }
-            });
+            }
+        };
+
+        loadMatches();
 
         return () => {
             cancelled = true;
         };
-    }, [player?.enteredNickname]);
+    }, [player?.enteredNickname, settingsSlot, includeDemo, matchesRefreshKey]);
 
     useEffect(() => {
         if (!player?.enteredNickname) {
@@ -1379,8 +1407,13 @@ export const PlayerProfileContent = ({
 
                     <MyUpcomingMatchesSection
                         matches={upcomingMatches}
-                        title={upcomingMatchesTitle}
+                        finishedMatches={settingsSlot ? finishedMatches : []}
+                        title={settingsSlot ? t('myMatches.section.profileTitle') : upcomingMatchesTitle}
                         className={classes.upcomingMatchesSection}
+                        variant={settingsSlot ? 'player' : 'compact'}
+                        enableTabs={Boolean(settingsSlot)}
+                        tournamentsById={tournamentsById}
+                        onRefresh={() => setMatchesRefreshKey((key) => key + 1)}
                     />
 
                     <PlayerTournamentsSection

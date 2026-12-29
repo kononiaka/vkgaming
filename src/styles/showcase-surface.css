@@ -4,7 +4,7 @@
  * Inner cards: use --showcase-inset-ring or --border-panel.
  */
 :root {
-    --showcase-surface-bg: rgba(7, 9, 6, 0.88);
+    --showcase-surface-bg: rgba(10, 12, 9, 0.62);
     --showcase-surface-blur: 14px;
     --showcase-surface-shadow:
         0 20px 48px rgba(0, 0, 0, 0.34),

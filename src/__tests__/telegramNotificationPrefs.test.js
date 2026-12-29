@@ -5,6 +5,7 @@ describe('telegramNotificationPrefs', () => {
         expect(mergeTelegramNotificationPrefs(null)).toEqual({
             enabled: true,
             matchSchedule: true,
+            matchScheduleProposed: true,
             matchReschedule: true,
             matchLive: true,
             matchResult: true,
@@ -21,6 +22,7 @@ describe('telegramNotificationPrefs', () => {
         ).toEqual({
             enabled: false,
             matchSchedule: true,
+            matchScheduleProposed: true,
             matchReschedule: true,
             matchLive: false,
             matchResult: true,

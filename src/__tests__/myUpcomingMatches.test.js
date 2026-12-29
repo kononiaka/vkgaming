@@ -66,7 +66,7 @@ describe('myUpcomingMatches', () => {
         expect(collectMyUpcomingMatches(tournamentsData, 'Alice')).toEqual([]);
     });
 
-    test('skips unscheduled fixtures that are not live', () => {
+    test('includes unscheduled active fixtures', () => {
         const tournamentsData = {
             cup1: {
                 name: 'Test Cup',
@@ -93,6 +93,8 @@ describe('myUpcomingMatches', () => {
             }
         };
 
-        expect(collectMyUpcomingMatches(tournamentsData, 'Alice')).toEqual([]);
+        const matches = collectMyUpcomingMatches(tournamentsData, 'Alice');
+        expect(matches).toHaveLength(1);
+        expect(matches[0].schedule.status).toBe('unscheduled');
     });
 });

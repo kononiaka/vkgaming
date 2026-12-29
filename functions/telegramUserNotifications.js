@@ -14,6 +14,7 @@ const DEDUPE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 const DEFAULT_PREFS = {
     enabled: true,
     matchSchedule: true,
+    matchScheduleProposed: true,
     matchReschedule: true,
     matchLive: true,
     matchResult: true,

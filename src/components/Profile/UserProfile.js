@@ -91,9 +91,8 @@ const UserProfile = () => {
                 subtitle={t('players.yourProfileSubtitle')}
                 loadingMessage={t('players.loadingProfile')}
                 avatarRefreshKey={avatarRefreshKey}
-                upcomingMatchesTitle="My upcoming matches"
-                attendedTournamentsTitle="My tournaments"
-                attendedTournamentsEmptyMessage="You have not joined any tournaments yet."
+                attendedTournamentsTitle={t('myMatches.tournaments.attendedTitle')}
+                attendedTournamentsEmptyMessage={t('myMatches.tournaments.attendedEmpty')}
                 profileActionsSlot={<HostPlansEntry variant="compact" />}
                 settingsSlot={
                     <>

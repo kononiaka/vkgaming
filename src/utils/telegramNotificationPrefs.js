@@ -3,6 +3,7 @@ export const TELEGRAM_BOT_USERNAME = 'konoplay_bot';
 export const DEFAULT_TELEGRAM_NOTIFICATION_PREFS = {
     enabled: true,
     matchSchedule: true,
+    matchScheduleProposed: true,
     matchReschedule: true,
     matchLive: true,
     matchResult: true,
@@ -10,6 +11,7 @@ export const DEFAULT_TELEGRAM_NOTIFICATION_PREFS = {
 };
 
 export const TELEGRAM_NOTIFICATION_PREF_OPTIONS = [
+    { key: 'matchScheduleProposed', label: 'Opponent proposed a match time' },
     { key: 'matchSchedule', label: 'Match time confirmed' },
     { key: 'matchReschedule', label: 'Match rescheduled' },
     { key: 'matchLive', label: 'Match goes live' },

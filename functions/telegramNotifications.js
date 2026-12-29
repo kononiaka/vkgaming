@@ -31,7 +31,8 @@ const {
     isAfterKyivTime,
     collectTodayScheduledMatches,
     buildDailyDigestMessage,
-    buildScheduleInstantMessage
+    buildScheduleInstantMessage,
+    buildScheduleProposalMessage
 } = require('./telegramDigest');
 
 const db = admin.database();
@@ -144,6 +145,58 @@ async function getPairSummary(tournamentId, stageIdx, pairIdx) {
         .ref(`tournaments/heroes3/${tournamentId}/bracket/playoffPairs/${stageIdx}/${pairIdx}`)
         .once('value');
     return snap.val() || {};
+}
+
+function parseMatchScheduleId(matchScheduleId) {
+    const parts = String(matchScheduleId || '').split('__');
+    if (parts.length !== 3) {
+        return null;
+    }
+    const stageIdx = Number(parts[1]);
+    const pairIdx = Number(parts[2]);
+    if (!Number.isFinite(stageIdx) || !Number.isFinite(pairIdx)) {
+        return null;
+    }
+    return { tournamentId: parts[0], stageIdx, pairIdx };
+}
+
+async function resolveUserNickname(uid) {
+    if (!uid) {
+        return null;
+    }
+    const snap = await db.ref(`users/${uid}/enteredNickname`).once('value');
+    return snap.val() || null;
+}
+
+async function notifyScheduleNegotiationRecipients({
+    participantUids,
+    actorUid,
+    eventType,
+    dedupeKey,
+    text,
+    pair,
+    options
+}) {
+    const uids = Object.keys(participantUids || {}).filter((uid) => uid && uid !== actorUid);
+    if (!uids.length) {
+        return { sent: 0 };
+    }
+
+    let sent = 0;
+    await Promise.all(
+        uids.map(async (uid) => {
+            const result = await notifyUserDirect({
+                uid,
+                eventType,
+                dedupeKey: `${dedupeKey}-${uid}`,
+                text,
+                pair,
+                options
+            });
+            sent += result.sent || 0;
+        })
+    );
+    return { sent };
 }
 
 async function sendOnce(dedupeKey, text, options = {}) {
@@ -429,6 +482,80 @@ exports.notifyTelegramMatchSchedule = functions.database
                 })
             }
         });
+        return null;
+    });
+
+exports.notifyTelegramMatchScheduleProposal = functions.database
+    .ref('/matchSchedules/{matchScheduleId}')
+    .onWrite(async (change, context) => {
+        if (!isTelegramConfigured()) {
+            return null;
+        }
+
+        const after = change.after.val();
+        if (!after || typeof after !== 'object') {
+            return null;
+        }
+
+        const before = change.before.val() || {};
+        const { matchScheduleId } = context.params;
+        const parsed = parseMatchScheduleId(matchScheduleId);
+        if (!parsed) {
+            return null;
+        }
+
+        const { tournamentId, stageIdx, pairIdx } = parsed;
+        const [tournament, pair] = await Promise.all([
+            getTournamentSummary(tournamentId),
+            getPairSummary(tournamentId, stageIdx, pairIdx)
+        ]);
+
+        if (!tournament.isPublic || tournament.isDemoCup) {
+            return null;
+        }
+
+        const { siteUrl } = getTelegramConfig();
+        const photoUrl = buildMatchCardPhotoUrl({
+            type: 'schedule',
+            tournamentId,
+            stageIdx,
+            pairIdx
+        });
+        const notifyOptions = { parseMode: 'HTML', photoUrl };
+
+        if (after.status === 'proposed' && after.proposedAt && after.proposedBy) {
+            const unchangedProposal =
+                before.status === 'proposed' &&
+                before.proposedAt === after.proposedAt &&
+                before.proposedBy === after.proposedBy;
+            if (unchangedProposal) {
+                return null;
+            }
+
+            const proposerNickname = await resolveUserNickname(after.proposedBy);
+            const text = buildScheduleProposalMessage({
+                tournamentName: tournament.name,
+                pair,
+                proposedAt: after.proposedAt,
+                proposerNickname,
+                tournamentId,
+                stageIdx,
+                pairIdx,
+                siteUrl
+            });
+            const dedupeKey = `proposal-${matchScheduleId}-${after.proposedAt}-${after.proposedBy}`;
+
+            await notifyScheduleNegotiationRecipients({
+                participantUids: after.participantUids,
+                actorUid: after.proposedBy,
+                eventType: 'matchScheduleProposed',
+                dedupeKey,
+                text,
+                pair,
+                options: notifyOptions
+            });
+        }
+
         return null;
     });
 

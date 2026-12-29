@@ -6,12 +6,12 @@
     gap: 1rem 1.25rem;
     margin-bottom: 1rem;
     padding: 0.95rem 1.1rem 1.05rem;
-    background: var(--showcase-surface-bg);
-    border: none;
+    background: rgba(10, 12, 9, 0.52);
+    border: var(--border-panel);
     border-radius: var(--radius-md);
-    box-shadow: var(--showcase-surface-shadow);
-    backdrop-filter: blur(var(--showcase-surface-blur));
-    -webkit-backdrop-filter: blur(var(--showcase-surface-blur));
+    box-shadow: var(--shadow-panel), var(--shadow-inset-wood);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
 }
 
 .copy {

@@ -1,6 +1,4 @@
 .starting {
-    position: relative;
-    isolation: isolate;
     width: calc(100% + 1.5rem);
     max-width: none;
     margin: 0 -0.75rem;
@@ -10,23 +8,6 @@
     border: none;
     border-radius: 0;
     box-shadow: none;
-}
-
-.starting::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    background:
-        radial-gradient(ellipse 90% 55% at 50% -5%, rgba(48, 58, 40, 0.42), transparent 62%),
-        radial-gradient(ellipse 70% 45% at 85% 40%, rgba(26, 22, 14, 0.35), transparent 55%),
-        radial-gradient(ellipse 65% 50% at 10% 55%, rgba(18, 16, 10, 0.4), transparent 50%);
-}
-
-.starting > * {
-    position: relative;
-    z-index: 1;
 }
 
 .homeLayout {
@@ -86,12 +67,12 @@
 .matchCenterSection {
     text-align: left;
     margin-bottom: 0.5rem;
-    padding: 1.15rem 1.25rem 1.25rem;
-    border-radius: var(--radius-md);
-    background: var(--showcase-surface-bg);
-    backdrop-filter: blur(var(--showcase-surface-blur));
-    -webkit-backdrop-filter: blur(var(--showcase-surface-blur));
-    box-shadow: var(--showcase-surface-shadow);
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
 }
 
 .matchCenterTitle {

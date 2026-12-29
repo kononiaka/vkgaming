@@ -4,9 +4,8 @@ require('./loadEnv');
  * Server config from process.env (functions/.env in deploy).
  * Replaces deprecated functions.config() / Runtime Config (shuts down March 2027).
  *
- * One-time migration from legacy config:
- *   firebase functions:config:export
- * (writes functions/.env — commit locally, never commit secrets to git)
+ * Legacy values: firebase functions:config:get → copy into functions/.env (never commit secrets).
+ * Optional Secret Manager backup: firebase functions:config:export --force
  */
 
 const env = (key, fallback = '') => {

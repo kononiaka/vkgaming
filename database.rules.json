@@ -221,6 +221,13 @@
                     ".write": "auth != null && (root.child('meta').child('admins').child(auth.uid).val() === true || (!data.exists() && newData.child('createdByUid').val() === auth.uid) || (data.exists() && data.child('createdByUid').val() === auth.uid))"
                 }
             }
+        },
+        "matchSchedules": {
+            ".read": true,
+            "$matchId": {
+                ".validate": "newData.hasChildren(['status', 'updatedAt']) && (newData.child('status').val() === 'unscheduled' || newData.child('status').val() === 'proposed' || newData.child('status').val() === 'confirmed')",
+                ".write": "auth != null && (root.child('meta').child('admins').child(auth.uid).val() === true || (!data.exists() && newData.child('participantUids').child(auth.uid).val() === true) || (data.exists() && data.child('participantUids').child(auth.uid).val() === true))"
+            }
         }
     }
 }

@@ -1,5 +1,5 @@
 import { FIREBASE_DATABASE_URL } from '../../config/firebase';
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { useIncludeDemoContent } from '../../context/demo-view-mode-context';
 import { isDemoBracketMatch, isDemoTournament } from '../../utils/tournamentDemo';
 import MatchCenterHomeIdle from './MatchCenterHomeIdle';
@@ -47,15 +47,22 @@ import { normalizeSocialUrl } from '../../utils/publicLinks';
 import HomeHeroCtas from './HomeHeroCtas';
 import PartnersAndStreamers from './PartnersAndStreamers';
 import { useLocale } from '../../i18n/locale-context';
+import AuthContext from '../../store/auth-context';
+import MyUpcomingMatchesSection from '../MyUpcomingMatches/MyUpcomingMatchesSection';
+import { fetchMyUpcomingMatches } from '../../utils/myUpcomingMatches';
 import classes from './StartingPageContent.module.css';
 
 const MATCH_CENTER_PREVIEW_LIMIT = 5;
 
 const StartingPageContent = () => {
     const { t } = useLocale();
+    const authCtx = useContext(AuthContext);
     const includeDemo = useIncludeDemoContent();
     const [liveGames, setLiveGames] = useState([]);
     const [upcomingMatches, setUpcomingMatches] = useState([]);
+    const [myUpcomingMatches, setMyUpcomingMatches] = useState([]);
+    const [myTournamentsById, setMyTournamentsById] = useState({});
+    const [myMatchesRefreshKey, setMyMatchesRefreshKey] = useState(0);
     const [nextRegistrationCup, setNextRegistrationCup] = useState(null);
     const [homeOpenCups, setHomeOpenCups] = useState([]);
     const [liveLogins, setLiveLogins] = useState(() => new Set());
@@ -393,6 +400,51 @@ const StartingPageContent = () => {
         };
     }, [liveGames, upcomingMatches]);
 
+    const signedInNickname = useMemo(() => {
+        const fromContext = String(authCtx.userNickName || '').trim();
+        if (fromContext) {
+            return fromContext;
+        }
+        if (typeof window === 'undefined') {
+            return '';
+        }
+        return String(localStorage.getItem('userName') || '').trim();
+    }, [authCtx.userNickName]);
+
+    useEffect(() => {
+        if (!signedInNickname) {
+            setMyUpcomingMatches([]);
+            setMyTournamentsById({});
+            return undefined;
+        }
+
+        let cancelled = false;
+
+        const loadMyMatches = async () => {
+            try {
+                const [matches, tournamentsResponse] = await Promise.all([
+                    fetchMyUpcomingMatches(signedInNickname, FIREBASE_DATABASE_URL, { includeDemo }),
+                    fetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3.json`)
+                ]);
+                const tournamentsData = tournamentsResponse.ok ? await tournamentsResponse.json() : {};
+                if (!cancelled) {
+                    setMyUpcomingMatches(matches);
+                    setMyTournamentsById(tournamentsData || {});
+                }
+            } catch (error) {
+                console.error('Error loading home upcoming matches:', error);
+                if (!cancelled) {
+                    setMyUpcomingMatches([]);
+                }
+            }
+        };
+
+        loadMyMatches();
+        return () => {
+            cancelled = true;
+        };
+    }, [signedInNickname, includeDemo, myMatchesRefreshKey]);
+
     const previewUpcoming = useMemo(() => upcomingMatches.slice(0, MATCH_CENTER_PREVIEW_LIMIT), [upcomingMatches]);
     const previewLive = useMemo(
         () => liveGames.slice(0, MATCH_CENTER_PREVIEW_LIMIT).map((match) => ({ ...match, variant: 'live' })),
@@ -476,6 +528,20 @@ const StartingPageContent = () => {
                         </div>
 
                         <div className={classes.matchCenterDeck}>
+                            {myUpcomingMatches.length > 0 ? (
+                                <div className={classes.matchFeedBlock}>
+                                    <MyUpcomingMatchesSection
+                                        matches={myUpcomingMatches.slice(0, 3)}
+                                        title={t('myMatches.section.homeTitle')}
+                                        embedded
+                                        titleClassName={classes.matchCenterLabel}
+                                        listClassName={classes.announcementList}
+                                        variant="player"
+                                        tournamentsById={myTournamentsById}
+                                        onRefresh={() => setMyMatchesRefreshKey((key) => key + 1)}
+                                    />
+                                </div>
+                            ) : null}
                             {previewLive.length > 0 ? (
                                 <div className={classes.matchFeedBlock}>
                                     <h3 className={classes.matchCenterLabel}>{t('home.matchCenter.liveNow')}</h3>

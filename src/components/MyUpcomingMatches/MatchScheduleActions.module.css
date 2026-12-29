@@ -1,0 +1,108 @@
+.wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid rgba(212, 168, 75, 0.2);
+}
+
+.row,
+.proposed,
+.confirmed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #1b1408;
+    background: linear-gradient(180deg, #ffd95a 0%, #f5c400 100%);
+}
+
+.badgeMuted {
+    color: var(--color-text-muted);
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid rgba(212, 168, 75, 0.18);
+}
+
+.time,
+.waiting,
+.countdown {
+    font-size: 0.9rem;
+    color: var(--color-text);
+}
+
+.countdown {
+    color: var(--color-gold-bright);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    width: 100%;
+}
+
+.btnPrimary,
+.btnGhost,
+.proposeBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--control-height-sm);
+    padding: 0.35rem 0.75rem;
+    border-radius: var(--radius-sm);
+    font-size: var(--control-font-size-sm);
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease;
+}
+
+.btnPrimary {
+    border: none;
+    color: #1b1408;
+    background: linear-gradient(180deg, #ffd95a 0%, #f5c400 100%);
+}
+
+.btnPrimary:disabled,
+.btnGhost:disabled,
+.proposeBtn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.btnGhost,
+.proposeBtn {
+    border: 1px solid rgba(212, 168, 75, 0.28);
+    color: var(--color-text);
+    background: rgba(0, 0, 0, 0.22);
+}
+
+.btnGhost:hover,
+.proposeBtn:hover {
+    background: rgba(223, 179, 79, 0.1);
+}
+
+.hiddenPicker {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.proposeBtn {
+    position: relative;
+}

@@ -1,4 +1,4 @@
-const { escapeHtml, formatSchedule, matchCenterLink } = require('./telegram');
+const { escapeHtml, formatSchedule, matchCenterLink, matchPairLink } = require('./telegram');
 
 const KYIV_TZ = 'Europe/Kyiv';
 
@@ -188,6 +188,32 @@ function buildScheduleInstantMessage(tournamentName, pair, scheduledAt, tourname
     return text;
 }
 
+function buildScheduleProposalMessage({
+    tournamentName,
+    pair,
+    proposedAt,
+    proposerNickname,
+    tournamentId,
+    stageIdx,
+    pairIdx,
+    siteUrl
+}) {
+    const team1 = escapeHtml(pair.team1 || 'TBD');
+    const team2 = escapeHtml(pair.team2 || 'TBD');
+    const when = escapeHtml(formatSchedule(proposedAt));
+    const time = escapeHtml(formatTimeKyiv(proposedAt));
+    const proposer = escapeHtml(proposerNickname || 'Opponent');
+    const matchLink = matchPairLink(siteUrl, tournamentId, stageIdx, pairIdx);
+
+    return (
+        `📅 <b>Предложено время матча</b>\n` +
+        `${escapeHtml(tournamentName)}\n\n` +
+        `${proposer} предлагает <b>${time}</b> (${when})\n` +
+        `${team1} vs ${team2}\n\n` +
+        `<a href="${matchLink}">Подтвердить на konoplay</a>`
+    );
+}
+
 module.exports = {
     KYIV_TZ,
     MORNING_DIGEST_HOUR,
@@ -198,5 +224,6 @@ module.exports = {
     collectTodayScheduledMatches,
     buildDailyDigestMessage,
     buildScheduleInstantMessage,
+    buildScheduleProposalMessage,
     formatTimeKyiv
 };
