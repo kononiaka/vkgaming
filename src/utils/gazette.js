@@ -1,4 +1,5 @@
 import { getTournamentEntryStars } from './playerStars';
+import { formatGazetteCastle, localizeGazetteIssueView } from './gazetteLocale';
 
 export const GAZETTE_ART_KEYS = ['crest', 'castle', 'gold', 'finals', 'registration'];
 export const BIG_DONATION_USD = 50;
@@ -285,7 +286,7 @@ export const rewriteGazetteScoreInText = (text, fromScoreline, toScoreline) => {
     return String(text).split(fromScoreline).join(toScoreline).split(fromHyphen).join(toHyphen);
 };
 
-const summarizeMatchDetails = (pair, winnerSide) => {
+const summarizeMatchDetails = (pair, winnerSide, locale = 'en') => {
     const games = Array.isArray(pair?.games) ? pair.games : [];
     const finished = games.filter((game) => isRealName(game.gameWinner || game.winner));
     const winnerName = winnerSide === 1 ? pair.team1 : pair.team2;
@@ -352,9 +353,11 @@ const summarizeMatchDetails = (pair, winnerSide) => {
         }
     }
     if (isRealName(winnerCastle) && isRealName(loserCastle)) {
+        const winnerLabel = formatGazetteCastle(winnerCastle, locale);
+        const loserLabel = formatGazetteCastle(loserCastle, locale);
         const winnerTag = winnerColor ? ` (${winnerColor})` : '';
         const loserTag = loserColor ? ` (${loserColor})` : '';
-        sentences.push(`${winnerCastle}${winnerTag} held the line against ${loserCastle}${loserTag}`);
+        sentences.push(`${winnerLabel}${winnerTag} held the line against ${loserLabel}${loserTag}`);
     }
     if (showGold && winnerGold !== '' && loserGold !== '') {
         sentences.push(`Gold on the books read ${winnerGold} to ${loserGold}`);
@@ -371,8 +374,8 @@ const summarizeMatchDetails = (pair, winnerSide) => {
 
     return {
         scoreline,
-        winnerCastle: isRealName(winnerCastle) ? winnerCastle : '',
-        loserCastle: isRealName(loserCastle) ? loserCastle : '',
+        winnerCastle: isRealName(winnerCastle) ? formatGazetteCastle(winnerCastle, locale) : '',
+        loserCastle: isRealName(loserCastle) ? formatGazetteCastle(loserCastle, locale) : '',
         winnerColor,
         loserColor,
         winnerGold,
@@ -383,7 +386,7 @@ const summarizeMatchDetails = (pair, winnerSide) => {
     };
 };
 
-const collectCupEvents = (tournament, cup) => {
+const collectCupEvents = (tournament, cup, locale = 'en') => {
     const events = [];
     const history =
         tournament?.prizePoolHistory && typeof tournament.prizePoolHistory === 'object'
@@ -436,7 +439,7 @@ const collectCupEvents = (tournament, cup) => {
             !lastGameAt &&
             !finishedAt &&
             scheduledAtMs > 0;
-        const match = summarizeMatchDetails(pair, winnerSide);
+        const match = summarizeMatchDetails(pair, winnerSide, locale);
 
         if (pair.bountyClaimed && isRealName(pair.bountyClaimedFrom)) {
             events.push({
@@ -585,17 +588,20 @@ export const selectGazetteFacts = (facts, eventId) => {
 export const unpublishedGazetteEvents = (facts, publishedEventId) =>
     sortGazetteEvents(facts?.events).filter((event) => event.eventId !== publishedEventId);
 
-export const describeGazetteEvent = (event) => {
+export const describeGazetteEvent = (event, locale = 'en') => {
     const cupName = event?.cup?.name || 'a cup';
+    const townPair =
+        event?.winnerCastle && event?.loserCastle
+            ? ` · ${formatGazetteCastle(event.winnerCastle, locale)} vs ${formatGazetteCastle(event.loserCastle, locale)}`
+            : '';
     if (event?.kind === 'donation') {
         return `Gift · ${event.donor} ${event.giftAmount} · ${cupName}`;
     }
     if (event?.kind === 'underdog') {
-        const towns = event.winnerCastle && event.loserCastle ? ` · ${event.winnerCastle} vs ${event.loserCastle}` : '';
-        return `Upset · ${event.underdog} over ${event.favorite}${towns} · ${cupName}`;
+        return `Upset · ${event.underdog} over ${event.favorite}${townPair} · ${cupName}`;
     }
     if (event?.kind === 'champion') {
-        const towns = event.winnerCastle && event.loserCastle ? ` · ${event.winnerCastle} vs ${event.loserCastle}` : '';
+        const towns = townPair;
         return event.underdog
             ? `Champion upset · ${event.underdog} over ${event.favorite}${towns} · ${cupName}`
             : `Champion · ${event.finalsWinner}${towns} · ${cupName}`;
@@ -606,8 +612,7 @@ export const describeGazetteEvent = (event) => {
         return team1 && team2 ? `Finals set · ${team1} vs ${team2} · ${cupName}` : `Finals set · ${cupName}`;
     }
     if (event?.kind === 'result') {
-        const towns = event.winnerCastle && event.loserCastle ? ` · ${event.winnerCastle} vs ${event.loserCastle}` : '';
-        return `Result · ${event.winnerName} over ${event.loserName}${towns} · ${cupName}`;
+        return `Result · ${event.winnerName} over ${event.loserName}${townPair} · ${cupName}`;
     }
     if (event?.kind === 'bounty') {
         return `Bounty · ${event.hunter} claims ${event.boss} · ${cupName}`;
@@ -615,7 +620,8 @@ export const describeGazetteEvent = (event) => {
     return cupName;
 };
 
-export const buildGazetteFacts = (tournamentsById) => {
+export const buildGazetteFacts = (tournamentsById, options = {}) => {
+    const locale = options.locale === 'ru' ? 'ru' : 'en';
     const publicTournaments = Object.entries(tournamentsById || {})
         .map(([id, tournament]) => ({ ...tournament, id: tournament?.id || id }))
         .filter(isPublicCup);
@@ -639,7 +645,9 @@ export const buildGazetteFacts = (tournamentsById) => {
 
     const cupById = new Map(cups.map((cup) => [String(cup.id), cup]));
     const events = sortGazetteEvents(
-        publicTournaments.flatMap((tournament) => collectCupEvents(tournament, cupById.get(String(tournament.id))))
+        publicTournaments.flatMap((tournament) =>
+            collectCupEvents(tournament, cupById.get(String(tournament.id)), locale)
+        )
     );
     const event = events[0] || null;
 
@@ -654,7 +662,7 @@ export const buildGazetteFacts = (tournamentsById) => {
     };
 };
 
-const tokenValues = (facts) => {
+const tokenValues = (facts, locale = 'en') => {
     const cup = facts?.cup;
     const event = facts?.event || {};
     return {
@@ -684,8 +692,8 @@ const tokenValues = (facts) => {
         donor: event.donor || '',
         giftAmount: event.giftAmount || '',
         scoreline: event.scoreline || '',
-        winnerCastle: event.winnerCastle || '',
-        loserCastle: event.loserCastle || '',
+        winnerCastle: formatGazetteCastle(event.winnerCastle, locale),
+        loserCastle: formatGazetteCastle(event.loserCastle, locale),
         winnerColor: event.winnerColor || '',
         loserColor: event.loserColor || '',
         winnerGold: event.winnerGold || '',
@@ -697,8 +705,8 @@ const tokenValues = (facts) => {
     };
 };
 
-export const fillGazetteText = (text, facts) => {
-    const values = tokenValues(facts);
+export const fillGazetteText = (text, facts, locale = 'en') => {
+    const values = tokenValues(facts, locale);
     return String(text || '').replace(/\{([a-zA-Z]+)\}/g, (match, key) =>
         Object.prototype.hasOwnProperty.call(values, key) ? values[key] : match
     );
@@ -858,16 +866,17 @@ export const isGazetteTickerCopy = (issue) => {
     return issue?.story === 'live' || /maps have been reported/i.test(body) || /\bis underway\b/i.test(headline);
 };
 
-export const previewGazetteIssue = (facts, eventId, now = new Date()) => {
+export const previewGazetteIssue = (facts, eventId, now = new Date(), locale = 'en') => {
     const selected = selectGazetteFacts(facts, eventId);
     const issue = composeGazetteIssue(selected, now);
     const eventDate = gazetteEventDateLabel(selected.event);
-    return {
+    const filled = {
         ...issue,
         dateLabel: eventDate || issue.dateLabel,
-        headline: fillGazetteText(issue.headline, selected),
-        body: fillGazetteText(issue.body, selected)
+        headline: fillGazetteText(issue.headline, selected, locale),
+        body: fillGazetteText(issue.body, selected, locale)
     };
+    return localizeGazetteIssueView(filled, locale);
 };
 
 export const frontPageGazetteIssue = (published, facts, now = new Date()) => {
@@ -899,7 +908,7 @@ export const preferMatchingGazetteDraft = (local, remote, eventId) => {
     return local;
 };
 
-export const resolveGazetteIssue = (stored, facts, now = new Date()) => {
+export const resolveGazetteIssue = (stored, facts, now = new Date(), locale = 'en') => {
     if (!stored) {
         return null;
     }
@@ -910,12 +919,17 @@ export const resolveGazetteIssue = (stored, facts, now = new Date()) => {
         : { ...facts, event: null, story: stored.story || 'idle', cup: facts?.cup || null };
     const rawScoreline = stored.scoreline || event?.scoreline || '';
     const scoreline = orientGazetteScoreline(rawScoreline);
-    const filledBody = event && hasGazetteTokens(stored.body) ? fillGazetteText(stored.body, selected) : stored.body;
+    const filledBody =
+        event && hasGazetteTokens(stored.body)
+            ? fillGazetteText(stored.body, selected, locale)
+            : stored.body;
 
-    return {
+    const resolved = {
         ...stored,
         headline:
-            event && hasGazetteTokens(stored.headline) ? fillGazetteText(stored.headline, selected) : stored.headline,
+            event && hasGazetteTokens(stored.headline)
+                ? fillGazetteText(stored.headline, selected, locale)
+                : stored.headline,
         body: rewriteGazetteScoreInText(filledBody, rawScoreline, scoreline),
         dateLabel: stored.dateLabel || formatGazetteDate(now),
         href: stored.href || event?.cup?.href || '/tournaments/homm3',
@@ -929,6 +943,7 @@ export const resolveGazetteIssue = (stored, facts, now = new Date()) => {
         loserStars: Number(stored.loserStars || event?.loserStars) || 0,
         scoreline
     };
+    return localizeGazetteIssueView(resolved, locale);
 };
 
 const issueTime = (issue) => {

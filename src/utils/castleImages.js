@@ -10,6 +10,7 @@ import confluxImg from '../image/castles/conflux.jpeg';
 import coveImg from '../image/castles/cove.jpeg';
 import factoryImg from '../image/castles/factory.jpeg';
 import kronverkImg from '../image/castles/kronverk.jpeg';
+import { resolveCastleImageKey } from './castleDisplayName';
 
 const CASTLE_IMAGE_MAP = {
     castle: castleImg,
@@ -27,10 +28,6 @@ const CASTLE_IMAGE_MAP = {
 };
 
 export const getCastleImage = (castleName) => {
-    const normalizedName = String(castleName || '')
-        .split('-')[0]
-        .trim()
-        .toLowerCase();
-
-    return CASTLE_IMAGE_MAP[normalizedName] || null;
+    const key = resolveCastleImageKey(castleName);
+    return (key && CASTLE_IMAGE_MAP[key]) || null;
 };

@@ -17,6 +17,12 @@
     justify-content: space-between;
     gap: 1rem;
     margin-bottom: 1.5rem;
+    padding: var(--space-card-inner) 1.35rem;
+    border: var(--border-gold-soft);
+    border-radius: var(--radius-md);
+    background: rgba(10, 12, 9, 0.55);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
 }
 
 .title {
@@ -94,8 +100,10 @@
     gap: 0.5rem;
     padding: 1.25rem;
     border-radius: var(--radius-md);
-    border: var(--border-subtle);
-    background: var(--color-bg-panel-alt);
+    border: 1px solid rgba(226, 193, 90, 0.24);
+    background: rgba(10, 12, 9, 0.68);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
 }
 
 .embedPlaceholderTitle {
@@ -158,8 +166,10 @@
 .featuredMapPanel {
     padding: 0.95rem 1rem;
     border-radius: var(--radius-md);
-    border: var(--border-subtle);
-    background: var(--color-bg-panel);
+    border: 1px solid rgba(226, 193, 90, 0.24);
+    background: rgba(10, 12, 9, 0.68);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
 }
 
 .featuredMapPanelTitle {
@@ -199,7 +209,7 @@
 .matchList {
     display: flex;
     flex-direction: column;
-    gap: 0.65rem;
+    gap: var(--gap-card-grid);
 }
 
 .matchRow {
@@ -209,8 +219,10 @@
     align-items: center;
     padding: 0.85rem 1rem;
     border-radius: var(--radius-md);
-    border: var(--border-subtle);
-    background: var(--color-bg-panel);
+    border: 1px solid rgba(226, 193, 90, 0.2);
+    background: rgba(10, 12, 9, 0.62);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
 }
 
 .matchRowLive {

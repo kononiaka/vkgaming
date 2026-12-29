@@ -43,3 +43,27 @@ export const formatCastleDisplayName = (castleName, locale = 'en') => {
 
     return CASTLE_RU_BY_ENGLISH[english] || english;
 };
+
+/** Canonical English slug for castle artwork lookup (handles RU labels and bilingual storage). */
+export const resolveCastleImageKey = (castleName) => {
+    const raw = String(castleName || '').trim();
+    if (!raw) {
+        return '';
+    }
+
+    const english = normalizeCastleName(raw) || raw.split('-')[0].trim();
+    const lowerEn = english.toLowerCase();
+    if (CASTLE_RU_BY_ENGLISH[english] || /^[a-z]/i.test(english)) {
+        return (normalizeCastleName(english) || english).toLowerCase();
+    }
+
+    const ruNeedle = raw.toLowerCase();
+    const fromRu = Object.entries(CASTLE_RU_BY_ENGLISH).find(
+        ([, ru]) => ru.toLowerCase() === ruNeedle || ru.toLowerCase() === lowerEn
+    );
+    if (fromRu) {
+        return fromRu[0].toLowerCase();
+    }
+
+    return lowerEn;
+};

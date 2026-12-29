@@ -924,7 +924,11 @@ export async function fetchBestAndWorstOpponentForPlayer(playerName) {
     return { best, worst };
 }
 
-export const snapshotLeaderboardRanks = async () => {
+export const snapshotLeaderboardRanks = async ({ siteAdminOnly = false, isSiteAdmin = false } = {}) => {
+    if (siteAdminOnly && !isSiteAdmin) {
+        return { success: false, error: 'Site admin required.' };
+    }
+
     try {
         // Fetch all users and sort by rating
         const response = await fetch(`${FIREBASE_DATABASE_URL}/users.json`);

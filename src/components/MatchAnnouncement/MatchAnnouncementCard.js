@@ -135,6 +135,7 @@ const MatchAnnouncementCard = ({
     matchCenterUrl = null,
     watchUrl = null,
     streamLive = false,
+    sessionActive = false,
     compact = false,
     playoffPairs = []
 }) => {
@@ -157,6 +158,7 @@ const MatchAnnouncementCard = ({
 
     const dateLabel = bannerLabel;
     const featuredBannerMeta = buildFeaturedBannerMeta({ tournamentType, stageLabel });
+    const onAir = Boolean(sessionActive || streamLive);
     const timeLabel = variant === 'live' ? `${score1} : ${score2}` : formatAnnounceTime(tournamentDate);
     const showPrediction = team1Prediction != null && team2Prediction != null;
     const showHotaPrediction = team1HotaPrediction != null && team2HotaPrediction != null;
@@ -193,7 +195,7 @@ const MatchAnnouncementCard = ({
         );
     };
 
-    const scoreClassName = `${classes.dateBadge} ${classes.timeBadge} ${variant === 'live' ? classes.timeBadgeLive : ''}`;
+    const scoreClassName = `${classes.dateBadge} ${classes.timeBadge} ${variant === 'live' && onAir ? classes.timeBadgeLive : ''}`;
 
     const predictionBlock =
         showPrediction || showHotaPrediction ? (
@@ -251,7 +253,11 @@ const MatchAnnouncementCard = ({
             <div className={classes.cardTopBar}>
                 <div className={classes.cardTopBarLeft}>
                     <HeadToHeadStatsButton team1={team1} team2={team2} onShow={showHeadToHeadStats} />
-                    {variant === 'live' && <div className={classes.liveBadge}>LIVE</div>}
+                    {onAir ? (
+                        <div className={`${classes.liveBadge} ${classes.liveBadgePulse}`} aria-live="polite">
+                            LIVE
+                        </div>
+                    ) : null}
                 </div>
                 {watchControl}
             </div>

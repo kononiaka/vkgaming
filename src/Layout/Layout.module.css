@@ -189,6 +189,11 @@
     box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
 }
 
+.pageShell {
+    position: relative;
+    flex: 1 0 auto;
+}
+
 .mainContent {
     width: 100%;
     padding: 0 0.75rem 0.5rem;

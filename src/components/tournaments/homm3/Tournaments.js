@@ -43,6 +43,7 @@ import {
 } from '../../../utils/tournamentListFilters';
 import { getEffectiveTournamentStatus } from '../../../utils/tournamentDisplayStatus';
 import { getTournamentListPrizeBadge } from '../../../utils/tournamentListPrizeBadge';
+import { buildTournamentListMetaParts } from '../../../utils/tournamentListCardMeta';
 import { isShowmatchTournament } from '../../../utils/tournamentFormats';
 import useDocumentMeta from '../../../hooks/useDocumentMeta';
 import { useLocale } from '../../../i18n/locale-context';
@@ -2952,44 +2953,59 @@ const TournamentList = () => {
                                             </label>
                                         </div>
                                     ) : null}
-                                    <p className={classes.cardMeta}>
-                                        <span>{dateLabel}</span>
-                                        <span className={classes.metaDot} aria-hidden="true">
-                                            ·
-                                        </span>
-                                        <span>
-                                            {confirmedRosterCount}/{maxTournamnetPlayers} confirmed
-                                            {pendingRosterCount > 0 ? ` · ${pendingRosterCount} waiting` : ''}
-                                        </span>
-                                        {prizeMeta ? (
-                                            <>
+                                    <p className={classes.cardMetaRibbon}>
+                                        {buildTournamentListMetaParts({
+                                            statusLabel: getStatusDisplayLabel(effectiveStatus),
+                                            tournament,
+                                            confirmedCount: confirmedRosterCount,
+                                            maxPlayers: maxTournamnetPlayers,
+                                            prizeLabel:
+                                                prizeMeta ||
+                                                (prizeBadge.showBadge ? prizeBadge.amountLabel : null),
+                                            t
+                                        }).map((part, index, all) => (
+                                            <span key={`${part}-${index}`} className={classes.cardMetaSegment}>
+                                                {index > 0 ? (
+                                                    <span className={classes.metaDot} aria-hidden="true">
+                                                        ·
+                                                    </span>
+                                                ) : null}
+                                                <span
+                                                    className={
+                                                        index === 0
+                                                            ? `${classes.statusBadge} ${classes.metaStatusInline} ${classes[getTournamentStatusClass(effectiveStatus)]}`
+                                                            : index === all.length - 1 && (prizeMeta || prizeBadge.showBadge)
+                                                              ? classes.metaPrize
+                                                              : undefined
+                                                    }
+                                                >
+                                                    {part}
+                                                </span>
+                                            </span>
+                                        ))}
+                                        {pendingRosterCount > 0 ? (
+                                            <span className={classes.cardMetaSegment}>
                                                 <span className={classes.metaDot} aria-hidden="true">
                                                     ·
                                                 </span>
-                                                <span className={classes.metaPrize}>{prizeMeta}</span>
-                                            </>
-                                        ) : null}
-                                    </p>
-                                    <div className={classes.statusRow}>
-                                        {prizeBadge.showBadge ? (
-                                            <span
-                                                className={`${classes.prizePoolBadge} ${prizeBadge.matcherinoLinked ? classes.prizePoolBadgeMatcherino : ''}`}
-                                            >
-                                                {prizeBadge.matcherinoLinked ? (
-                                                    <span className={classes.matcherinoMark}>Matcherino</span>
-                                                ) : null}
-                                                <span>{prizeBadge.amountLabel}</span>
+                                                <span>{pendingRosterCount} waiting</span>
                                             </span>
                                         ) : null}
-                                        <div
-                                            className={`${classes.statusBadge} ${classes[getTournamentStatusClass(effectiveStatus)]}`}
-                                        >
-                                            {getStatusDisplayLabel(effectiveStatus)}
-                                        </div>
                                         {tournament.status === 'Registration finished!' ? (
-                                            <span className={classes.fullLabel}>Seats full</span>
+                                            <span className={classes.cardMetaSegment}>
+                                                <span className={classes.metaDot} aria-hidden="true">
+                                                    ·
+                                                </span>
+                                                <span className={classes.fullLabel}>Seats full</span>
+                                            </span>
                                         ) : null}
-                                    </div>
+                                    </p>
+                                    {dateLabel ? (
+                                        <p className={classes.cardMetaDate}>
+                                            <span className={classes.srOnly}>Start: </span>
+                                            {dateLabel}
+                                        </p>
+                                    ) : null}
                                 </div>
                                 {renderTournamentComplexityAside(tournament)}
                             </header>

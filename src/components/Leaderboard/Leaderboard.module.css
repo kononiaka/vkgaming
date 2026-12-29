@@ -45,8 +45,10 @@
     margin: 0 0 1.25rem;
     padding: 0.85rem 1rem;
     border-radius: var(--radius-md);
-    border: 1px solid rgba(201, 162, 39, 0.25);
-    background: rgba(201, 162, 39, 0.06);
+    border: 1px solid rgba(201, 162, 39, 0.28);
+    background: rgba(10, 12, 9, 0.62);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
 }
 
 .starsLegendText {
@@ -99,8 +101,10 @@
     margin: 0 0 1rem;
     padding: 0.25rem;
     border-radius: 999px;
-    border: var(--border-subtle);
-    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid rgba(226, 193, 90, 0.22);
+    background: rgba(10, 12, 9, 0.55);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
 }
 
 .viewToggleBtn,
@@ -253,10 +257,12 @@
 }
 
 .searchResultCard {
-    border: var(--border-subtle);
+    border: 1px solid rgba(226, 193, 90, 0.24);
     border-radius: var(--radius-md);
     padding: 1rem;
-    background: var(--color-bg-deep);
+    background: rgba(10, 12, 9, 0.68);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     margin-bottom: 1.25rem;
 }
 
@@ -278,10 +284,13 @@
     font-size: 0.9rem;
     color: var(--color-text);
     text-align: left;
-    border: none;
-    border-radius: 0;
-    background: #070907;
+    border: 1px solid rgba(226, 193, 90, 0.22);
+    border-radius: var(--radius-md);
+    background: rgba(7, 9, 7, 0.52);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     overflow: hidden;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
 }
 
 .dataTable thead {
@@ -302,7 +311,7 @@
 .dataTable td {
     padding: 0.55rem 0.85rem;
     border-top: 1px solid rgba(255, 255, 255, 0.06);
-    background: #0b0e09;
+    background: rgba(11, 14, 9, 0.55);
     vertical-align: middle;
 }
 
@@ -311,11 +320,11 @@
 }
 
 .dataTable tbody tr:nth-child(even) td {
-    background: #0b0e09;
+    background: rgba(11, 14, 9, 0.42);
 }
 
 .dataTable tbody tr:hover td {
-    background: #141a12;
+    background: rgba(20, 26, 18, 0.75);
 }
 
 .playerLinkRow {

@@ -82,8 +82,9 @@ const Layout = (props) => {
                             <MainHeader />
                             <DonatorsBar />
                         </div>
-                        <main className={classes.mainContent}>{props.children}</main>
-                        <footer className={classes.siteFooter}>
+                        <div className={`scene-page ${classes.pageShell}`}>
+                            <main className={classes.mainContent}>{props.children}</main>
+                            <footer className={classes.siteFooter}>
                             <span className={classes.footerLine}>
                                 Konoplay does not process payments or hold prize funds — cups use external Matcherino
                                 bounties; optional creator tips use <Link to="/support">Support</Link> links (Buy Me a
@@ -107,7 +108,8 @@ const Layout = (props) => {
                                     Graf Studio
                                 </a>
                             </span>
-                        </footer>
+                            </footer>
+                        </div>
 
                         {showAddGame && <ModalAddGame onClose={handleModalClose} addGame />}
                         {showAddTournament && (

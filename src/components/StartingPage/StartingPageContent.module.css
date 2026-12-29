@@ -92,19 +92,31 @@
 .matchCenterSubtitle {
     margin: 0;
     font-size: 0.92rem;
-    color: var(--color-text-muted);
+    color: rgba(232, 226, 214, 0.9);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.matchCenterSection .sectionHeader {
+    margin-bottom: 1rem;
+    padding: var(--space-card-inner) 1.35rem;
+    border-bottom: none;
+    border: var(--border-gold-soft);
+    border-radius: var(--radius-md);
+    background: rgba(10, 12, 9, 0.55);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
 }
 
 .matchCenterDeck {
     margin-top: 1rem;
-    padding: 1.1rem 1.15rem 1.2rem;
-    background: var(--panel-wood-lit);
-    border: var(--border-panel-lit);
+    padding: 1.35rem 1.5rem 1.45rem;
+    background: rgba(10, 12, 9, 0.62);
+    border: var(--border-gold-soft);
     border-radius: var(--radius-md);
-    box-shadow:
-        var(--shadow-panel),
-        var(--shadow-inset-wood),
-        0 0 0 1px rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.32);
 }
 
 .matchCenterLabel {
@@ -131,8 +143,8 @@
 .matchFeedBlock {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
-    margin-bottom: 1.25rem;
+    gap: var(--gap-card-grid);
+    margin-bottom: 1.35rem;
 }
 
 .matchFeedBlock:last-child {
@@ -155,8 +167,8 @@
     text-decoration: none;
     white-space: nowrap;
     background: #12160f;
-    border: 1px solid rgba(226, 193, 90, 0.55);
-    border-radius: 2px;
+    border: 1px solid rgba(226, 193, 90, 0.45);
+    border-radius: var(--radius-md);
     box-shadow: none;
 }
 
@@ -175,7 +187,7 @@
 .upcomingList {
     display: flex;
     flex-direction: column;
-    gap: 0.85rem;
+    gap: var(--gap-card-grid);
     width: 100%;
 }
 

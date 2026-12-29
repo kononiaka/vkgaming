@@ -3,6 +3,7 @@ import {
     hasScheduledAt,
     isGameSessionActive,
     isPairLive,
+    isPairOnAir,
     isScheduledTimeReached
 } from '../utils/matchCenterData';
 
@@ -61,6 +62,16 @@ describe('matchCenterData live detection', () => {
                 },
                 now
             )
+        ).toBe(true);
+    });
+
+    test('isPairOnAir ignores schedule-only pairs', () => {
+        expect(isPairOnAir({ scheduledAt: '2026-06-13T11:00:00.000Z', games: [] })).toBe(false);
+        expect(
+            isPairOnAir({
+                scheduledAt: '2026-06-13T14:00:00.000Z',
+                games: [{ castle1: 'Castle', castle2: 'Rampart', castleWinner: '' }]
+            })
         ).toBe(true);
     });
 

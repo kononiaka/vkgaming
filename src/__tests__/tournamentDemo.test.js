@@ -5,6 +5,7 @@ import {
     hasDemoPlayerNameSuffix,
     isDemoBracketMatch,
     isDemoCup,
+    isDemoGazetteEvent,
     isDemoMatchRecord,
     isDemoTournament,
     isKnownDemoTournamentName,
@@ -77,6 +78,11 @@ describe('tournamentDemo', () => {
                 opponent2: 'Bob'
             })
         ).toBe(false);
+    });
+
+    test('isDemoGazetteEvent flags isDemoCup cups', () => {
+        expect(isDemoGazetteEvent({ cup: { id: 'x', name: 'Smoke Cup', isDemoCup: true } })).toBe(true);
+        expect(isDemoGazetteEvent({ cup: { id: 'x', name: 'Open Cup' } })).toBe(false);
     });
 
     test('readStoredDemoViewMode defaults to live', () => {

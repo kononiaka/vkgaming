@@ -293,6 +293,25 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
+.liveBadgePulse {
+    animation: liveBadgePulse 1.85s ease-in-out infinite;
+}
+
+@keyframes liveBadgePulse {
+    0%,
+    100% {
+        box-shadow:
+            0 4px 12px rgba(0, 0, 0, 0.35),
+            0 0 0 0 rgba(226, 59, 59, 0.55);
+    }
+
+    55% {
+        box-shadow:
+            0 4px 12px rgba(0, 0, 0, 0.35),
+            0 0 0 7px rgba(226, 59, 59, 0);
+    }
+}
+
 .portraitWrap {
     position: relative;
 

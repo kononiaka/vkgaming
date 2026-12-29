@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Oswald:wght@500;600&display=swap');
+@import './styles/scene-page.css';
 
 :root {
     /* Condensed titles (CoH board), mono labels (DOS menu), plain body */
@@ -40,8 +41,13 @@
     --donators-bar-active-height: 0px;
     --layout-top-offset: calc(var(--header-height) + var(--donators-bar-active-height));
     --site-chrome-height: var(--header-height);
-    --radius-sm: 2px;
-    --radius-md: 2px;
+  /* Showcase UI (cards, filters) — modals/forms use --radius-strict */
+    --radius-sm: 8px;
+    --radius-md: 10px;
+    --radius-strict: 2px;
+    --border-gold-soft: 1px solid rgba(212, 175, 55, 0.24);
+    --space-card-inner: 1.25rem;
+    --gap-card-grid: 1.25rem;
     --type-page-title-size: 2.6rem;
     --type-section-title-size: 1.55rem;
 

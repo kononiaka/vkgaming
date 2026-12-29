@@ -24,10 +24,12 @@
 }
 
 .modal {
+    --radius-md: var(--radius-strict);
+    --radius-sm: var(--radius-strict);
     position: relative;
     background: var(--color-bg-panel);
     border: var(--border-panel);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-strict);
     box-shadow: var(--shadow-panel);
     padding: 0.5rem 1.5rem 1.5rem;
     min-width: 700px;

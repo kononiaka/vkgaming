@@ -4,6 +4,20 @@ import LiveArenaPage from '../components/LiveArena/LiveArenaPage';
 import MatchAnnouncementCard from '../components/MatchAnnouncement/MatchAnnouncementCard';
 import { fetchMatchCenterMatches } from '../utils/matchCenterData';
 import { fetchTwitchLiveLogins } from '../api/twitchStreams';
+import { LocaleProvider } from '../i18n/locale-context';
+import { DemoViewModeProvider } from '../context/demo-view-mode-context';
+import AuthContext from '../store/auth-context';
+
+const renderWithAppProviders = (ui) =>
+    render(
+        <MemoryRouter>
+            <AuthContext.Provider value={{ isAdmin: false }}>
+                <LocaleProvider>
+                    <DemoViewModeProvider>{ui}</DemoViewModeProvider>
+                </LocaleProvider>
+            </AuthContext.Provider>
+        </MemoryRouter>
+    );
 
 jest.mock('../utils/matchCenterData');
 jest.mock('../api/twitchStreams');
@@ -41,6 +55,7 @@ const featuredLiveMatch = {
     mapTemplate: 'Jebus Cross',
     gameStatus: 'In Progress',
     variant: 'live',
+    sessionActive: true,
     team1Prediction: 48.6,
     team2Prediction: 51.4
 };
@@ -66,11 +81,7 @@ describe('LiveArenaPage polish', () => {
     });
 
     test('renders featured map context instead of placeholder copy when one live match is featured', async () => {
-        render(
-            <MemoryRouter>
-                <LiveArenaPage />
-            </MemoryRouter>
-        );
+        renderWithAppProviders(<LiveArenaPage />);
 
         await waitFor(() => {
             expect(screen.getByText('Featured series')).toBeInTheDocument();
@@ -83,11 +94,7 @@ describe('LiveArenaPage polish', () => {
     });
 
     test('Twitch empty state keeps guidance and adds match quick links', async () => {
-        render(
-            <MemoryRouter>
-                <LiveArenaPage />
-            </MemoryRouter>
-        );
+        renderWithAppProviders(<LiveArenaPage />);
 
         await waitFor(() => {
             expect(screen.getByText('No Twitch broadcast detected')).toBeInTheDocument();
@@ -99,11 +106,7 @@ describe('LiveArenaPage polish', () => {
     });
 
     test('upcoming fixtures empty state links to active tournaments', async () => {
-        render(
-            <MemoryRouter>
-                <LiveArenaPage />
-            </MemoryRouter>
-        );
+        renderWithAppProviders(<LiveArenaPage />);
 
         await waitFor(() => {
             expect(screen.getByText('No fixtures on the slate')).toBeInTheDocument();

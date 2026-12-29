@@ -30,24 +30,32 @@ import { hotaWinProbPairKey } from '../../utils/hotaWinProb';
 import { useHotaWinProbs } from '../../hooks/useHotaWinProbs';
 import {
     isGameSessionActive,
-    isPairLive,
+    isPairOnAir,
     hasScheduledAt,
     resolvePlayerTwitchLogin,
     resolvePlayerYoutubeUrl
 } from '../../utils/matchCenterData';
+import { fetchTwitchLiveLogins } from '../../api/twitchStreams';
+import { pickMatchStreamLogin } from '../../utils/twitchUtils';
+import { pickNextRegistrationCup } from '../../utils/matchCenterNextCup';
+import MatchCenterNextCupPromo from './MatchCenterNextCupPromo';
 import { getTournamentEntryStars } from '../../utils/playerStars';
 import { extractTwitchLogin } from '../../utils/twitchUtils';
 import { normalizeSocialUrl } from '../../utils/publicLinks';
 import HomeHeroCtas from './HomeHeroCtas';
 import PartnersAndStreamers from './PartnersAndStreamers';
+import { useLocale } from '../../i18n/locale-context';
 import classes from './StartingPageContent.module.css';
 
 const MATCH_CENTER_PREVIEW_LIMIT = 5;
 
 const StartingPageContent = () => {
+    const { t } = useLocale();
     const includeDemo = useIncludeDemoContent();
     const [liveGames, setLiveGames] = useState([]);
     const [upcomingMatches, setUpcomingMatches] = useState([]);
+    const [nextRegistrationCup, setNextRegistrationCup] = useState(null);
+    const [liveLogins, setLiveLogins] = useState(() => new Set());
     const parseNumericValue = (value) => {
         if (typeof value === 'string' && value.includes(',')) {
             return Number(value.split(',').at(-1).trim()) || 0;
@@ -185,7 +193,7 @@ const StartingPageContent = () => {
                                             }
                                         );
 
-                                        const pairIsLive = isPairLive(pair);
+                                        const pairOnAir = isPairOnAir(pair);
                                         const activeGame = (pair.games || []).find(isGameSessionActive) || null;
                                         const round = resolveLeagueRound(tournament, pair);
                                         const team1TwitchLogin = resolvePlayerTwitchLogin(pair.team1, {
@@ -206,7 +214,7 @@ const StartingPageContent = () => {
                                             tournamentPlayer: team2Player
                                         });
 
-                                        if (pairIsLive && !seriesDone && team1Ready && team2Ready) {
+                                        if (pairOnAir && !seriesDone && team1Ready && team2Ready) {
                                             const game = activeGame;
                                             liveGamesList.push({
                                                 tournamentId,
@@ -265,7 +273,9 @@ const StartingPageContent = () => {
                                                 restart2_112: game?.restart2_112 || 0,
                                                 restartsFinished: Boolean(game?.restartsFinished),
                                                 scheduledAt: pair.scheduledAt || null,
-                                                statusLabel: 'Live'
+                                                statusLabel: 'Live',
+                                                sessionActive: true,
+                                                variant: 'live'
                                             });
                                         }
 
@@ -273,7 +283,7 @@ const StartingPageContent = () => {
                                             !seriesDone &&
                                             team1Ready &&
                                             team2Ready &&
-                                            !pairIsLive &&
+                                            !pairOnAir &&
                                             hasScheduledAt(pair)
                                         ) {
                                             upcomingList.push({
@@ -329,6 +339,7 @@ const StartingPageContent = () => {
                     });
                     setLiveGames(liveGamesList);
                     setUpcomingMatches(upcomingList);
+                    setNextRegistrationCup(pickNextRegistrationCup(data, { includeDemo }));
                 }
             } catch (error) {
                 console.error('Error fetching tournaments:', error);
@@ -337,6 +348,46 @@ const StartingPageContent = () => {
 
         fetchActiveTournaments();
     }, [includeDemo]);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const loadStreams = async () => {
+            const logins = new Set();
+            [...liveGames, ...upcomingMatches].forEach((match) => {
+                [match.commentatorStreamLogin, match.streamLogin, match.team1TwitchLogin, match.team2TwitchLogin]
+                    .map((value) => extractTwitchLogin(value))
+                    .filter(Boolean)
+                    .forEach((login) => logins.add(login));
+            });
+
+            if (logins.size === 0) {
+                if (!cancelled) {
+                    setLiveLogins(new Set());
+                }
+                return;
+            }
+
+            try {
+                const liveSet = await fetchTwitchLiveLogins([...logins]);
+                if (!cancelled) {
+                    setLiveLogins(liveSet);
+                }
+            } catch {
+                if (!cancelled) {
+                    setLiveLogins(new Set());
+                }
+            }
+        };
+
+        loadStreams();
+        const interval = setInterval(loadStreams, 120000);
+
+        return () => {
+            cancelled = true;
+            clearInterval(interval);
+        };
+    }, [liveGames, upcomingMatches]);
 
     const previewUpcoming = useMemo(() => upcomingMatches.slice(0, MATCH_CENTER_PREVIEW_LIMIT), [upcomingMatches]);
     const previewLive = useMemo(
@@ -355,6 +406,9 @@ const StartingPageContent = () => {
 
     const renderAnnouncementCard = (match, key) => {
         const hota = hotaWinProbs[hotaWinProbPairKey(match.team1, match.team2)];
+        const streamLogin = pickMatchStreamLogin(match, liveLogins);
+        const streamLive = Boolean(streamLogin && liveLogins.has(streamLogin));
+        const sessionActive = Boolean(match.sessionActive);
 
         return (
             <MatchAnnouncementCard
@@ -390,6 +444,8 @@ const StartingPageContent = () => {
                 team1YoutubeUrl={match.team1YoutubeUrl}
                 team2YoutubeUrl={match.team2YoutubeUrl}
                 matchCenterUrl={getMatchCenterLink(match)}
+                streamLive={streamLive}
+                sessionActive={sessionActive}
             />
         );
     };
@@ -403,17 +459,15 @@ const StartingPageContent = () => {
                     <div className={`${classes.matchCenterSection} ${classes.homeSectionFirst}`}>
                         <div className={classes.sectionHeader}>
                             <div>
-                                <h2 className={classes.matchCenterTitle}>Match center</h2>
-                                <p className={classes.matchCenterSubtitle}>
-                                    Live tournament games and bracket fixtures
-                                </p>
+                                <h2 className={classes.matchCenterTitle}>{t('home.matchCenter.title')}</h2>
+                                <p className={classes.matchCenterSubtitle}>{t('home.matchCenter.subtitle')}</p>
                             </div>
                             <div className={classes.matchCenterLinks}>
                                 <Link to="/live" className={classes.viewAllLink}>
-                                    Open Live Arena
+                                    {t('home.matchCenter.openLiveArena')}
                                 </Link>
                                 <Link to="/tournaments/homm3?status=started" className={classes.viewAllLink}>
-                                    View all tournaments
+                                    {t('home.matchCenter.viewAllTournaments')}
                                 </Link>
                             </div>
                         </div>
@@ -421,7 +475,7 @@ const StartingPageContent = () => {
                         <div className={classes.matchCenterDeck}>
                             {previewLive.length > 0 ? (
                                 <div className={classes.matchFeedBlock}>
-                                    <h3 className={classes.matchCenterLabel}>Live now</h3>
+                                    <h3 className={classes.matchCenterLabel}>{t('home.matchCenter.liveNow')}</h3>
                                     <div className={classes.announcementList}>
                                         {previewLive.map((match, index) =>
                                             renderAnnouncementCard(
@@ -432,17 +486,21 @@ const StartingPageContent = () => {
                                     </div>
                                     {liveGames.length > MATCH_CENTER_PREVIEW_LIMIT && (
                                         <Link to="/live" className={classes.viewMoreLink}>
-                                            +{liveGames.length - MATCH_CENTER_PREVIEW_LIMIT} more live — Open Live Arena
+                                            {t('home.matchCenter.moreLive', {
+                                                count: liveGames.length - MATCH_CENTER_PREVIEW_LIMIT
+                                            })}
                                         </Link>
                                     )}
                                 </div>
+                            ) : nextRegistrationCup ? (
+                                <MatchCenterNextCupPromo cup={nextRegistrationCup} />
                             ) : (
                                 <LiveAudienceEmptyState variant="match-center" />
                             )}
 
                             {!matchCenterFullyEmpty ? (
                                 <div className={classes.matchFeedBlock}>
-                                    <h3 className={classes.matchCenterLabel}>Upcoming matches</h3>
+                                    <h3 className={classes.matchCenterLabel}>{t('home.matchCenter.upcoming')}</h3>
                                     {upcomingMatches.length > 0 ? (
                                         <>
                                             <div className={classes.announcementList}>
@@ -455,13 +513,14 @@ const StartingPageContent = () => {
                                             </div>
                                             {upcomingMatches.length > MATCH_CENTER_PREVIEW_LIMIT && (
                                                 <Link to="/live" className={classes.viewMoreLink}>
-                                                    +{upcomingMatches.length - MATCH_CENTER_PREVIEW_LIMIT} more upcoming
-                                                    — Open Live Arena
+                                                    {t('home.matchCenter.moreUpcoming', {
+                                                        count: upcomingMatches.length - MATCH_CENTER_PREVIEW_LIMIT
+                                                    })}
                                                 </Link>
                                             )}
                                         </>
                                     ) : (
-                                        <p className={classes.emptyUpcoming}>No upcoming pairs scheduled yet.</p>
+                                        <p className={classes.emptyUpcoming}>{t('home.matchCenter.emptyUpcoming')}</p>
                                     )}
                                 </div>
                             ) : null}

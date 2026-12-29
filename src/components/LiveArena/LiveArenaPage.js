@@ -247,6 +247,7 @@ const LiveArenaPage = () => {
                 castle2Image={getCastleImage(enriched.castle2)}
                 matchCenterUrl={matchCenterUrl}
                 streamLive={Boolean(streamLogin && liveLogins.has(streamLogin))}
+                sessionActive={Boolean(enriched.sessionActive)}
             />
         );
     };

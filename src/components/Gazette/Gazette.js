@@ -17,6 +17,7 @@ import konoplayCrest from '../../image/konoplay-crest.png';
 import { getAvatar, lookForUserId } from '../../api/api';
 import AuthContext from '../../store/auth-context';
 import { useIncludeDemoContent } from '../../context/demo-view-mode-context';
+import { useLocale } from '../../i18n/locale-context';
 import {
     filterGazetteFactsForLiveAudience,
     filterGazetteIssueForLiveAudience,
@@ -280,6 +281,7 @@ const GazetteArt = ({ issue, fallbackSrc }) => {
 const TOPIC_LIMIT = 8;
 
 const Gazette = ({ variant = 'home' }) => {
+    const { locale } = useLocale();
     const authCtx = useContext(AuthContext);
     const includeDemo = useIncludeDemoContent();
     const isAdmin = Boolean(authCtx.isAdmin);
@@ -303,7 +305,9 @@ const Gazette = ({ variant = 'home' }) => {
     const frontPage = !isPage ? frontPageGazetteIssue(published, facts) : null;
     const draftMatchesTopic = Boolean(draft && selectedEventId && draft.eventId === selectedEventId);
     const topicPreview =
-        isPage && isAdmin && selectedEventId && !viewingArchive ? previewGazetteIssue(facts, selectedEventId) : null;
+        isPage && isAdmin && selectedEventId && !viewingArchive
+            ? previewGazetteIssue(facts, selectedEventId, new Date(), locale)
+            : null;
     const stored = viewingArchive
         ? selectedArchive
         : isPage && isAdmin
@@ -311,7 +315,7 @@ const Gazette = ({ variant = 'home' }) => {
               ? draft
               : topicPreview || draft || publicIssue
           : frontPage || publicIssue;
-    const viewing = resolveGazetteIssue(stored, facts);
+    const viewing = resolveGazetteIssue(stored, facts, new Date(), locale);
     const topics = recentGazetteEvents(facts?.events).slice(0, TOPIC_LIMIT);
     const unpublished = unpublishedGazetteEvents(facts, published?.eventId);
     const newsCount = unpublished.length;
@@ -324,7 +328,10 @@ const Gazette = ({ variant = 'home' }) => {
         const load = async () => {
             setLoading(true);
             try {
-                const [current, nextFacts] = await Promise.all([fetchGazetteCurrent(), fetchGazetteFacts()]);
+                const [current, nextFacts] = await Promise.all([
+                    fetchGazetteCurrent(),
+                    fetchGazetteFacts({ locale })
+                ]);
                 const nextIssues = isPage ? await fetchGazetteIssues() : [];
                 let nextDraft = null;
                 if (isAdmin && isPage) {
@@ -348,7 +355,9 @@ const Gazette = ({ variant = 'home' }) => {
                         filteredFacts?.events?.[0]?.eventId ||
                         '';
                     setSelectedEventId(nextEventId);
-                    const preview = nextEventId ? previewGazetteIssue(filteredFacts, nextEventId) : null;
+                    const preview = nextEventId
+                        ? previewGazetteIssue(filteredFacts, nextEventId, new Date(), locale)
+                        : null;
                     const draftIsNewest = Boolean(usableDraft?.eventId && usableDraft.eventId === nextEventId);
                     const issue =
                         (draftIsNewest ? usableDraft : null) ||
@@ -378,7 +387,7 @@ const Gazette = ({ variant = 'home' }) => {
         return () => {
             cancelled = true;
         };
-    }, [includeDemo, isAdmin, isPage]);
+    }, [includeDemo, isAdmin, isPage, locale]);
 
     const applyIssue = (issue, asDraft) => {
         if (asDraft) {
@@ -402,7 +411,7 @@ const Gazette = ({ variant = 'home' }) => {
             navigate('/gazette');
         }
         setSelectedEventId(eventId);
-        const preview = previewGazetteIssue(facts, eventId);
+        const preview = previewGazetteIssue(facts, eventId, new Date(), locale);
         if (!preview || preview.story === 'idle') {
             return;
         }
@@ -420,14 +429,14 @@ const Gazette = ({ variant = 'home' }) => {
         if (issueId) {
             navigate('/gazette');
         }
-        const preview = previewGazetteIssue(facts, selectedEventId);
+        const preview = previewGazetteIssue(facts, selectedEventId, new Date(), locale);
         if (preview?.story && preview.story !== 'idle') {
             applyIssue(preview, true);
         }
         setBusy(true);
         setStatus('');
         try {
-            const issue = await generateGazetteDraft(selectedEventId);
+            const issue = await generateGazetteDraft(selectedEventId, { locale });
             const next = isGazetteTickerCopy(issue) ? preview : issue;
             applyIssue(next, true);
             if (next?.story === 'idle') {
@@ -721,7 +730,7 @@ const Gazette = ({ variant = 'home' }) => {
                                         <span className={classes.topicBody}>
                                             {dateLabel ? <span className={classes.topicDate}>{dateLabel}</span> : null}
                                             <span>
-                                                {describeGazetteEvent(event)}
+                                                {describeGazetteEvent(event, locale)}
                                                 {isPublishedTopic ? (
                                                     <span className={classes.topicMark}>On the stands</span>
                                                 ) : (

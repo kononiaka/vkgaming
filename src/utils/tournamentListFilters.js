@@ -231,7 +231,7 @@ const matchesSearchQuery = (tournament, searchQuery) => {
 
 export const matchesTournamentListFilters = (tournament, filters, matcherinoByUrl = {}, context = {}) => {
     const merged = { ...DEFAULT_TOURNAMENT_LIST_FILTERS, ...(filters || {}) };
-    const includeDemo = context.includeDemo !== false;
+    const includeDemo = context.includeDemo === true;
 
     if (!includeDemo && isDemoTournament(tournament, tournament?.id)) {
         return false;

@@ -121,13 +121,14 @@ export async function fetchGazetteCurrent() {
     return hasRealAuthToken() ? null : readLocalCurrent();
 }
 
-export async function fetchGazetteFacts() {
+export async function fetchGazetteFacts(options = {}) {
+    const locale = options.locale === 'ru' ? 'ru' : 'en';
     const response = await fetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3.json`);
     if (!response.ok) {
         throw new Error('Failed to load cups for Gazette');
     }
     const tournaments = await response.json();
-    return buildGazetteFacts(tournaments);
+    return buildGazetteFacts(tournaments, { locale });
 }
 
 export async function fetchGazetteIssues() {
@@ -145,21 +146,22 @@ export async function fetchGazetteDraft() {
     return response.json();
 }
 
-const composeLocalDraft = async (eventId) => {
+const composeLocalDraft = async (eventId, locale = 'en') => {
     const response = await fetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3.json`);
     if (!response.ok) {
         throw new Error('Failed to load cups for Gazette');
     }
     const tournaments = await response.json();
-    const facts = selectGazetteFacts(buildGazetteFacts(tournaments), eventId);
+    const facts = selectGazetteFacts(buildGazetteFacts(tournaments, { locale }), eventId);
     return {
         facts,
-        issue: sanitizeGazetteIssue(previewGazetteIssue(facts, eventId), facts)
+        issue: sanitizeGazetteIssue(previewGazetteIssue(facts, eventId, new Date(), locale), facts)
     };
 };
 
-export async function generateGazetteDraft(eventId) {
-    const localDraft = await composeLocalDraft(eventId);
+export async function generateGazetteDraft(eventId, options = {}) {
+    const locale = options.locale === 'ru' ? 'ru' : 'en';
+    const localDraft = await composeLocalDraft(eventId, locale);
     let issue = localDraft.issue;
 
     if (hasRealAuthToken()) {
@@ -170,7 +172,7 @@ export async function generateGazetteDraft(eventId) {
                     'Content-Type': 'application/json',
                     Authorization: `Bearer ${getAuthToken()}`
                 },
-                body: JSON.stringify({ data: { eventId: eventId || null } })
+                body: JSON.stringify({ data: { eventId: eventId || null, locale } })
             });
             const payload = await response.json().catch(() => ({}));
             if (response.ok) {
@@ -179,8 +181,8 @@ export async function generateGazetteDraft(eventId) {
                 issue = sanitizeGazetteIssue(
                     {
                         ...chosen,
-                        headline: fillGazetteText(chosen.headline, localDraft.facts),
-                        body: fillGazetteText(chosen.body, localDraft.facts)
+                        headline: fillGazetteText(chosen.headline, localDraft.facts, locale),
+                        body: fillGazetteText(chosen.body, localDraft.facts, locale)
                     },
                     localDraft.facts
                 );

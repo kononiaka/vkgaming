@@ -174,8 +174,13 @@ export const isDemoGazetteEvent = (event) => {
     if (!event) {
         return false;
     }
-    if (event.cup && isKnownDemoTournamentName(event.cup.name)) {
-        return true;
+    if (event.cup) {
+        if (isDemoCup(event.cup) || isDemoTournament(event.cup, event.cup.id)) {
+            return true;
+        }
+        if (isKnownDemoTournamentName(event.cup.name)) {
+            return true;
+        }
     }
     const names = [
         event.winnerName,

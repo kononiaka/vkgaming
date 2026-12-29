@@ -9,6 +9,40 @@ const BIG_DONATION_USD = 50;
 const UNDERDOG_STAR_GAP = 1;
 const UNDERDOG_RATING_GAP = 150;
 
+const CASTLE_RU_BY_ENGLISH = {
+    Castle: 'Замок',
+    Rampart: 'Оплот',
+    Tower: 'Башня',
+    Inferno: 'Инферно',
+    Necropolis: 'Некрополис',
+    Dungeon: 'Подземелье',
+    Stronghold: 'Цитадель',
+    Fortress: 'Болото',
+    Conflux: 'Сопряжение',
+    Cove: 'Пиратская бухта',
+    Factory: 'Фабрика',
+    Kronverk: 'Кронверк'
+};
+
+const formatGazetteCastle = (castleName, locale = 'en') => {
+    const raw = String(castleName || '').trim();
+    if (!raw) {
+        return '';
+    }
+    const english = raw.split('-')[0].trim();
+    if (locale !== 'ru') {
+        return english;
+    }
+    const dash = raw.indexOf('-');
+    if (dash > 0) {
+        const embeddedRu = raw.slice(dash + 1).trim();
+        if (embeddedRu) {
+            return embeddedRu;
+        }
+    }
+    return CASTLE_RU_BY_ENGLISH[english] || english;
+};
+
 const isRealName = (name) => {
     const value = String(name || '').trim();
     return Boolean(value) && !PLACEHOLDER_NAMES.has(value.toLowerCase());
@@ -209,7 +243,7 @@ const matchFlavorPhrase = (scoreline) => {
     return '';
 };
 
-const summarizeMatchDetails = (pair, winnerSide) => {
+const summarizeMatchDetails = (pair, winnerSide, locale = 'en') => {
     const games = Array.isArray(pair?.games) ? pair.games : [];
     const finished = games.filter((game) => isRealName(game.gameWinner || game.winner));
     const winnerName = winnerSide === 1 ? pair.team1 : pair.team2;
@@ -276,9 +310,11 @@ const summarizeMatchDetails = (pair, winnerSide) => {
         }
     }
     if (isRealName(winnerCastle) && isRealName(loserCastle)) {
+        const winnerLabel = formatGazetteCastle(winnerCastle, locale);
+        const loserLabel = formatGazetteCastle(loserCastle, locale);
         const winnerTag = winnerColor ? ` (${winnerColor})` : '';
         const loserTag = loserColor ? ` (${loserColor})` : '';
-        sentences.push(`${winnerCastle}${winnerTag} held the line against ${loserCastle}${loserTag}`);
+        sentences.push(`${winnerLabel}${winnerTag} held the line against ${loserLabel}${loserTag}`);
     }
     if (showGold && winnerGold !== '' && loserGold !== '') {
         sentences.push(`Gold on the books read ${winnerGold} to ${loserGold}`);
@@ -295,8 +331,8 @@ const summarizeMatchDetails = (pair, winnerSide) => {
 
     return {
         scoreline,
-        winnerCastle: isRealName(winnerCastle) ? winnerCastle : '',
-        loserCastle: isRealName(loserCastle) ? loserCastle : '',
+        winnerCastle: isRealName(winnerCastle) ? formatGazetteCastle(winnerCastle, locale) : '',
+        loserCastle: isRealName(loserCastle) ? formatGazetteCastle(loserCastle, locale) : '',
         winnerColor,
         loserColor,
         winnerGold,
@@ -307,7 +343,7 @@ const summarizeMatchDetails = (pair, winnerSide) => {
     };
 };
 
-const collectCupEvents = (tournament, cup) => {
+const collectCupEvents = (tournament, cup, locale = 'en') => {
     const events = [];
     const history =
         tournament?.prizePoolHistory && typeof tournament.prizePoolHistory === 'object'
@@ -352,7 +388,7 @@ const collectCupEvents = (tournament, cup) => {
             0
         );
         const at = lastGameAt || eventTime(pair.updatedAt || pair.scheduledAt);
-        const match = summarizeMatchDetails(pair, winnerSide);
+        const match = summarizeMatchDetails(pair, winnerSide, locale);
 
         if (pair.bountyClaimed && isRealName(pair.bountyClaimedFrom)) {
             events.push({
@@ -437,7 +473,8 @@ const selectGazetteFacts = (facts, eventId) => {
     };
 };
 
-const buildGazetteFacts = (tournamentsById) => {
+const buildGazetteFacts = (tournamentsById, options = {}) => {
+    const locale = options.locale === 'ru' ? 'ru' : 'en';
     const publicTournaments = Object.entries(tournamentsById || {})
         .map(([id, tournament]) => ({ ...tournament, id: tournament?.id || id }))
         .filter(isPublicCup);
@@ -461,7 +498,9 @@ const buildGazetteFacts = (tournamentsById) => {
 
     const cupById = new Map(cups.map((cup) => [String(cup.id), cup]));
     const events = sortGazetteEvents(
-        publicTournaments.flatMap((tournament) => collectCupEvents(tournament, cupById.get(String(tournament.id))))
+        publicTournaments.flatMap((tournament) =>
+            collectCupEvents(tournament, cupById.get(String(tournament.id)), locale)
+        )
     );
     const event = events[0] || null;
 
@@ -476,7 +515,7 @@ const buildGazetteFacts = (tournamentsById) => {
     };
 };
 
-const tokenValues = (facts) => {
+const tokenValues = (facts, locale = 'en') => {
     const cup = facts?.cup;
     const event = facts?.event || {};
     return {
@@ -504,8 +543,8 @@ const tokenValues = (facts) => {
         donor: event.donor || '',
         giftAmount: event.giftAmount || '',
         scoreline: event.scoreline || '',
-        winnerCastle: event.winnerCastle || '',
-        loserCastle: event.loserCastle || '',
+        winnerCastle: formatGazetteCastle(event.winnerCastle, locale),
+        loserCastle: formatGazetteCastle(event.loserCastle, locale),
         winnerColor: event.winnerColor || '',
         loserColor: event.loserColor || '',
         winnerGold: event.winnerGold || '',
@@ -517,8 +556,8 @@ const tokenValues = (facts) => {
     };
 };
 
-const fillGazetteText = (text, facts) => {
-    const values = tokenValues(facts);
+const fillGazetteText = (text, facts, locale = 'en') => {
+    const values = tokenValues(facts, locale);
     return String(text || '').replace(/\{([a-zA-Z]+)\}/g, (match, key) =>
         Object.prototype.hasOwnProperty.call(values, key) ? values[key] : match
     );
@@ -782,15 +821,19 @@ const requireAdmin = async (context) => {
 
 exports.generateGazette = functions.https.onCall(async (data, context) => {
     const uid = await requireAdmin(context);
+    const locale = data?.locale === 'ru' ? 'ru' : 'en';
     const tournamentsSnap = await db.ref('tournaments/heroes3').once('value');
-    const facts = selectGazetteFacts(buildGazetteFacts(tournamentsSnap.val() || {}), data?.eventId || null);
+    const facts = selectGazetteFacts(
+        buildGazetteFacts(tournamentsSnap.val() || {}, { locale }),
+        data?.eventId || null
+    );
     const template = composeGazetteIssue(facts);
     const fillIssue = (issue, source) =>
         sanitizeGazetteIssue(
             {
                 ...template,
-                headline: fillGazetteText(issue.headline, facts),
-                body: fillGazetteText(issue.body, facts),
+                headline: fillGazetteText(issue.headline, facts, locale),
+                body: fillGazetteText(issue.body, facts, locale),
                 artKey: issue.artKey,
                 source
             },

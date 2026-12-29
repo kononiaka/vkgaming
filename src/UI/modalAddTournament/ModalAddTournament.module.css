@@ -1,10 +1,12 @@
 .shell {
+    --radius-md: var(--radius-strict);
+    --radius-sm: var(--radius-strict);
     display: flex;
     flex-direction: column;
     max-height: calc(100vh - 2rem);
     background: var(--color-bg-panel);
     border: var(--border-panel);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-strict);
     box-shadow: var(--shadow-panel);
     overflow: hidden;
 }

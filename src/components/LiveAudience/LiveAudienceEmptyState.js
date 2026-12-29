@@ -1,53 +1,37 @@
 import { Link } from 'react-router-dom';
+import { useLocale } from '../../i18n/locale-context';
 import classes from './LiveAudienceEmptyState.module.css';
 
-const COPY = {
-    'gazette-home': {
-        kicker: 'Konoplay Gazette',
-        title: 'The presses are warming',
-        body: 'When the first public cup prints a headline, the morning edition lands here. Until then, bracket news stays in the cups list.',
-        action: { to: '/tournaments/homm3?status=registration', label: 'Browse open cups' }
-    },
-    'match-center': {
-        kicker: 'Match center',
-        title: 'No fixtures on the slate',
-        body: 'Live maps and upcoming pairs will appear here once the next cup kicks off. Register for an open tournament to join the bracket.',
-        action: { to: '/tournaments/homm3?status=registration', label: 'Find a cup to join' }
-    },
-    'live-arena': {
-        kicker: 'Live Arena',
-        title: 'Arena floor is quiet',
-        body: 'Streams and map calls return when a public cup goes live. Use tournaments to follow registration in the meantime.',
-        action: { to: '/tournaments/homm3?status=started', label: 'View tournaments' }
-    },
-    leaderboard: {
-        kicker: 'Rankings desk',
-        title: 'Leaderboard awaits its first season',
-        body: 'Ranked Konoplay and HotA results from real cups will populate this table. Demo brackets do not count toward public ratings.',
-        action: { to: '/tournaments/homm3', label: 'Tournament hub' }
-    },
-    'prize-pool': {
-        kicker: 'Prize desk',
-        title: 'No live prize pools',
-        body: 'When a public cup opens registration or links a Matcherino pool, live totals will appear here.',
-        action: { to: '/support', label: 'Support the project' }
-    }
+const VARIANT_KEY = {
+    'gazette-home': 'gazetteHome',
+    'match-center': 'matchCenter',
+    'live-arena': 'liveArena',
+    leaderboard: 'leaderboard',
+    'prize-pool': 'prizePool'
 };
 
 const LiveAudienceEmptyState = ({ variant = 'match-center', className = '' }) => {
-    const copy = COPY[variant] || COPY['match-center'];
+    const { t } = useLocale();
+    const keyRoot = VARIANT_KEY[variant] || VARIANT_KEY['match-center'];
+
+    const actionTo =
+        variant === 'live-arena'
+            ? '/tournaments/homm3?status=started'
+            : variant === 'prize-pool'
+              ? '/support'
+              : variant === 'leaderboard'
+                ? '/tournaments/homm3'
+                : '/tournaments/homm3?status=registration';
 
     return (
         <div className={`${classes.frame} ${className}`.trim()} role="status">
             <article className={classes.paper}>
-                <p className={classes.kicker}>{copy.kicker}</p>
-                <h3 className={classes.title}>{copy.title}</h3>
-                <p className={classes.body}>{copy.body}</p>
-                {copy.action ? (
-                    <Link to={copy.action.to} className={classes.action}>
-                        {copy.action.label} →
-                    </Link>
-                ) : null}
+                <p className={classes.kicker}>{t(`liveAudience.${keyRoot}.kicker`)}</p>
+                <h3 className={classes.title}>{t(`liveAudience.${keyRoot}.title`)}</h3>
+                <p className={classes.body}>{t(`liveAudience.${keyRoot}.body`)}</p>
+                <Link to={actionTo} className={classes.action}>
+                    {t(`liveAudience.${keyRoot}.action`)} →
+                </Link>
             </article>
         </div>
     );

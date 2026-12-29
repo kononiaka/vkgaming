@@ -7,7 +7,7 @@ import { normalizeSocialUrl } from './publicLinks';
 import { getActiveCommentatorLogins } from './tournamentCommentators';
 import { buildMatchStageLabel, resolveLeagueRound } from './matchFixtureLabels';
 import { pickMapTemplateFromGame } from './liveArenaPresentation';
-import { isDemoBracketMatch } from './tournamentDemo';
+import { isDemoBracketMatch, isDemoTournament } from './tournamentDemo';
 import { bracketSideClaimedBounty, resolveBracketSideBoss } from './tournamentBounty';
 import {
     formatDoublesRosterLine,
@@ -126,6 +126,9 @@ export const isScheduledTimeReached = (pair, nowMs = Date.now()) => {
 export const isPairLive = (pair, nowMs = Date.now()) =>
     (pair?.games || []).some(isGameSessionActive) || isScheduledTimeReached(pair, nowMs);
 
+/** Match Center / Live Arena “on air” — active map session only (not schedule alone). */
+export const isPairOnAir = (pair) => (pair?.games || []).some(isGameSessionActive);
+
 const enrichPair = (pair, context) => {
     const {
         tournamentId,
@@ -192,9 +195,9 @@ const enrichPair = (pair, context) => {
 
     let liveGame = null;
     const activeGame = (pair.games || []).find(isGameSessionActive) || null;
-    const pairIsLive = isPairLive(pair);
+    const pairOnAir = isPairOnAir(pair);
 
-    if (pairIsLive && !seriesDone && team1Ready && team2Ready) {
+    if (pairOnAir && !seriesDone && team1Ready && team2Ready) {
         const game = activeGame;
 
         liveGame = {
@@ -238,12 +241,13 @@ const enrichPair = (pair, context) => {
             team2Stars,
             scheduledAt: pair.scheduledAt || null,
             variant: 'live',
-            statusLabel: 'Live'
+            statusLabel: 'Live',
+            sessionActive: true
         };
     }
 
     const upcoming =
-        !seriesDone && team1Ready && team2Ready && !pairIsLive && hasScheduledAt(pair)
+        !seriesDone && team1Ready && team2Ready && !pairOnAir && hasScheduledAt(pair)
             ? {
                   tournamentId,
                   tournamentName: tournament.name,
@@ -279,7 +283,7 @@ const enrichPair = (pair, context) => {
     return { liveGame, upcoming };
 };
 
-export const fetchMatchCenterMatches = async ({ includeDemo = true } = {}) => {
+export const fetchMatchCenterMatches = async ({ includeDemo = false } = {}) => {
     const [tournamentsResponse, usersResponse] = await Promise.all([
         fetch(`${FIREBASE_DATABASE_URL}/tournaments/heroes3.json`),
         fetch(`${FIREBASE_DATABASE_URL}/users.json`)
@@ -305,7 +309,7 @@ export const fetchMatchCenterMatches = async ({ includeDemo = true } = {}) => {
         ) {
             return;
         }
-        if (!includeDemo && isDemoBracketMatch({ tournament })) {
+        if (!includeDemo && (isDemoTournament(tournament, tournamentId) || isDemoBracketMatch({ tournament }))) {
             return;
         }
 
@@ -351,7 +355,7 @@ export const fetchMatchCenterMatches = async ({ includeDemo = true } = {}) => {
     return { liveGames, upcomingMatches };
 };
 
-export const fetchMatchCenterMatch = async (tournamentId, stageIndex, pairIndex, { includeDemo = true } = {}) => {
+export const fetchMatchCenterMatch = async (tournamentId, stageIndex, pairIndex, { includeDemo = false } = {}) => {
     const stageIdx = Number(stageIndex) || 0;
     const pairIdx = Number(pairIndex) || 0;
 
@@ -369,6 +373,10 @@ export const fetchMatchCenterMatch = async (tournamentId, stageIndex, pairIndex,
     const tournament = tournamentsData?.[tournamentId];
 
     if (!tournament || !isPublicTournament(tournament) || !tournament.bracket?.playoffPairs) {
+        return null;
+    }
+
+    if (!includeDemo && isDemoTournament(tournament, tournamentId)) {
         return null;
     }
 

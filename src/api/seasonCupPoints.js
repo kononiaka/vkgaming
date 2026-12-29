@@ -5,7 +5,6 @@ import {
     buildTournamentSeasonPointsSnapshot,
     isTournamentFinishedStatus
 } from '../utils/seasonCupPoints';
-import { DEMO_VIEW_MODES, readStoredDemoViewMode } from '../utils/tournamentDemo';
 
 const tournamentSeasonPointsUrl = (tournamentId) =>
     `${FIREBASE_DATABASE_URL}/tournaments/heroes3/${encodeURIComponent(tournamentId)}/seasonPointsAwarded.json`;
@@ -46,7 +45,7 @@ export const rebuildSeasonCupStandings = async (seasonId, options = {}) => {
         return { skipped: true, reason: 'no-season' };
     }
 
-    const includeDemo = options.includeDemo === true || readStoredDemoViewMode() === DEMO_VIEW_MODES.DEMO;
+    const includeDemo = options.includeDemo === true;
 
     const tournaments = await listHeroes3Tournaments();
     const seasonTournaments = tournaments.filter(

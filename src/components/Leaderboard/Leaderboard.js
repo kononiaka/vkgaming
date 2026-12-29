@@ -1,4 +1,5 @@
 import { FIREBASE_DATABASE_URL } from '../../config/firebase';
+import { authFetch } from '../../api/authFetch';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
@@ -403,6 +404,9 @@ const Leaderboard = () => {
     );
 
     const syncSiteStarsToProfiles = async () => {
+        if (!authCtx.isAdmin) {
+            return;
+        }
         const registeredPlayers = [...hotaPlayers, ...registeredBottomPlayers].reduce((unique, player) => {
             if (!player.siteUserId || player.siteStars == null) {
                 return unique;
@@ -435,7 +439,7 @@ const Leaderboard = () => {
 
             for (const player of registeredPlayers) {
                 try {
-                    const userResponse = await fetch(`${FIREBASE_DATABASE_URL}/users/${player.siteUserId}.json`, {
+                    const userResponse = await authFetch(`${FIREBASE_DATABASE_URL}/users/${player.siteUserId}.json`, {
                         method: 'PATCH',
                         body: JSON.stringify({ stars: player.siteStars }),
                         headers: { 'Content-Type': 'application/json' }
@@ -460,6 +464,9 @@ const Leaderboard = () => {
     };
 
     const snapshotCurrentRanks = async () => {
+        if (!authCtx.isAdmin) {
+            return;
+        }
         const confirmSnapshot = window.confirm(
             'Snapshot current Konoplay site rankings?\n\nThis saves each registered player rank for cup comparisons. HotA ranked order is unchanged.'
         );
@@ -479,7 +486,7 @@ const Leaderboard = () => {
                 const currentRank = i + 1;
 
                 try {
-                    const userResponse = await fetch(`${FIREBASE_DATABASE_URL}/users/${player.id}.json`, {
+                    const userResponse = await authFetch(`${FIREBASE_DATABASE_URL}/users/${player.id}.json`, {
                         method: 'PATCH',
                         body: JSON.stringify({
                             previousRank: currentRank,
@@ -499,7 +506,7 @@ const Leaderboard = () => {
                 }
             }
 
-            await fetch(`${FIREBASE_DATABASE_URL}/meta/lastRankSnapshot.json`, {
+            await authFetch(`${FIREBASE_DATABASE_URL}/meta/lastRankSnapshot.json`, {
                 method: 'PUT',
                 body: JSON.stringify(timestamp),
                 headers: { 'Content-Type': 'application/json' }
