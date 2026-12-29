@@ -1,18 +1,20 @@
 .playerContainer {
     max-width: 1240px;
-    margin: 2rem auto;
-    padding: 2rem;
-    background: radial-gradient(circle at top right, rgba(179, 86, 24, 0.2), rgba(8, 20, 44, 0.96) 45%);
-    border: 1px solid rgba(214, 171, 114, 0.35);
-    box-shadow: 0 20px 40px rgba(4, 8, 20, 0.45);
-    border-radius: 16px;
-    color: #fff;
+    margin: 1.25rem auto;
+    padding: 1.35rem clamp(1rem, 3vw, 1.75rem) 2rem;
+    background: var(--showcase-surface-bg);
+    backdrop-filter: blur(var(--showcase-surface-blur));
+    -webkit-backdrop-filter: blur(var(--showcase-surface-blur));
+    border: none;
+    border-radius: var(--radius-md);
+    box-shadow: var(--showcase-surface-shadow);
+    color: var(--color-text);
 }
 
 .playerContainerOwner {
     background:
-        radial-gradient(ellipse 80% 50% at 100% 0%, rgba(201, 162, 74, 0.14), transparent 55%),
-        radial-gradient(circle at top right, rgba(179, 86, 24, 0.18), rgba(8, 20, 44, 0.97) 48%);
+        radial-gradient(ellipse 80% 50% at 100% 0%, rgba(201, 162, 74, 0.12), transparent 55%),
+        var(--showcase-surface-bg);
 }
 
 .headerRow {
@@ -765,9 +767,17 @@
 
 .loading {
     text-align: center;
-    color: #00ffff;
-    font-size: 1.5rem;
-    padding: 3rem;
+    color: var(--color-text-muted);
+    font-size: 0.95rem;
+    padding: 1.75rem 1rem;
+    margin: 0;
+}
+
+.profileSetupHint {
+    margin: 0 0 1.25rem;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+    line-height: 1.5;
 }
 
 /* Modern Castle Stats Grid Layout */

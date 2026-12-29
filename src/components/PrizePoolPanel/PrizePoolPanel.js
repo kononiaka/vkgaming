@@ -8,7 +8,14 @@ import classes from './PrizePoolPanel.module.css';
 import PrizePoolPanelItem from './PrizePoolPanelItem';
 import { useLocale } from '../../i18n/locale-context';
 
-const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = true, showNote = true }) => {
+const PrizePoolPanel = ({
+    compact = false,
+    layered = false,
+    emptyTone = 'parchment',
+    className = '',
+    showSupportButton = true,
+    showNote = true
+}) => {
     const { t } = useLocale();
     const includeDemo = useIncludeDemoContent();
     const [entries, setEntries] = useState([]);
@@ -46,7 +53,10 @@ const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = t
         };
     }, [includeDemo]);
 
-    const rootClass = [classes.panel, compact ? classes.compact : '', className].filter(Boolean).join(' ');
+    const rootClass = [classes.panel, compact ? classes.compact : '', layered ? classes.layered : '', className]
+        .filter(Boolean)
+        .join(' ');
+    const supportBtnClass = layered ? `${classes.supportBtn} ${classes.supportBtnSubtle}` : classes.supportBtn;
     const showAddTournamentButton = showSupportButton && !loading && entries.length === 0;
 
     return (
@@ -58,7 +68,7 @@ const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = t
                         {showAddTournamentButton && (
                             <button
                                 type="button"
-                                className={classes.supportBtn}
+                                className={supportBtnClass}
                                 onClick={openAddTournament}
                                 disabled={isAddTournamentDisabled}
                                 title={addTournamentHint}
@@ -66,7 +76,7 @@ const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = t
                                 {t('tournaments.page.add')}
                             </button>
                         )}
-                        <Link to="/support" className={classes.supportBtn}>
+                        <Link to="/support" className={supportBtnClass}>
                             {t('nav.support')}
                         </Link>
                     </div>
@@ -76,7 +86,7 @@ const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = t
             {loading ? (
                 <p className={classes.loading}>{t('prizePool.loading')}</p>
             ) : entries.length === 0 ? (
-                <LiveAudienceEmptyState variant="prize-pool" />
+                <LiveAudienceEmptyState variant="prize-pool" tone={emptyTone} />
             ) : (
                 <div className={classes.list}>
                     {entries.map((entry) => (

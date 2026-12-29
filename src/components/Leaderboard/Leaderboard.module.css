@@ -3,11 +3,13 @@
 .leaderboard {
     max-width: 1100px;
     margin: 0 auto;
-    padding: 1.75rem 1.5rem 2.5rem;
-    background: transparent;
+    padding: 1.25rem clamp(1rem, 3vw, 1.5rem) 2rem;
+    background: var(--showcase-surface-bg);
+    backdrop-filter: blur(var(--showcase-surface-blur));
+    -webkit-backdrop-filter: blur(var(--showcase-surface-blur));
     border: none;
-    border-radius: 0;
-    box-shadow: none;
+    border-radius: var(--radius-md);
+    box-shadow: var(--showcase-surface-shadow);
 }
 
 .pageTitle {
@@ -45,10 +47,9 @@
     margin: 0 0 1.25rem;
     padding: 0.85rem 1rem;
     border-radius: var(--radius-md);
-    border: 1px solid rgba(201, 162, 39, 0.28);
-    background: rgba(10, 12, 9, 0.62);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    border: none;
+    background: rgba(0, 0, 0, 0.22);
+    box-shadow: var(--showcase-inset-ring);
 }
 
 .starsLegendText {

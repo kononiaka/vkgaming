@@ -2,7 +2,7 @@ import { FIREBASE_DATABASE_URL } from '../../config/firebase';
 import { useEffect, useMemo, useState } from 'react';
 import { useIncludeDemoContent } from '../../context/demo-view-mode-context';
 import { isDemoBracketMatch, isDemoTournament } from '../../utils/tournamentDemo';
-import LiveAudienceEmptyState from '../LiveAudience/LiveAudienceEmptyState';
+import MatchCenterHomeIdle from './MatchCenterHomeIdle';
 import { Link } from 'react-router-dom';
 
 import castleImg from '../../image/castles/castle.jpeg';
@@ -17,8 +17,10 @@ import confluxImg from '../../image/castles/conflux.jpeg';
 import coveImg from '../../image/castles/cove.jpeg';
 import factoryImg from '../../image/castles/factory.jpeg';
 import kronverkImg from '../../image/castles/kronverk.jpeg';
-import Gazette from '../Gazette/Gazette';
 import MatchAnnouncementCard from '../MatchAnnouncement/MatchAnnouncementCard';
+import HomeOpenCups from './HomeOpenCups';
+import GazetteHomeDigest from './GazetteHomeDigest';
+import { pickHomeOpenCups } from '../../utils/homeOpenCups';
 import PrizePoolPanel from '../PrizePoolPanel/PrizePoolPanel';
 import { buildCountryLookup, lookupCountryCode } from '../../utils/country';
 import { isPublicTournament } from '../../utils/tournamentVisibility';
@@ -55,6 +57,7 @@ const StartingPageContent = () => {
     const [liveGames, setLiveGames] = useState([]);
     const [upcomingMatches, setUpcomingMatches] = useState([]);
     const [nextRegistrationCup, setNextRegistrationCup] = useState(null);
+    const [homeOpenCups, setHomeOpenCups] = useState([]);
     const [liveLogins, setLiveLogins] = useState(() => new Set());
     const parseNumericValue = (value) => {
         if (typeof value === 'string' && value.includes(',')) {
@@ -340,6 +343,7 @@ const StartingPageContent = () => {
                     setLiveGames(liveGamesList);
                     setUpcomingMatches(upcomingList);
                     setNextRegistrationCup(pickNextRegistrationCup(data, { includeDemo }));
+                    setHomeOpenCups(pickHomeOpenCups(data, { includeDemo }));
                 }
             } catch (error) {
                 console.error('Error fetching tournaments:', error);
@@ -455,7 +459,6 @@ const StartingPageContent = () => {
             <HomeHeroCtas />
             <div className={classes.homeLayout}>
                 <div className={classes.homeMain}>
-                    <Gazette />
                     <div className={`${classes.matchCenterSection} ${classes.homeSectionFirst}`}>
                         <div className={classes.sectionHeader}>
                             <div>
@@ -495,7 +498,7 @@ const StartingPageContent = () => {
                             ) : nextRegistrationCup ? (
                                 <MatchCenterNextCupPromo cup={nextRegistrationCup} />
                             ) : (
-                                <LiveAudienceEmptyState variant="match-center" />
+                                <MatchCenterHomeIdle />
                             )}
 
                             {!matchCenterFullyEmpty ? (
@@ -526,10 +529,12 @@ const StartingPageContent = () => {
                             ) : null}
                         </div>
                     </div>
+                    <HomeOpenCups cups={homeOpenCups} />
                 </div>
 
                 <aside className={classes.homeSidebar} aria-label="Tournament support and prize pools">
-                    <PrizePoolPanel compact />
+                    <PrizePoolPanel compact layered showNote={false} emptyTone="scene" />
+                    <GazetteHomeDigest />
                 </aside>
             </div>
             <PartnersAndStreamers />

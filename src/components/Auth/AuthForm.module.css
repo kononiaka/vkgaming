@@ -2,10 +2,12 @@
     margin: 4rem auto 3rem;
     width: 95%;
     max-width: 420px;
-    background: var(--color-bg-panel);
-    border: var(--border-panel);
+    background: var(--showcase-surface-bg);
+    backdrop-filter: blur(var(--showcase-surface-blur));
+    -webkit-backdrop-filter: blur(var(--showcase-surface-blur));
+    border: none;
     border-radius: var(--radius-md);
-    box-shadow: var(--shadow-panel);
+    box-shadow: var(--showcase-surface-shadow);
     padding: 2rem 1.75rem 1.5rem;
     text-align: center;
 }

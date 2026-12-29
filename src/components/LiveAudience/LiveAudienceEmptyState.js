@@ -10,7 +10,7 @@ const VARIANT_KEY = {
     'prize-pool': 'prizePool'
 };
 
-const LiveAudienceEmptyState = ({ variant = 'match-center', className = '' }) => {
+const LiveAudienceEmptyState = ({ variant = 'match-center', tone = 'parchment', className = '' }) => {
     const { t } = useLocale();
     const keyRoot = VARIANT_KEY[variant] || VARIANT_KEY['match-center'];
 
@@ -23,8 +23,10 @@ const LiveAudienceEmptyState = ({ variant = 'match-center', className = '' }) =>
                 ? '/tournaments/homm3'
                 : '/tournaments/homm3?status=registration';
 
+    const toneClass = tone === 'scene' ? classes.toneScene : classes.toneParchment;
+
     return (
-        <div className={`${classes.frame} ${className}`.trim()} role="status">
+        <div className={`${classes.frame} ${toneClass} ${className}`.trim()} role="status">
             <article className={classes.paper}>
                 <p className={classes.kicker}>{t(`liveAudience.${keyRoot}.kicker`)}</p>
                 <h3 className={classes.title}>{t(`liveAudience.${keyRoot}.title`)}</h3>

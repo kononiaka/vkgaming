@@ -88,6 +88,7 @@ export const ALL_CASTLES = [
 
 export const PlayerProfileContent = ({
     playerId,
+    playerIdReady = true,
     title = 'Player Details',
     subtitle = 'Public profile with social links, current standing, and season performance.',
     loadingMessage = 'Loading player details...',
@@ -123,6 +124,7 @@ export const PlayerProfileContent = ({
     const [attendedTournaments, setAttendedTournaments] = useState([]);
     const [hostEntitlements, setHostEntitlements] = useState(null);
     const [seasonCupSummary, setSeasonCupSummary] = useState(null);
+    const [playerFetchStatus, setPlayerFetchStatus] = useState('idle');
 
     const playerNickname = useMemo(
         () => String(player?.enteredNickname || player?.name || '').trim(),
@@ -282,11 +284,22 @@ export const PlayerProfileContent = ({
     const hotaOpponents = hotaProfile ? deriveBestWorstOpponent(hotaProfile) : { best: null, worst: null };
 
     useEffect(() => {
+        if (!playerIdReady) {
+            setPlayer(null);
+            setAvatarUrl(null);
+            setPlayerFetchStatus('idle');
+            return;
+        }
+
         if (!playerId) {
             setPlayer(null);
             setAvatarUrl(null);
+            setPlayerFetchStatus('done');
             return;
         }
+
+        let cancelled = false;
+        setPlayerFetchStatus('loading');
 
         const fetchPlayerDetails = async () => {
             try {
@@ -295,23 +308,37 @@ export const PlayerProfileContent = ({
                     throw new Error('Unable to fetch data from the server.');
                 }
                 const data = await response.json();
+                if (cancelled) {
+                    return;
+                }
                 setPlayer(data);
 
                 if (data && playerId) {
                     try {
                         const avatar = await getAvatar(playerId);
-                        setAvatarUrl(avatar);
+                        if (!cancelled) {
+                            setAvatarUrl(avatar);
+                        }
                     } catch (error) {
                         console.error('Error fetching avatar:', error);
                     }
                 }
+                setPlayerFetchStatus('done');
             } catch (error) {
                 console.error('Error fetching player details:', error);
+                if (!cancelled) {
+                    setPlayer(null);
+                    setPlayerFetchStatus('error');
+                }
             }
         };
 
         fetchPlayerDetails();
-    }, [playerId]);
+
+        return () => {
+            cancelled = true;
+        };
+    }, [playerId, playerIdReady]);
 
     // Poll for player data updates (e.g., prize updates from tournaments)
     useEffect(() => {
@@ -797,8 +824,45 @@ export const PlayerProfileContent = ({
 
     const publicLinks = buildPublicLinks(player);
 
+    const containerClass = `${classes.playerContainer}${settingsSlot ? ` ${classes.playerContainerOwner}` : ''}`;
+    const isLoadingProfile =
+        !playerIdReady || (Boolean(playerId) && playerFetchStatus === 'loading' && !player);
+
+    if (isLoadingProfile) {
+        return (
+            <div className={containerClass}>
+                <p className={classes.loading}>{loadingMessage}</p>
+            </div>
+        );
+    }
+
+    if (!player && settingsSlot) {
+        return (
+            <div className={containerClass}>
+                <div className={classes.headerRow}>
+                    <div>
+                        <h2 className={classes.header}>{title}</h2>
+                        <p className={classes.headerSubtitle}>{subtitle}</p>
+                    </div>
+                </div>
+                {profileActionsSlot}
+                <p className={classes.profileSetupHint}>{t('players.profileSetup')}</p>
+                {settingsSlot}
+                {children}
+            </div>
+        );
+    }
+
+    if (!player) {
+        return (
+            <div className={containerClass}>
+                <p className={classes.emptyNote}>{t('players.notFound')}</p>
+            </div>
+        );
+    }
+
     return (
-        <div className={`${classes.playerContainer}${settingsSlot ? ` ${classes.playerContainerOwner}` : ''}`}>
+        <div className={containerClass}>
             {player ? (
                 <>
                     <div className={classes.headerRow}>
@@ -1328,9 +1392,7 @@ export const PlayerProfileContent = ({
 
                     {children}
                 </>
-            ) : (
-                <p className={classes.loading}>{loadingMessage}</p>
-            )}
+            ) : null}
         </div>
     );
 };

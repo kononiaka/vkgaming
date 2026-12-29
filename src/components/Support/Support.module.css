@@ -2,11 +2,9 @@
     width: calc(100% + 1.5rem);
     max-width: none;
     margin: 0 -0.75rem;
-    padding: 1.75rem clamp(1rem, 4vw, 3rem) 2.5rem;
-    background: var(--color-bg-panel);
+    padding: 1.25rem clamp(1rem, 4vw, 3rem) 2rem;
+    background: transparent;
     border: none;
-    border-top: var(--border-panel);
-    border-bottom: var(--border-panel);
     border-radius: 0;
     box-shadow: none;
     color: var(--color-text);
@@ -21,6 +19,13 @@
 
 .mainColumn {
     min-width: 0;
+    padding: 1.15rem 1.25rem 1.35rem;
+    background: var(--showcase-surface-bg);
+    backdrop-filter: blur(var(--showcase-surface-blur));
+    -webkit-backdrop-filter: blur(var(--showcase-surface-blur));
+    border: none;
+    border-radius: var(--radius-md);
+    box-shadow: var(--showcase-surface-shadow);
 }
 
 .mainColumn .pageHeader {
@@ -45,10 +50,10 @@
 
 .sidebarPanel {
     padding: 1rem 1.1rem;
-    background: var(--color-bg-deep);
-    border: var(--border-subtle);
-    border-left: 2px solid var(--color-gold-dim);
+    background: rgba(0, 0, 0, 0.22);
+    border: none;
     border-radius: var(--radius-md);
+    box-shadow: var(--showcase-inset-ring);
 }
 
 .prizePoolSection {
@@ -85,9 +90,10 @@
 }
 
 .infoPanel {
-    background: var(--color-bg-panel-alt);
-    border: var(--border-subtle);
+    background: rgba(0, 0, 0, 0.22);
+    border: none;
     border-radius: var(--radius-md);
+    box-shadow: var(--showcase-inset-ring);
     padding: 1rem 1.25rem;
     margin-bottom: 1.5rem;
 }

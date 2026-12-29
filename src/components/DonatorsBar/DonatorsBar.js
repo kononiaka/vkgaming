@@ -64,11 +64,6 @@ const DonatorsBar = () => {
         fetchDonators();
     }, [includeDemo]);
 
-    useEffect(() => {
-        document.documentElement.classList.add('has-supporters-bar');
-        return () => document.documentElement.classList.remove('has-supporters-bar');
-    }, []);
-
     const getRankLabel = (index) => {
         if (index === 0) {
             return '#1';
@@ -85,6 +80,18 @@ const DonatorsBar = () => {
     const hasDonators = donators.length > 0;
     const duplicatedDonators = hasDonators ? [...donators, ...donators] : [];
 
+    useEffect(() => {
+        if (!hasDonators) {
+            return undefined;
+        }
+        document.documentElement.classList.add('has-supporters-bar');
+        return () => document.documentElement.classList.remove('has-supporters-bar');
+    }, [hasDonators]);
+
+    if (!hasDonators) {
+        return null;
+    }
+
     return (
         <div className={classes.donatorsBar}>
             <span className={classes.donatorsLabel}>
@@ -92,30 +99,20 @@ const DonatorsBar = () => {
                 <span className={classes.donatorsLabelShort}>Tips</span>
             </span>
             <div className={classes.donatorsScroll}>
-                {hasDonators ? (
-                    <div className={classes.donatorsTrack}>
-                        {duplicatedDonators.map((donator, index) => {
-                            const rank = getRankLabel(index % donators.length);
-                            return (
-                                <div key={`${donator.name}-${index}`} className={classes.donatorItem}>
-                                    {rank ? <span className={classes.donatorRank}>{rank}</span> : null}
-                                    <span className={classes.donatorName}>{donator.name}</span>
-                                    <span className={classes.donatorAmount}>
-                                        <strong>${Math.round(donator.amount).toLocaleString()}</strong>
-                                    </span>
-                                </div>
-                            );
-                        })}
-                    </div>
-                ) : (
-                    <div className={classes.donatorsTrack} role="status">
-                        {Array.from({ length: 8 }, (_, index) => (
-                            <div key={`empty-${index}`} className={classes.emptyMessage}>
-                                No legends yet — tip the creator on Support (not tournament prize pools).
+                <div className={classes.donatorsTrack}>
+                    {duplicatedDonators.map((donator, index) => {
+                        const rank = getRankLabel(index % donators.length);
+                        return (
+                            <div key={`${donator.name}-${index}`} className={classes.donatorItem}>
+                                {rank ? <span className={classes.donatorRank}>{rank}</span> : null}
+                                <span className={classes.donatorName}>{donator.name}</span>
+                                <span className={classes.donatorAmount}>
+                                    <strong>${Math.round(donator.amount).toLocaleString()}</strong>
+                                </span>
                             </div>
-                        ))}
-                    </div>
-                )}
+                        );
+                    })}
+                </div>
             </div>
         </div>
     );

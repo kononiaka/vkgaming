@@ -3,13 +3,15 @@
     flex-wrap: wrap;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 1.25rem 1.5rem;
-    margin-bottom: 1.35rem;
-    padding: 1.15rem 1.2rem 1.25rem;
-    background: linear-gradient(135deg, rgba(36, 30, 24, 0.92) 0%, rgba(14, 12, 10, 0.96) 100%);
-    border: 1px solid rgba(212, 168, 75, 0.22);
+    gap: 1rem 1.25rem;
+    margin-bottom: 1rem;
+    padding: 0.95rem 1.1rem 1.05rem;
+    background: var(--showcase-surface-bg);
+    border: none;
     border-radius: var(--radius-md);
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+    box-shadow: var(--showcase-surface-shadow);
+    backdrop-filter: blur(var(--showcase-surface-blur));
+    -webkit-backdrop-filter: blur(var(--showcase-surface-blur));
 }
 
 .copy {
@@ -18,13 +20,33 @@
     max-width: 40rem;
 }
 
-.kicker {
-    margin: 0 0 0.35rem;
-    font-size: 0.72rem;
+.side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.55rem;
+    flex: 0 0 auto;
+}
+
+.seasonBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.28rem 0.55rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(212, 168, 75, 0.4);
+    background: rgba(201, 162, 39, 0.1);
+    font-size: 0.68rem;
     font-weight: 600;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--color-gold-dim);
+    color: var(--color-gold);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.seasonBadge:hover {
+    border-color: var(--color-gold-bright);
+    color: var(--color-gold-bright);
 }
 
 .title {
@@ -47,8 +69,8 @@
 .actions {
     display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 0.55rem;
-    flex: 0 0 auto;
 }
 
 .primaryBtn,

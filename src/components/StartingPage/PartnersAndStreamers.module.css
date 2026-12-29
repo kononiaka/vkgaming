@@ -1,77 +1,87 @@
 .wrap {
-    margin-top: 1.75rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid rgba(226, 193, 90, 0.28);
+    margin-top: 1.5rem;
+    padding: 1rem 1.1rem 1.05rem;
+    border-radius: var(--radius-md);
+    background: var(--showcase-surface-bg);
+    backdrop-filter: blur(var(--showcase-surface-blur));
+    -webkit-backdrop-filter: blur(var(--showcase-surface-blur));
+    box-shadow: var(--showcase-surface-shadow);
 }
 
-.title {
-    margin: 0 0 0.85rem;
+.heading {
+    margin: 0 0 0.75rem;
     font-family: var(--font-display);
-    font-size: 0.95rem;
+    font-size: 0.82rem;
     font-weight: 600;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--color-text-muted);
 }
 
-.grid {
+.rail {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-    gap: 0.65rem;
-    list-style: none;
-    margin: 0;
-    padding: 0;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 0.55rem;
+    width: 100%;
 }
 
-.gridCentered {
-    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 10.5rem));
-    justify-content: center;
-}
-
-.card {
+.chip,
+.chipLink {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.85rem 0.65rem;
-    text-align: center;
-    text-decoration: none;
-    background: var(--color-bg-deep);
-    border: var(--border-subtle);
+    gap: 0.55rem;
+    min-height: 3.35rem;
+    padding: 0.55rem 0.7rem;
     border-radius: var(--radius-md);
+    background: rgba(0, 0, 0, 0.22);
+    box-shadow: inset 0 0 0 1px rgba(226, 193, 90, 0.12);
+    text-decoration: none;
+    color: inherit;
     transition:
-        border-color 0.15s ease,
-        background 0.15s ease;
+        background 0.15s ease,
+        box-shadow 0.15s ease;
 }
 
-.card:hover {
-    border-color: var(--color-gold-dim);
-    background: var(--color-bg-elevated);
+.chip:hover,
+.chipLink:hover {
+    background: rgba(223, 179, 79, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(240, 203, 106, 0.28);
 }
 
 .logo {
-    width: 2.5rem;
-    height: 2.5rem;
+    width: 2.25rem;
+    height: 2.25rem;
     object-fit: contain;
     border-radius: var(--radius-sm);
+    flex-shrink: 0;
 }
 
 .logoFallback {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: 2.25rem;
+    height: 2.25rem;
     border-radius: var(--radius-sm);
-    background: rgba(212, 168, 75, 0.15);
+    background: rgba(212, 168, 75, 0.12);
     font-weight: 700;
+    font-size: 0.95rem;
     color: var(--color-gold);
+    flex-shrink: 0;
+}
+
+.chipCopy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
 }
 
 .name {
     font-size: 0.82rem;
     font-weight: 600;
     color: var(--color-text);
+    line-height: 1.2;
 }
 
 .role {

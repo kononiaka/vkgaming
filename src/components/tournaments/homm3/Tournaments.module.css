@@ -3,13 +3,13 @@
 .tournamentContainer {
     max-width: 1100px;
     margin: 0 auto;
-    padding: 1.75rem 1.5rem 2.5rem;
-    background: linear-gradient(165deg, rgba(38, 32, 26, 0.95) 0%, rgba(28, 24, 20, 0.98) 100%);
-    border: var(--border-panel);
+    padding: 1.25rem clamp(1rem, 3vw, 1.5rem) 2rem;
+    background: var(--showcase-surface-bg);
+    backdrop-filter: blur(var(--showcase-surface-blur));
+    -webkit-backdrop-filter: blur(var(--showcase-surface-blur));
+    border: none;
     border-radius: var(--radius-md);
-    box-shadow:
-        var(--shadow-panel),
-        inset 0 1px 0 rgba(240, 230, 216, 0.06);
+    box-shadow: var(--showcase-surface-shadow);
 }
 
 .pageHeader {
@@ -152,24 +152,23 @@
 }
 
 .bracket {
-    background: rgba(10, 12, 9, 0.55);
-    border: var(--border-gold-soft);
+    background: rgba(0, 0, 0, 0.22);
+    border: none;
     border-left: 3px solid var(--color-gold-dim);
     border-radius: var(--radius-md);
     padding: var(--space-card-inner) 1.5rem;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    box-shadow: var(--showcase-inset-ring);
     transition:
         border-color 0.15s ease,
-        background 0.15s ease;
+        background 0.15s ease,
+        box-shadow 0.15s ease;
 }
 
 .bracket:hover {
     border-left-color: var(--color-gold);
-    border-color: rgba(212, 168, 75, 0.32);
-    background: rgba(14, 16, 12, 0.68);
+    background: rgba(223, 179, 79, 0.08);
     transform: none;
-    box-shadow: none;
+    box-shadow: var(--showcase-inset-ring-strong);
 }
 
 .cardHeader {

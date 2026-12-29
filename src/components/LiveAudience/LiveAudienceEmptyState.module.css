@@ -1,8 +1,51 @@
 .frame {
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+.toneParchment {
     padding: 0.45rem;
     background: #10140e;
     border: 1px solid rgba(226, 193, 90, 0.35);
     box-shadow: inset 0 0 0 1px rgba(226, 193, 90, 0.1);
+}
+
+.toneScene .paper {
+    padding: 0.85rem 0.95rem 0.95rem;
+    background: rgba(0, 0, 0, 0.28);
+    color: var(--color-text);
+    border: none;
+    border-radius: var(--radius-md);
+    box-shadow: inset 0 0 0 1px rgba(226, 193, 90, 0.12);
+}
+
+.toneScene .kicker {
+    color: var(--color-gold-dim);
+}
+
+.toneScene .title {
+    color: var(--color-text);
+}
+
+.toneScene .body {
+    color: var(--color-text-muted);
+}
+
+.toneScene .action {
+    margin-top: 0.55rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(212, 168, 75, 0.4);
+    border-bottom: 1px solid rgba(212, 168, 75, 0.4);
+    background: transparent;
+    color: var(--color-gold);
+}
+
+.toneScene .action:hover {
+    border-color: var(--color-gold-bright);
+    color: var(--color-gold-bright);
 }
 
 .paper {

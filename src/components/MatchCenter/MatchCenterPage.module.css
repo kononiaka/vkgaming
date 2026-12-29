@@ -1,8 +1,14 @@
 .page {
     max-width: 1200px;
     margin: 0 auto;
-    padding: 1.75rem 1.5rem 2.5rem;
+    padding: 1.25rem clamp(1rem, 3vw, 1.5rem) 2rem;
     text-align: left;
+    background: var(--showcase-surface-bg);
+    backdrop-filter: blur(var(--showcase-surface-blur));
+    -webkit-backdrop-filter: blur(var(--showcase-surface-blur));
+    border: none;
+    border-radius: var(--radius-md);
+    box-shadow: var(--showcase-surface-shadow);
 }
 
 .loading,
@@ -189,10 +195,11 @@
 }
 
 .streamPanel {
-    border: var(--border-panel);
+    border: none;
     border-radius: var(--radius-md);
     overflow: hidden;
-    background: var(--color-bg-panel);
+    background: rgba(0, 0, 0, 0.22);
+    box-shadow: var(--showcase-inset-ring);
 }
 
 .streamPanelHeader {

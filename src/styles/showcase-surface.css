@@ -1,0 +1,47 @@
+/**
+ * Layered “glass desk” surfaces — home hub + all data pages.
+ * Outer shells: no gold frame; depth from blur, shadow, inset highlight.
+ * Inner cards: use --showcase-inset-ring or --border-panel.
+ */
+:root {
+    --showcase-surface-bg: rgba(7, 9, 6, 0.88);
+    --showcase-surface-blur: 14px;
+    --showcase-surface-shadow:
+        0 20px 48px rgba(0, 0, 0, 0.34),
+        inset 0 1px 0 rgba(226, 193, 90, 0.08);
+    --showcase-inset-ring: inset 0 0 0 1px rgba(226, 193, 90, 0.1);
+    --showcase-inset-ring-strong: inset 0 0 0 1px rgba(226, 193, 90, 0.14);
+
+    --border-panel: 1px solid rgba(226, 193, 90, 0.14);
+    --border-panel-lit: 1px solid rgba(243, 220, 138, 0.42);
+    --shadow-panel: 0 14px 32px rgba(0, 0, 0, 0.28);
+    --panel-wood: rgba(10, 12, 9, 0.78);
+}
+
+.showcase-surface {
+    background: var(--showcase-surface-bg);
+    backdrop-filter: blur(var(--showcase-surface-blur));
+    -webkit-backdrop-filter: blur(var(--showcase-surface-blur));
+    border: none;
+    border-radius: var(--radius-md);
+    box-shadow: var(--showcase-surface-shadow);
+}
+
+.showcase-inset {
+    background: rgba(0, 0, 0, 0.22);
+    border: none;
+    border-radius: var(--radius-md);
+    box-shadow: var(--showcase-inset-ring);
+}
+
+.showcase-page-shell {
+    margin-left: auto;
+    margin-right: auto;
+    padding: 1.25rem clamp(1rem, 3vw, 1.5rem) 2rem;
+    background: var(--showcase-surface-bg);
+    backdrop-filter: blur(var(--showcase-surface-blur));
+    -webkit-backdrop-filter: blur(var(--showcase-surface-blur));
+    border: none;
+    border-radius: var(--radius-md);
+    box-shadow: var(--showcase-surface-shadow);
+}

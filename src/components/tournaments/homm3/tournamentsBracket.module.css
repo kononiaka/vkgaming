@@ -193,15 +193,13 @@
 }
 
 .game-block {
-    background: linear-gradient(165deg, rgba(38, 32, 26, 0.98) 0%, rgba(28, 24, 20, 1) 100%);
-    border: 1px solid rgba(212, 168, 75, 0.22);
-    border-left: 3px solid rgba(212, 168, 75, 0.5);
+    background: rgba(0, 0, 0, 0.22);
+    border: none;
+    border-left: 3px solid rgba(212, 168, 75, 0.45);
     border-radius: var(--radius-md);
     margin-bottom: 1rem;
     padding: 1rem 1.1rem 1.15rem;
-    box-shadow:
-        var(--shadow-panel),
-        inset 0 1px 0 rgba(240, 230, 216, 0.05);
+    box-shadow: var(--showcase-inset-ring);
     transition:
         border-color 0.15s ease,
         box-shadow 0.15s ease,

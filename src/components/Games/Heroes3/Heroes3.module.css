@@ -1,11 +1,13 @@
 .gamesContainer {
     max-width: 1200px;
     margin: 0 auto;
-    padding: 1.75rem 1.5rem 2.5rem;
-    background: var(--color-bg-panel);
-    border: var(--border-panel);
+    padding: 1.25rem clamp(1rem, 3vw, 1.5rem) 2rem;
+    background: var(--showcase-surface-bg);
+    backdrop-filter: blur(var(--showcase-surface-blur));
+    -webkit-backdrop-filter: blur(var(--showcase-surface-blur));
+    border: none;
     border-radius: var(--radius-md);
-    box-shadow: var(--shadow-panel);
+    box-shadow: var(--showcase-surface-shadow);
 }
 
 .pageHeader {
