@@ -498,6 +498,9 @@
 }
 
 .tournamentDetails {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
     font-size: 0.85rem;
     color: var(--color-text-muted);
 }

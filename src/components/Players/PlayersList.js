@@ -11,6 +11,7 @@ import {
 import { fetchHotaLeaderboard, findHotaLeaderboardRank } from '../../api/hotaMeta';
 import StarsComponent from '../Stars/Stars';
 import CountryFlag from '../Country/CountryFlag';
+import { buildPlayerProfilePath } from '../../utils/playerProfilePath';
 import { resolveCountryCode } from '../../utils/country';
 import AuthProviderIcon from '../Auth/AuthProviderIcon';
 import { resolveAuthProvider } from '../../utils/authProvider';
@@ -191,7 +192,13 @@ const PlayersList = () => {
                                     <tr key={player.id}>
                                         <td>
                                             <div className={classes.playerLinkRow}>
-                                                <NavLink to={`/players/${player.id}`} className={classes.playerLink}>
+                                                <NavLink
+                                                    to={buildPlayerProfilePath({
+                                                        id: player.id,
+                                                        enteredNickname: player.nickname
+                                                    })}
+                                                    className={classes.playerLink}
+                                                >
                                                     <CountryFlag code={player.countryCode} />
                                                     {avatars[player.id] && (
                                                         <img

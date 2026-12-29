@@ -9,8 +9,17 @@ import {
     DEFAULT_TOURNAMENT_HUB_TAB,
     TOURNAMENT_HUB_TABS
 } from '../../../../utils/tournamentHub';
+import { buildPlayerProfilePath } from '../../../../utils/playerProfilePath';
+import { useLocale } from '../../../../i18n/locale-context';
 import HostOrganizerBadge from '../../../billing/HostOrganizerBadge';
 import classes from './TournamentHub.module.css';
+
+const hubPlayerPath = (player) =>
+    buildPlayerProfilePath({
+        id: player.siteUserId,
+        enteredNickname: player.name,
+        name: player.name
+    });
 
 const formatSeriesRecord = (player) => {
     if (!player.played) {
@@ -23,15 +32,11 @@ const formatSeriesRecord = (player) => {
 };
 
 const MatchesPanel = ({ tournament }) => {
+    const { t } = useLocale();
     const matches = collectHubMatches(tournament);
 
     if (matches.length === 0) {
-        return (
-            <p className={classes.empty}>
-                No matches on this cup yet. They appear here for every existing tournament once games are scheduled or
-                reported — not only new cups.
-            </p>
-        );
+        return <p className={classes.empty}>{t('hub.matches.empty')}</p>;
     }
 
     return (
@@ -45,7 +50,7 @@ const MatchesPanel = ({ tournament }) => {
                 const content = (
                     <>
                         <div className={classes.matchMeta}>
-                            {match.status === 'live' ? <span className={classes.liveBadge}>Live</span> : null}
+                            {match.status === 'live' ? <span className={classes.liveBadge}>{t('status.live')}</span> : null}
                             {match.stageLabel ? <span className={classes.matchStage}>{match.stageLabel}</span> : null}
                             {match.dateLabel ? <span className={classes.matchDate}>{match.dateLabel}</span> : null}
                         </div>
@@ -87,10 +92,11 @@ const MatchesPanel = ({ tournament }) => {
 };
 
 const ParticipantsPanel = ({ tournament }) => {
+    const { t } = useLocale();
     const participants = collectHubParticipants(tournament);
 
     if (participants.length === 0) {
-        return <p className={classes.empty}>No players registered on this cup yet.</p>;
+        return <p className={classes.empty}>{t('hub.participants.empty')}</p>;
     }
 
     return (
@@ -98,17 +104,17 @@ const ParticipantsPanel = ({ tournament }) => {
             <table className={classes.table}>
                 <thead>
                     <tr>
-                        <th>Player</th>
-                        <th>Series</th>
-                        <th>Maps</th>
+                        <th>{t('hub.participants.colPlayer')}</th>
+                        <th>{t('hub.participants.colSeries')}</th>
+                        <th>{t('hub.participants.colMaps')}</th>
                     </tr>
                 </thead>
                 <tbody>
                     {participants.map((player) => (
                         <tr key={player.key}>
                             <td>
-                                {player.siteUserId ? (
-                                    <Link to={`/players/${player.siteUserId}`} className={classes.playerLink}>
+                                {player.siteUserId || player.name ? (
+                                    <Link to={hubPlayerPath(player)} className={classes.playerLink}>
                                         {player.name}
                                     </Link>
                                 ) : (
@@ -236,8 +242,8 @@ const RestartsPanel = ({ tournament }) => {
                         {players.map((player) => (
                             <tr key={player.key}>
                                 <td>
-                                    {player.siteUserId ? (
-                                        <Link to={`/players/${player.siteUserId}`} className={classes.playerLink}>
+                                    {player.siteUserId || player.name ? (
+                                        <Link to={hubPlayerPath(player)} className={classes.playerLink}>
                                             {player.name}
                                         </Link>
                                     ) : (
@@ -296,12 +302,13 @@ const renderTabPanel = (tabId, tournament, children, summaryItems) => {
 };
 
 const TournamentHub = ({ tournament, activeTab = DEFAULT_TOURNAMENT_HUB_TAB, onTabChange, children }) => {
+    const { t } = useLocale();
     const tabId = TOURNAMENT_HUB_TABS.some((tab) => tab.id === activeTab) ? activeTab : DEFAULT_TOURNAMENT_HUB_TAB;
     const summaryItems = buildTournamentHubSummary(tournament);
 
     return (
         <div className={classes.hub}>
-            <div className={classes.tabList} role="tablist" aria-label="Cup sections">
+            <div className={classes.tabList} role="tablist" aria-label={t('hub.tabsAria')}>
                 {TOURNAMENT_HUB_TABS.map((tab) => {
                     const selected = tab.id === tabId;
                     return (
@@ -315,7 +322,7 @@ const TournamentHub = ({ tournament, activeTab = DEFAULT_TOURNAMENT_HUB_TAB, onT
                             className={`${classes.tab} ${selected ? classes.tabActive : ''}`}
                             onClick={() => onTabChange?.(tab.id)}
                         >
-                            {tab.label}
+                            {t(tab.labelKey)}
                         </button>
                     );
                 })}

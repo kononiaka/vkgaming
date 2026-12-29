@@ -23,3 +23,9 @@ for (const segments of oauthCallbackPaths) {
 console.log(
     'GitHub Pages SPA fallbacks written (404.html + auth/twitch/callback + auth/youtube/callback).'
 );
+
+try {
+    require('./generate-sitemap');
+} catch (error) {
+    console.warn('postbuild: sitemap generation skipped:', error.message);
+}

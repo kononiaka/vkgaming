@@ -226,6 +226,27 @@ describe('prizePoolData', () => {
         expect(entry.recentFunding[0].whenLabel).toBeTruthy();
     });
 
+    test('includes roster and placement preview on prize pool entries', () => {
+        const entry = buildPrizePoolEntry(
+            {
+                name: 'Funded Cup',
+                status: 'Started!',
+                isPublic: true,
+                maxPlayers: 8,
+                communityFundingUsd: 12,
+                players: {
+                    a: { name: 'Alice' },
+                    b: { name: 'Bob' }
+                }
+            },
+            'funded'
+        );
+
+        expect(entry.playersLabel).toBe('2/8');
+        expect(entry.bracketLink).toBe('/tournaments/homm3/funded');
+        expect(entry.placementPrizes.map((row) => row.amountUsd)).toEqual([7, 4, 1]);
+    });
+
     test('formats Matcherino prize pool sidebar labels from cent-based API amounts', () => {
         const matcherinoLive = parseMatcherinoBountyPayload({
             body: {

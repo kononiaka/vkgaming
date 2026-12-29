@@ -3,10 +3,20 @@ import { getTournamentMatcherinoUrl } from './matcherino';
 import { getTournamentMinRating } from './tournamentMinRating';
 import { isRegistrationOpen } from './tournamentAttendance';
 import { isDemoTournament } from './tournamentDemo';
+import {
+    getEffectiveTournamentStatus,
+    getTournamentArchiveYear,
+    isActiveOrUpcomingTournament,
+    isArchivedTournament,
+    isTournamentFinishedStatus
+} from './tournamentDisplayStatus';
+import { isShowmatchTournament } from './tournamentFormats';
 const isChampionsLeagueType = (type) => type === 'champions-league' || type === 'champions-league-2gs';
 
 export const DEFAULT_TOURNAMENT_LIST_FILTERS = {
     searchQuery: '',
+    listScope: 'active',
+    archiveYear: 'all',
     statusFilter: 'all',
     openSlotsOnly: false,
     entryFilter: 'all',
@@ -14,6 +24,8 @@ export const DEFAULT_TOURNAMENT_LIST_FILTERS = {
     ratingFilter: 'any',
     formatFilter: 'all'
 };
+
+const LIST_SCOPE_ALLOWED = new Set(['active', 'archive']);
 
 const STATUS_FILTER_ALLOWED = new Set([
     'all',
@@ -28,7 +40,7 @@ const STATUS_FILTER_ALLOWED = new Set([
 const ENTRY_FILTER_ALLOWED = new Set(['all', 'free', 'matcherino']);
 const PRIZE_FILTER_ALLOWED = new Set(['any', 'gt0', 'gte10', 'gte50']);
 const RATING_FILTER_ALLOWED = new Set(['any', 'open', 'min500', 'min700']);
-const FORMAT_FILTER_ALLOWED = new Set(['all', 'single', 'double', 'swissLeague']);
+const FORMAT_FILTER_ALLOWED = new Set(['all', 'single', 'double', 'swissLeague', 'showmatch']);
 
 const getTournamentPlayersObject = (tournament) => {
     const players = tournament?.players;
@@ -67,6 +79,9 @@ export const tournamentHasLiveGames = (tournament) => {
 };
 
 export const getTournamentFormatFilterKey = (tournament) => {
+    if (isShowmatchTournament(tournament)) {
+        return 'showmatch';
+    }
     if (tournament?.loserBracket === true) {
         return 'double';
     }
@@ -100,6 +115,7 @@ export const getTournamentPrizeUsdForListFilter = (tournament, matcherinoByUrl =
  */
 export const matchesTournamentStatusFilter = (tournament, statusFilter, context = {}) => {
     const { isAdmin = false, userNickName = '', isPublicTournament, isTournamentCreator } = context;
+    const effectiveStatus = getEffectiveTournamentStatus(tournament);
 
     if (!statusFilter || statusFilter === 'all') {
         return true;
@@ -117,10 +133,10 @@ export const matchesTournamentStatusFilter = (tournament, statusFilter, context 
         return tournament.status === 'Registration finished!';
     }
     if (statusFilter === 'started') {
-        return tournament.status === 'Started!';
+        return effectiveStatus === 'Started!';
     }
     if (statusFilter === 'finished') {
-        return String(tournament.status || '').includes('Finished');
+        return isTournamentFinishedStatus(effectiveStatus);
     }
     if (statusFilter === 'live') {
         return tournamentHasLiveGames(tournament);
@@ -186,6 +202,21 @@ const matchesFormatFilter = (tournament, formatFilter) => {
     return getTournamentFormatFilterKey(tournament) === formatFilter;
 };
 
+const matchesListScope = (tournament, listScope, archiveYear) => {
+    const scope = listScope || DEFAULT_TOURNAMENT_LIST_FILTERS.listScope;
+    if (scope === 'archive') {
+        if (!isArchivedTournament(tournament)) {
+            return false;
+        }
+        if (archiveYear && archiveYear !== 'all') {
+            const year = getTournamentArchiveYear(tournament);
+            return year != null && String(year) === String(archiveYear);
+        }
+        return true;
+    }
+    return isActiveOrUpcomingTournament(tournament);
+};
+
 const matchesSearchQuery = (tournament, searchQuery) => {
     const query = String(searchQuery || '')
         .trim()
@@ -206,6 +237,9 @@ export const matchesTournamentListFilters = (tournament, filters, matcherinoByUr
         return false;
     }
 
+    if (!matchesListScope(tournament, merged.listScope, merged.archiveYear)) {
+        return false;
+    }
     if (!matchesSearchQuery(tournament, merged.searchQuery)) {
         return false;
     }
@@ -239,6 +273,8 @@ export const hasActiveTournamentListFilters = (filters) => {
     const merged = { ...DEFAULT_TOURNAMENT_LIST_FILTERS, ...(filters || {}) };
     return (
         Boolean(String(merged.searchQuery || '').trim()) ||
+        merged.listScope !== DEFAULT_TOURNAMENT_LIST_FILTERS.listScope ||
+        merged.archiveYear !== DEFAULT_TOURNAMENT_LIST_FILTERS.archiveYear ||
         merged.statusFilter !== DEFAULT_TOURNAMENT_LIST_FILTERS.statusFilter ||
         merged.openSlotsOnly ||
         merged.entryFilter !== DEFAULT_TOURNAMENT_LIST_FILTERS.entryFilter ||
@@ -279,8 +315,16 @@ export const parseTournamentListFiltersFromSearchParams = (params) => {
 
     const openSlotsOnly = search.get('slots') === '1' || search.get('slots') === 'true';
 
+    const scopeParam = search.get('scope');
+    const listScope =
+        scopeParam && LIST_SCOPE_ALLOWED.has(scopeParam) ? scopeParam : DEFAULT_TOURNAMENT_LIST_FILTERS.listScope;
+
+    const archiveYear = search.get('year') || DEFAULT_TOURNAMENT_LIST_FILTERS.archiveYear;
+
     return {
         searchQuery: search.get('q') || '',
+        listScope,
+        archiveYear,
         statusFilter,
         openSlotsOnly,
         entryFilter,
@@ -303,6 +347,8 @@ export const applyTournamentListFiltersToSearchParams = (params, filters, { sort
     };
 
     setOrDelete('q', merged.searchQuery.trim(), !merged.searchQuery.trim());
+    setOrDelete('scope', merged.listScope, merged.listScope === DEFAULT_TOURNAMENT_LIST_FILTERS.listScope);
+    setOrDelete('year', merged.archiveYear, merged.archiveYear === DEFAULT_TOURNAMENT_LIST_FILTERS.archiveYear);
     setOrDelete('status', merged.statusFilter, merged.statusFilter === DEFAULT_TOURNAMENT_LIST_FILTERS.statusFilter);
     setOrDelete('slots', '1', !merged.openSlotsOnly);
     setOrDelete('entry', merged.entryFilter, merged.entryFilter === DEFAULT_TOURNAMENT_LIST_FILTERS.entryFilter);
@@ -326,6 +372,20 @@ export const parseSortByFromSearchParams = (params) => {
         return sort;
     }
     return 'date';
+};
+
+export const collectArchiveYears = (tournaments) => {
+    const years = new Set();
+    (tournaments || []).forEach((tournament) => {
+        if (!isArchivedTournament(tournament)) {
+            return;
+        }
+        const year = getTournamentArchiveYear(tournament);
+        if (year != null) {
+            years.add(year);
+        }
+    });
+    return [...years].sort((a, b) => b - a);
 };
 
 export const sortTournamentsForList = (tournaments, sortBy = 'date', matcherinoByUrl = {}) => {

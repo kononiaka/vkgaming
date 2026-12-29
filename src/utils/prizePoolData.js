@@ -197,6 +197,34 @@ export const resolveTournamentSupporterRows = (
     return filterSupporterRowsForLiveAudience(rows, includeDemo).slice(0, limit);
 };
 
+const countPrizePoolRegisteredPlayers = (tournament) =>
+    Object.values(tournament?.players || {}).filter(
+        (player) => player?.name && String(player.name).trim() && String(player.name).trim() !== 'TBD'
+    ).length;
+
+const buildPlacementPrizesForPool = (tournament, collectedUsd) => {
+    const collected = Number(collectedUsd) || 0;
+    const source =
+        collected > 0
+            ? {
+                  ...tournament,
+                  communityFundingUsd: collected
+              }
+            : tournament;
+    const breakdown = getTournamentPrizeBreakdown(source);
+    if (!breakdown) {
+        return [];
+    }
+
+    return ['1st Place', '2nd Place', '3rd Place']
+        .map((place) => ({
+            place,
+            shortLabel: place.replace(' Place', ''),
+            amountUsd: Number(breakdown[place]) || 0
+        }))
+        .filter((row) => row.amountUsd > 0);
+};
+
 export const buildPrizePoolEntryFromSources = (tournament, id, matcherinoLive = null, options = {}) => {
     const { includeDemo = true } = options;
     const matcherinoLinked = Boolean(matcherinoLive?.ok);
@@ -217,6 +245,17 @@ export const buildPrizePoolEntryFromSources = (tournament, id, matcherinoLive = 
             ? `${formatFundingUsd(collected)} of ${formatFundingUsd(goalUsd)}`
             : `Collected ${formatFundingUsd(collected)}`;
 
+    const registered = countPrizePoolRegisteredPlayers(tournament);
+    const maxPlayers = Number(tournament?.maxPlayers) || 0;
+    const playersLabel =
+        registered > 0
+            ? maxPlayers > 0
+                ? `${registered}/${maxPlayers}`
+                : String(registered)
+            : null;
+    const placementPrizes = buildPlacementPrizesForPool(tournament, collected);
+    const bracketLink = `/tournaments/homm3/${id}`;
+
     return {
         id,
         name: tournament.name || 'Live tournament',
@@ -228,6 +267,9 @@ export const buildPrizePoolEntryFromSources = (tournament, id, matcherinoLive = 
         status,
         statusLabel: status === 'Started!' ? 'In progress' : 'Registration open',
         tournamentLink: getTournamentPrizePoolLink({ ...tournament, id }),
+        bracketLink,
+        playersLabel,
+        placementPrizes,
         matcherinoUrl: getTournamentMatcherinoUrl(tournament),
         matcherinoEventTitle: matcherinoLinked ? matcherinoLive.title || null : null,
         matcherinoBannerUrl: matcherinoLinked ? matcherinoLive.bannerUrl || null : null,

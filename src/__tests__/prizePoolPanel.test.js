@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import PrizePoolPanelItem from '../components/PrizePoolPanel/PrizePoolPanelItem';
+import { LocaleProvider } from '../i18n/locale-context';
 import { buildPrizePoolEntryFromSources } from '../utils/prizePoolData';
 
 const baseEntry = {
@@ -17,7 +18,9 @@ describe('PrizePoolPanelItem', () => {
     const renderItem = (entry) =>
         render(
             <MemoryRouter>
-                <PrizePoolPanelItem entry={entry} />
+                <LocaleProvider>
+                    <PrizePoolPanelItem entry={entry} />
+                </LocaleProvider>
             </MemoryRouter>
         );
 
@@ -34,7 +37,7 @@ describe('PrizePoolPanelItem', () => {
             '/tournaments/homm3/cup-1?status=registration'
         );
         expect(screen.getByText('Winter Community Bounty')).toBeInTheDocument();
-        expect(screen.getByText('Registration open')).toBeInTheDocument();
+        expect(screen.getByText('Registration open')).toBeInTheDocument(); // status.registration
         expect(screen.getByText('$25.0 of $100.0')).toBeInTheDocument();
     });
 

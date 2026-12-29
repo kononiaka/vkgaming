@@ -1,0 +1,81 @@
+.wrap {
+    margin-top: 1.75rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid rgba(226, 193, 90, 0.28);
+}
+
+.title {
+    margin: 0 0 0.85rem;
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: 0.65rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.gridCentered {
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 10.5rem));
+    justify-content: center;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.85rem 0.65rem;
+    text-align: center;
+    text-decoration: none;
+    background: var(--color-bg-deep);
+    border: var(--border-subtle);
+    border-radius: var(--radius-md);
+    transition:
+        border-color 0.15s ease,
+        background 0.15s ease;
+}
+
+.card:hover {
+    border-color: var(--color-gold-dim);
+    background: var(--color-bg-elevated);
+}
+
+.logo {
+    width: 2.5rem;
+    height: 2.5rem;
+    object-fit: contain;
+    border-radius: var(--radius-sm);
+}
+
+.logoFallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--radius-sm);
+    background: rgba(212, 168, 75, 0.15);
+    font-weight: 700;
+    color: var(--color-gold);
+}
+
+.name {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+.role {
+    font-size: 0.68rem;
+    color: var(--color-text-muted);
+    line-height: 1.3;
+}

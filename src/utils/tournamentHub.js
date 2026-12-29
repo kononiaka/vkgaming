@@ -7,11 +7,11 @@ import { getTournamentMatchLink, normalizePlayoffPairs, pairHasLiveMap } from '.
 export const DEFAULT_TOURNAMENT_HUB_TAB = 'overview';
 
 export const TOURNAMENT_HUB_TABS = [
-    { id: 'overview', label: 'Overview' },
-    { id: 'matches', label: 'Matches' },
-    { id: 'participants', label: 'Participants' },
-    { id: 'statistics', label: 'Statistics' },
-    { id: 'restarts', label: 'Restarts' }
+    { id: 'overview', labelKey: 'hub.tab.overview' },
+    { id: 'matches', labelKey: 'hub.tab.matches' },
+    { id: 'participants', labelKey: 'hub.tab.participants' },
+    { id: 'statistics', labelKey: 'hub.tab.statistics' },
+    { id: 'restarts', labelKey: 'hub.tab.restarts' }
 ];
 
 const isPlaceholderName = (name) => {

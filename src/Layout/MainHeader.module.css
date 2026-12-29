@@ -188,6 +188,10 @@
     box-shadow: none;
 }
 
+.langToggle {
+    margin-right: 0.45rem;
+}
+
 .navLink-item-btn {
     padding: 0 0 0 0.65rem;
     margin-left: 0.35rem;

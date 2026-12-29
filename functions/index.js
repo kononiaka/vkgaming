@@ -1722,6 +1722,9 @@ exports.notifyPilotBugReportCreated = functions.database.ref('/pilotBugReports/{
 const { createHomm3TournamentHandlerFactory } = require('./createHomm3TournamentCore');
 exports.createHomm3Tournament = functions.https.onCall(createHomm3TournamentHandlerFactory(db, resolveDbUserId));
 
+const { createSocialSharePageHandler } = require('./socialSharePageCore');
+exports.socialSharePage = functions.https.onRequest(createSocialSharePageHandler(db));
+
 // Telegram channel notifications (@vkgamingplay) — see telegramNotifications.js
 Object.assign(exports, require('./telegramNotifications'));
 // Cup announcements in Discord (#announcements + demo webhook) — see discordNotifications.js

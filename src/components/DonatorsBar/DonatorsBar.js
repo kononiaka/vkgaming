@@ -87,7 +87,10 @@ const DonatorsBar = () => {
 
     return (
         <div className={classes.donatorsBar}>
-            <span className={classes.donatorsLabel}>Supporters</span>
+            <span className={classes.donatorsLabel}>
+                <span className={classes.donatorsLabelLong}>Supporters</span>
+                <span className={classes.donatorsLabelShort}>Tips</span>
+            </span>
             <div className={classes.donatorsScroll}>
                 {hasDonators ? (
                     <div className={classes.donatorsTrack}>

@@ -1,6 +1,6 @@
 import { FIREBASE_DATABASE_URL } from '../../../config/firebase';
 import { authFetch } from '../../../api/authFetch';
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { lookForUserId, fetchLeaderboard, snapshotLeaderboardRanks, getTournamentPrizeLabel } from '../../../api/api';
 import { resolveCountryCode } from '../../../utils/country';
@@ -32,6 +32,7 @@ import TournamentListFilterBar from './TournamentListFilterBar';
 import { buildSeasonRows } from '../../../utils/seasonData';
 import {
     applyTournamentListFiltersToSearchParams,
+    collectArchiveYears,
     DEFAULT_TOURNAMENT_LIST_FILTERS,
     filterTournaments,
     hasActiveTournamentListFilters,
@@ -40,6 +41,13 @@ import {
     parseTournamentListFiltersFromSearchParams,
     sortTournamentsForList
 } from '../../../utils/tournamentListFilters';
+import { getEffectiveTournamentStatus } from '../../../utils/tournamentDisplayStatus';
+import { getTournamentListPrizeBadge } from '../../../utils/tournamentListPrizeBadge';
+import { isShowmatchTournament } from '../../../utils/tournamentFormats';
+import useDocumentMeta from '../../../hooks/useDocumentMeta';
+import { useLocale } from '../../../i18n/locale-context';
+import CopyShareLinkButton from '../../Share/CopyShareLinkButton';
+import TournamentListScopeTabs from './TournamentListScopeTabs';
 import LiveDrawCeremony from '../../LiveDraw/LiveDrawCeremony';
 import { usesLiveDraw } from '../../../utils/liveDraw';
 import StarsComponent from '../../Stars/Stars';
@@ -270,6 +278,9 @@ const renderTournamentAverageStars = (tournament) => {
 };
 
 const getTournamentViewLabel = (type) => {
+    if (type === 'showmatch') {
+        return 'View showmatch';
+    }
     if (type === 'league') {
         return 'View league';
     }
@@ -286,7 +297,9 @@ const getTournamentViewLabel = (type) => {
 };
 
 const isScheduleTournamentType = (type) =>
-    type === 'league' || type === 'swiss' || type === 'cs-swiss' || isChampionsLeagueType(type);
+    type === 'showmatch'
+        ? false
+        : type === 'league' || type === 'swiss' || type === 'cs-swiss' || isChampionsLeagueType(type);
 
 const usesSpinningWheel = (tournament) => usesLiveDraw(tournament);
 
@@ -310,6 +323,7 @@ const getTournamentStatusClass = (status) => {
 };
 
 const TournamentList = () => {
+    const { t } = useLocale();
     const { tournamentId } = useParams();
     const navigate = useNavigate();
     const { openAddTournament, isAddTournamentDisabled, addTournamentHint } = useAddTournament();
@@ -565,6 +579,26 @@ const TournamentList = () => {
 
     const resetListFilters = () => {
         updateListFilters({ ...DEFAULT_TOURNAMENT_LIST_FILTERS });
+    };
+
+    const handleListScopeChange = (nextScope) => {
+        const patch = { ...listFilters, listScope: nextScope };
+        if (nextScope === 'archive') {
+            if (patch.statusFilter === 'all') {
+                patch.statusFilter = 'finished';
+            }
+        } else if (patch.statusFilter === 'finished') {
+            patch.statusFilter = DEFAULT_TOURNAMENT_LIST_FILTERS.statusFilter;
+            patch.archiveYear = DEFAULT_TOURNAMENT_LIST_FILTERS.archiveYear;
+        }
+        if (nextScope !== 'archive') {
+            patch.archiveYear = DEFAULT_TOURNAMENT_LIST_FILTERS.archiveYear;
+        }
+        updateListFilters(patch);
+    };
+
+    const handleArchiveYearChange = (year) => {
+        updateListFilters({ ...listFilters, archiveYear: year });
     };
 
     const handleSortChange = (nextSort) => {
@@ -2564,6 +2598,29 @@ const TournamentList = () => {
     };
 
     const visibleTournaments = tournaments.filter((tournament) => isVisibleTournamentForUser(tournament));
+    const archiveYears = useMemo(() => collectArchiveYears(visibleTournaments), [visibleTournaments]);
+
+    const metaTournament =
+        tournamentId && tournaments.length > 0
+            ? tournaments.find((item) => item.id === tournamentId) || null
+            : null;
+
+    useDocumentMeta(
+        metaTournament
+            ? {
+                  title: `${metaTournament.name} — Heroes 3 Bracket, Prize Pool & Stats | Konoplay`,
+                  description: `Bracket, roster, Matcherino prize pool, and match stats for ${metaTournament.name} on Konoplay.`,
+                  path: `/tournaments/homm3/${metaTournament.id}`
+              }
+            : tournamentId
+              ? {}
+              : {
+                    title: 'Heroes III Tournaments | Konoplay',
+                    description:
+                        'Browse open cups, live brackets, and archived Heroes III tournaments with Matcherino prize pools.',
+                    path: '/tournaments/homm3'
+                }
+    );
 
     const filteredTournaments = filterTournaments(
         visibleTournaments,
@@ -2623,7 +2680,6 @@ const TournamentList = () => {
     const activeSeasonName = activeTournament?.seasonId
         ? seasons.find((season) => season.id === activeTournament.seasonId)?.name || ''
         : '';
-
     const tournamentList =
         tournaments.length > 0 ? (
             <ul className={classes.tournamentList}>
@@ -2706,6 +2762,8 @@ const TournamentList = () => {
                         getEffectiveParticipantStatus(selfParticipantEntry.player) === PARTICIPANT_STATUS.PENDING;
                     const dateLabel = formatTournamentDateLabel(tournament.date);
                     const prizeMeta = getCompactPrizeMeta(tournament);
+                    const prizeBadge = getTournamentListPrizeBadge(tournament, matcherinoBountyByUrl);
+                    const effectiveStatus = getEffectiveTournamentStatus(tournament);
                     const firebaseUid = getFirebaseUid();
                     const commentatorRequest = getCommentatorRequestForUser(tournament, firebaseUid);
                     const approvedCommentator = getApprovedCommentator(tournament, firebaseUid);
@@ -2744,6 +2802,9 @@ const TournamentList = () => {
                                         ) : null}
                                         {tournament.type === 'cs-swiss' ? (
                                             <span className={classes.formatTag}>CS Swiss</span>
+                                        ) : null}
+                                        {isShowmatchTournament(tournament) ? (
+                                            <span className={classes.formatTag}>Showmatch</span>
                                         ) : null}
                                         {getTournamentMinRating(tournament) ? (
                                             <span className={`${classes.formatTag} ${classes.minRatingTag}`}>
@@ -2894,10 +2955,20 @@ const TournamentList = () => {
                                         ) : null}
                                     </p>
                                     <div className={classes.statusRow}>
+                                        {prizeBadge.showBadge ? (
+                                            <span
+                                                className={`${classes.prizePoolBadge} ${prizeBadge.matcherinoLinked ? classes.prizePoolBadgeMatcherino : ''}`}
+                                            >
+                                                {prizeBadge.matcherinoLinked ? (
+                                                    <span className={classes.matcherinoMark}>Matcherino</span>
+                                                ) : null}
+                                                <span>{prizeBadge.amountLabel}</span>
+                                            </span>
+                                        ) : null}
                                         <div
-                                            className={`${classes.statusBadge} ${classes[getTournamentStatusClass(tournament.status)]}`}
+                                            className={`${classes.statusBadge} ${classes[getTournamentStatusClass(effectiveStatus)]}`}
                                         >
-                                            {getStatusDisplayLabel(tournament.status)}
+                                            {getStatusDisplayLabel(effectiveStatus)}
                                         </div>
                                         {tournament.status === 'Registration finished!' ? (
                                             <span className={classes.fullLabel}>Seats full</span>
@@ -3428,9 +3499,12 @@ const TournamentList = () => {
             <>
                 <div className={classes.tournamentFullPage}>
                     <div className={classes.tournamentFullPageBar}>
-                        <button type="button" className={classes.tournamentBackBtn} onClick={closeTournamentView}>
-                            ← Back to tournaments
-                        </button>
+                        <div className={classes.tournamentBannerActions}>
+                            <button type="button" className={classes.tournamentBackBtn} onClick={closeTournamentView}>
+                                {t('tournaments.page.back')}
+                            </button>
+                            <CopyShareLinkButton appPath={`/tournaments/homm3/${tournamentId || clickedId}`} />
+                        </div>
                         {hasHotaMatchRegulations(activeTournament) ? (
                             <PilotBugReportButton tournament={activeTournament} tournamentId={clickedId} />
                         ) : null}
@@ -3447,13 +3521,13 @@ const TournamentList = () => {
                                 ) : null}
                             </h2>
                             <span
-                                className={`${classes.statusBadge} ${classes.tournamentBannerStatus} ${classes[getTournamentStatusClass(activeTournament.status)] || ''}`}
+                                className={`${classes.statusBadge} ${classes.tournamentBannerStatus} ${classes[getTournamentStatusClass(getEffectiveTournamentStatus(activeTournament))] || ''}`}
                             >
-                                {activeTournament.status}
+                                {getStatusDisplayLabel(getEffectiveTournamentStatus(activeTournament))}
                             </span>
                             {activeTournament.createdBy ? (
                                 <p className={classes.tournamentOrganizer}>
-                                    Organizer: {activeTournament.createdBy}
+                                    {t('tournaments.page.organizer')} {activeTournament.createdBy}
                                     <HostOrganizerBadge
                                         hostPlanTier={activeTournament.hostPlanTier}
                                         isTournamentOrganizer
@@ -3508,8 +3582,8 @@ const TournamentList = () => {
             <div className={`${classes.tournamentContainer} data-page`}>
                 <div className={classes.pageHeader}>
                     <div className={classes.pageTitleBlock}>
-                        <h2 className={classes.tournamentHeader}>Current tournaments</h2>
-                        <p className={classes.pageSubtitle}>Browse seasons and cups, register, and open brackets.</p>
+                        <h2 className={classes.tournamentHeader}>{t('tournaments.page.title')}</h2>
+                        <p className={classes.pageSubtitle}>{t('tournaments.page.subtitle')}</p>
                     </div>
                     <div className={classes.headerActions}>
                         {isLogged && (
@@ -3519,7 +3593,7 @@ const TournamentList = () => {
                                 onClick={openAddTournament}
                                 title={addTournamentHint}
                             >
-                                Add tournament
+                                {t('tournaments.page.add')}
                             </button>
                         )}
                         <select
@@ -3528,12 +3602,19 @@ const TournamentList = () => {
                             onChange={(e) => handleSortChange(e.target.value)}
                             aria-label="Sort tournaments"
                         >
-                            <option value="date">Sort by date</option>
-                            <option value="stars">Sort by stars</option>
-                            <option value="prizePool">Sort by prize pool</option>
+                            <option value="date">{t('tournaments.sort.date')}</option>
+                            <option value="stars">{t('tournaments.sort.stars')}</option>
+                            <option value="prizePool">{t('tournaments.sort.prizePool')}</option>
                         </select>
                     </div>
                 </div>
+                <TournamentListScopeTabs
+                    scope={listFilters.listScope}
+                    archiveYear={listFilters.archiveYear}
+                    archiveYears={archiveYears}
+                    onScopeChange={handleListScopeChange}
+                    onArchiveYearChange={handleArchiveYearChange}
+                />
                 <TournamentListFilterBar
                     filters={listFilters}
                     onChange={updateListFilters}

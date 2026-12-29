@@ -23,6 +23,7 @@ import LiveAudienceEmptyState from '../LiveAudience/LiveAudienceEmptyState';
 import StarsComponent from '../Stars/Stars';
 import CountryFlag from '../Country/CountryFlag';
 import { resolveCountryCode } from '../../utils/country';
+import { buildPlayerProfilePath } from '../../utils/playerProfilePath';
 import AuthProviderIcon from '../Auth/AuthProviderIcon';
 import { resolveAuthProvider } from '../../utils/authProvider';
 import { fetchSeasons } from '../../api/seasons';
@@ -609,7 +610,13 @@ const Leaderboard = () => {
         if (player.siteUserId) {
             return (
                 <div className={classes.playerLinkRow}>
-                    <NavLink to={`/players/${player.siteUserId}`} className={classes.playerLink}>
+                    <NavLink
+                        to={buildPlayerProfilePath({
+                            id: player.siteUserId,
+                            enteredNickname: player.username
+                        })}
+                        className={classes.playerLink}
+                    >
                         <CountryFlag code={player.countryCode} />
                         {avatars[player.siteUserId] && (
                             <img
@@ -674,7 +681,13 @@ const Leaderboard = () => {
             return row.nickname;
         }
         return (
-            <NavLink to={`/players/${siteUser.id}`} className={classes.playerLink}>
+            <NavLink
+                to={buildPlayerProfilePath({
+                    id: siteUser.id,
+                    enteredNickname: siteUser.enteredNickname || row.nickname
+                })}
+                className={classes.playerLink}
+            >
                 <CountryFlag code={siteUser.countryCode} />
                 {avatars[siteUser.id] && (
                     <img src={avatars[siteUser.id]} alt={row.nickname} className={classes.playerAvatar} />

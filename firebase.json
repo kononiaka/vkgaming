@@ -12,6 +12,10 @@
         "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
         "rewrites": [
             {
+                "source": "/social/**",
+                "function": "socialSharePage"
+            },
+            {
                 "source": "**",
                 "destination": "/index.html"
             }

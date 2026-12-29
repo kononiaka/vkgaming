@@ -13,7 +13,7 @@ export const HOST_PLAN_TIER_IDS = Object.freeze({
 export const STANDARD_PASS_TOURNAMENT_TYPES = Object.freeze(['kick-off', 'swiss', 'league']);
 
 /** Only single-elimination kick-off (no loser bracket) on the free tier. */
-export const FREE_TOURNAMENT_TYPES = Object.freeze(['kick-off']);
+export const FREE_TOURNAMENT_TYPES = Object.freeze(['kick-off', 'showmatch']);
 
 /** Largest kick-off field size hosts can run on the free tier (4-player cups only). */
 export const FREE_TIER_MAX_PLAYERS = 4;
@@ -31,7 +31,7 @@ export const HOST_PLAN_BADGE_LABELS = Object.freeze({
  * @returns {'free' | 'standard_10' | 'all_access_20'}
  */
 export function getBaselineTierForTournamentType(type) {
-    if (type === 'kick-off') {
+    if (type === 'kick-off' || type === 'showmatch') {
         return HOST_PLAN_TIER_IDS.FREE;
     }
     if (STANDARD_PASS_TOURNAMENT_TYPES.includes(type)) {

@@ -38,6 +38,11 @@ import AuthContext from '../../store/auth-context';
 import { getFirebaseUid } from '../../api/authFetch';
 import { normalizeMatcherinoUrl } from '../../utils/matcherino';
 import { DRAW_MODES, createIdleDrawState } from '../../utils/liveDraw';
+import {
+    showmatchSeriesToPlayoffGamesValue,
+    TOURNAMENT_TYPE_SHOWMATCH,
+    normalizeShowmatchSeries
+} from '../../utils/tournamentFormats';
 import { addCreatorToTournament } from '../../api/tournamentRegistration';
 import { createSeason, fetchSeasons } from '../../api/seasons';
 import { nextAvailableSeasonId, suggestSeasonName } from '../../utils/seasonData';
@@ -129,6 +134,7 @@ const Bracket = (props) => {
     const [strictCastlePick, setStrictCastlePick] = useState(false);
     const [bountyMode, setBountyMode] = useState(false);
     const [teamFormat, setTeamFormat] = useState('1v1');
+    const [showmatchSeries, setShowmatchSeries] = useState('bo-3');
     const [templatePreset, setTemplatePreset] = useState(EMPTY_HOTA_RULES.templatePreset);
     const [templateName, setTemplateName] = useState(EMPTY_HOTA_RULES.templateName);
     const [turnTimer, setTurnTimer] = useState(EMPTY_HOTA_RULES.turnTimer);
@@ -151,6 +157,7 @@ const Bracket = (props) => {
     const isChampionsLeagueTwoGroup = tournamentType === CHAMPIONS_LEAGUE_TWO_GROUP_TYPE;
     const isAnyChampionsLeague = isChampionsLeague || isChampionsLeagueTwoGroup;
     const isKickOff = tournamentType === 'kick-off';
+    const isShowmatch = tournamentType === TOURNAMENT_TYPE_SHOWMATCH;
     const isScheduleFormat = isLeague || isSwiss || isCsSwiss || isAnyChampionsLeague;
     const showFinalAndThirdPlace = isKickOff || isAnyChampionsLeague || isCsSwiss;
     const showKnockoutMatchType = isAnyChampionsLeague || isCsSwiss;
@@ -158,13 +165,15 @@ const Bracket = (props) => {
     const trimmedMatcherinoUrl = matcherinoUrl.trim();
     const normalizedMatcherinoUrl = trimmedMatcherinoUrl ? normalizeMatcherinoUrl(trimmedMatcherinoUrl) : null;
     const matcherinoUrlInvalid = trimmedMatcherinoUrl !== '' && !normalizedMatcherinoUrl;
-    const minPlayersRequired = isCsSwiss
-        ? MIN_CS_SWISS_PLAYERS
-        : isSwiss
-          ? MIN_SWISS_PLAYERS
-          : isAnyChampionsLeague
-            ? CHAMPIONS_LEAGUE_SIZES[0]
-            : MIN_TOURNAMENT_PLAYERS;
+    const minPlayersRequired = isShowmatch
+        ? 2
+        : isCsSwiss
+          ? MIN_CS_SWISS_PLAYERS
+          : isSwiss
+            ? MIN_SWISS_PLAYERS
+            : isAnyChampionsLeague
+              ? CHAMPIONS_LEAGUE_SIZES[0]
+              : MIN_TOURNAMENT_PLAYERS;
     const parsedMaxPlayers = Number(maxPlayers);
     const maxPlayersBelowMin =
         maxPlayers !== '' && Number.isFinite(parsedMaxPlayers) && parsedMaxPlayers < minPlayersRequired;
@@ -188,7 +197,8 @@ const Bracket = (props) => {
         (!isAnyChampionsLeague ||
             (isChampionsLeagueTwoGroup
                 ? isChampionsLeagueTwoGroupSize(parsedMaxPlayers)
-                : isChampionsLeagueSize(parsedMaxPlayers)));
+                : isChampionsLeagueSize(parsedMaxPlayers))) &&
+        (!isShowmatch || parsedMaxPlayers === 2);
     const loserBracketSizeInvalid =
         loserBracket && maxPlayers !== '' && Number.isFinite(parsedMaxPlayers) && !isDoubleElimSize(parsedMaxPlayers);
     const parsedMinRatingInput = minRating.trim() === '' ? null : Number(minRating);
@@ -197,6 +207,11 @@ const Bracket = (props) => {
 
     const tournamentTypeOptions = [
         { value: 'kick-off', label: 'Kick-off', baselineTier: getBaselineTierForTournamentType('kick-off') },
+        {
+            value: TOURNAMENT_TYPE_SHOWMATCH,
+            label: 'Showmatch (2 players, BO series)',
+            baselineTier: getBaselineTierForTournamentType(TOURNAMENT_TYPE_SHOWMATCH)
+        },
         { value: 'league', label: 'League (Round-Robin)', baselineTier: getBaselineTierForTournamentType('league') },
         { value: 'swiss', label: 'Swiss System', baselineTier: getBaselineTierForTournamentType('swiss') },
         {
@@ -614,6 +629,11 @@ const Bracket = (props) => {
         if (nextType === 'kick-off' && !isKickOffCreateSize(parsedMaxPlayers)) {
             setMaxPlayers(String(KICK_OFF_SIZES[0]));
         }
+
+        if (nextType === TOURNAMENT_TYPE_SHOWMATCH) {
+            setMaxPlayers('2');
+            setLoserBracket(false);
+        }
     };
     const playoffGameCountOptions = [
         { value: '1', label: 'BO-1 (1 game)' },
@@ -799,7 +819,7 @@ const Bracket = (props) => {
         }
 
         const saveEntitlementConfig = tournamentConfigToEntitlementConfig({
-            maxPlayers: maxPlayersCount,
+            maxPlayers: isShowmatch ? 2 : maxPlayersCount,
             type: tournamentType,
             matcherinoUrl: normalizedMatcherinoUrl || '',
             loserBracket: isKickOff && loserBracket,
@@ -826,10 +846,15 @@ const Bracket = (props) => {
             return;
         }
 
+        const resolvedMaxPlayers = isShowmatch ? 2 : maxPlayersCount;
+        const resolvedPlayoffGames = isShowmatch
+            ? showmatchSeriesToPlayoffGamesValue(showmatchSeries)
+            : tournamentPlayoffGames.current.value;
+
         const objTournament = {
             name,
             type: tournamentType,
-            maxPlayers: maxPlayersCount,
+            maxPlayers: resolvedMaxPlayers,
             prizeType: 'community',
             totalPrizeUsd: 0,
             communityFundingUsd: 0,
@@ -840,7 +865,8 @@ const Bracket = (props) => {
                 '3rd Place': 0
             },
             date: fromDatetimeLocalValue(date),
-            tournamentPlayoffGames: tournamentPlayoffGames.current.value,
+            tournamentPlayoffGames: resolvedPlayoffGames,
+            showmatchSeries: isShowmatch ? normalizeShowmatchSeries(showmatchSeries) : null,
             tournamentPlayoffGamesKnockout:
                 isAnyChampionsLeague || isCsSwiss ? tournamentPlayoffGamesKnockout.current.value : null,
             tournamentPlayoffGamesFinal: showFinalAndThirdPlace
@@ -850,7 +876,10 @@ const Bracket = (props) => {
                 showFinalAndThirdPlace && !(isKickOff && loserBracket)
                     ? tournamentPlayoffGamesThirdPlace.current.value
                     : tournamentPlayoffGames.current.value,
-            randomBracket: isLeague || isSwiss ? false : showBracketOptions && drawSeedingMode !== DRAW_MODES.MANUAL,
+            randomBracket:
+                isShowmatch || isLeague || isSwiss
+                    ? false
+                    : showBracketOptions && drawSeedingMode !== DRAW_MODES.MANUAL,
             drawMode:
                 isLeague || isSwiss || drawSeedingMode === DRAW_MODES.MANUAL
                     ? null
@@ -1147,6 +1176,27 @@ const Bracket = (props) => {
                                         );
                                     })}
                                 </select>
+                                {isShowmatch && (
+                                    <div className={classes.field}>
+                                        <label className={classes.label} htmlFor="showmatchSeries">
+                                            Showmatch series
+                                        </label>
+                                        <select
+                                            id="showmatchSeries"
+                                            className={classes.select}
+                                            value={showmatchSeries}
+                                            onChange={(event) => setShowmatchSeries(event.target.value)}
+                                        >
+                                            <option value="bo-1">BO1</option>
+                                            <option value="bo-3">BO3</option>
+                                            <option value="bo-5">BO5</option>
+                                        </select>
+                                        <p className={classes.fieldHint}>
+                                            Two-player showmatch — a single head-to-head series without a full bracket
+                                            tree.
+                                        </p>
+                                    </div>
+                                )}
                                 {isSwiss && (
                                     <p className={classes.fieldHint}>
                                         Minimum {MIN_SWISS_PLAYERS} players. Pairings follow standings each round

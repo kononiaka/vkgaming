@@ -6,6 +6,7 @@ import 'flag-icons/css/flag-icons.min.css';
 import './index.css';
 import { AuthContextProvider } from './store/auth-context';
 import { DemoViewModeProvider } from './context/demo-view-mode-context';
+import { LocaleProvider } from './i18n/locale-context';
 import { shouldHandleOAuthCallback } from './utils/appBasePath';
 
 const ensureHashRoute = () => {
@@ -24,10 +25,12 @@ const root = ReactDOM.createRoot(document.getElementById('root'));
 
 root.render(
     <AuthContextProvider>
-        <DemoViewModeProvider>
-            <HashRouter>
-                <App />
-            </HashRouter>
-        </DemoViewModeProvider>
+        <LocaleProvider>
+            <DemoViewModeProvider>
+                <HashRouter>
+                    <App />
+                </HashRouter>
+            </DemoViewModeProvider>
+        </LocaleProvider>
     </AuthContextProvider>
 );

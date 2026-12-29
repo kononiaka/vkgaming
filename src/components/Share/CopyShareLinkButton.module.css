@@ -1,0 +1,17 @@
+.btn {
+    padding: 0.35rem 0.7rem;
+    border: 1px solid rgba(212, 168, 75, 0.4);
+    border-radius: var(--radius-md);
+    background: rgba(12, 10, 8, 0.55);
+    color: var(--color-gold);
+    font-family: var(--font-body);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.btn:hover {
+    border-color: var(--color-gold-bright);
+    color: var(--color-gold-bright);
+}

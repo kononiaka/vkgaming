@@ -1,12 +1,94 @@
 .bar {
     display: flex;
     flex-direction: column;
-    gap: 0.55rem;
+    gap: 0;
     margin-bottom: 1rem;
-    padding: 0.85rem 0.95rem;
+    padding: 0.65rem 0.85rem 0.75rem;
     background: linear-gradient(180deg, rgba(36, 30, 24, 0.65) 0%, rgba(18, 16, 14, 0.92) 100%);
     border: 1px solid rgba(212, 168, 75, 0.18);
     border-radius: var(--radius-md);
+}
+
+.headerRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+.toggleBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0.55rem 0.35rem 0.45rem;
+    margin: 0;
+    border: 1px solid rgba(212, 168, 75, 0.28);
+    border-radius: var(--radius-md);
+    background: rgba(12, 10, 8, 0.55);
+    color: var(--color-gold);
+    font-family: var(--font-body);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.toggleBtn:hover {
+    border-color: var(--color-gold-dim);
+    color: var(--color-gold-bright);
+}
+
+.toggleLabel {
+    letter-spacing: 0.04em;
+}
+
+.activeBadge {
+    padding: 0.1rem 0.35rem;
+    border-radius: var(--radius-sm);
+    background: rgba(212, 168, 75, 0.18);
+    color: var(--color-gold-bright);
+    font-size: 0.62rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.chevron {
+    width: 0.45rem;
+    height: 0.45rem;
+    margin-left: 0.15rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 0.22s ease;
+}
+
+.chevronOpen {
+    transform: rotate(-135deg);
+    margin-top: 0.15rem;
+}
+
+.collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.28s ease;
+}
+
+.collapseOpen {
+    grid-template-rows: 1fr;
+}
+
+.collapseInner {
+    overflow: hidden;
+    min-height: 0;
+}
+
+.collapseOpen .collapseInner {
+    padding-top: 0.65rem;
+}
+
+.collapse:not(.collapseOpen) .toolbar,
+.collapse:not(.collapseOpen) .hint {
+    visibility: hidden;
 }
 
 .toolbar {
@@ -53,6 +135,10 @@
     min-width: 9.5rem;
 }
 
+.selectField select {
+    text-overflow: ellipsis;
+}
+
 .checkField {
     display: inline-flex;
     align-items: center;
@@ -69,13 +155,14 @@
 }
 
 .resetBtn {
-    padding: 0.42rem 0.75rem;
+    margin-left: auto;
+    padding: 0.35rem 0.7rem;
     background: transparent;
     border: 1px solid rgba(212, 168, 75, 0.35);
     border-radius: var(--radius-md);
     color: var(--color-gold);
     font-family: var(--font-body);
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     cursor: pointer;
     white-space: nowrap;
 }
@@ -85,14 +172,6 @@
     color: var(--color-gold-bright);
 }
 
-.metaRow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.35rem 0.75rem;
-}
-
 .resultCount {
     color: var(--color-text);
     font-size: 0.8rem;
@@ -100,13 +179,30 @@
 }
 
 .hint {
+    margin: 0.55rem 0 0;
     color: var(--color-text-muted);
     font-size: 0.72rem;
+    line-height: 1.35;
 }
 
 @media (max-width: 720px) {
     .selectField {
         flex: 1 1 calc(50% - 0.35rem);
         min-width: 8.5rem;
+    }
+
+    .resetBtn {
+        margin-left: 0;
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .collapse {
+        transition: none;
+    }
+
+    .chevron {
+        transition: none;
     }
 }

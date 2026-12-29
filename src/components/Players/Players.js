@@ -1,5 +1,9 @@
 import { FIREBASE_DATABASE_URL } from '../../config/firebase';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import useDocumentMeta from '../../hooks/useDocumentMeta';
+import { useLocale } from '../../i18n/locale-context';
+import { buildPlayerProfilePath, resolvePlayerIdFromRouteKey } from '../../utils/playerProfilePath';
+import CopyShareLinkButton from '../Share/CopyShareLinkButton';
 import { fetchUserEntitlements } from '../../api/hostEntitlements';
 import { getFirebaseUid } from '../../api/authFetch';
 import HostOrganizerBadge from '../billing/HostOrganizerBadge';
@@ -94,6 +98,7 @@ export const PlayerProfileContent = ({
     attendedTournamentsEmptyMessage = 'No tournaments yet.',
     children
 }) => {
+    const { t } = useLocale();
     const [player, setPlayer] = useState(null);
     const [leaderboardPlace, setLeaderboardPlace] = useState(null);
     const [streak, setStreak] = useState([]);
@@ -117,6 +122,25 @@ export const PlayerProfileContent = ({
     const [attendedTournaments, setAttendedTournaments] = useState([]);
     const [hostEntitlements, setHostEntitlements] = useState(null);
     const [seasonCupSummary, setSeasonCupSummary] = useState(null);
+
+    const playerNickname = useMemo(
+        () => String(player?.enteredNickname || player?.name || '').trim(),
+        [player?.enteredNickname, player?.name]
+    );
+
+    const shareProfilePath = player
+        ? buildPlayerProfilePath({ ...player, id: playerId })
+        : `/players/${encodeURIComponent(playerId || '')}`;
+
+    useDocumentMeta(
+        playerNickname
+            ? {
+                  title: `${playerNickname} — HotA Rank, Cup Stats & Match History | Konoplay`,
+                  description: `HotA rank, cup results, castles, and match history for ${playerNickname} on Konoplay.`,
+                  path: shareProfilePath
+              }
+            : {}
+    );
 
     useEffect(() => {
         if (!player?.enteredNickname) {
@@ -776,12 +800,17 @@ export const PlayerProfileContent = ({
         <div className={`${classes.playerContainer}${settingsSlot ? ` ${classes.playerContainerOwner}` : ''}`}>
             {player ? (
                 <>
-                    <h2 className={classes.header}>{title}</h2>
-                    <p className={classes.headerSubtitle}>
-                        {hotaIsSource
-                            ? 'Ranked stats from HotA Meta. Konoplay sections below cover cups, prizes, and site rewards.'
-                            : subtitle}
-                    </p>
+                    <div className={classes.headerRow}>
+                        <div>
+                            <h2 className={classes.header}>{title}</h2>
+                            <p className={classes.headerSubtitle}>
+                                {hotaIsSource
+                                    ? 'Ranked stats from HotA Meta. Konoplay sections below cover cups, prizes, and site rewards.'
+                                    : subtitle}
+                            </p>
+                        </div>
+                        <CopyShareLinkButton appPath={shareProfilePath} />
+                    </div>
                     {hotaIsSource && <div className={classes.sourceBadge}>Stats synced from HotA Meta</div>}
 
                     <div className={classes.heroGrid}>
@@ -801,7 +830,7 @@ export const PlayerProfileContent = ({
 
                                 <div className={classes.profileInfo}>
                                     <div className={classes.profileEyebrow}>
-                                        {settingsSlot ? 'Your profile' : 'Player profile'}
+                                        {settingsSlot ? t('players.yourProfile') : t('players.profileEyebrow')}
                                     </div>
                                     <p className={classes.playerName}>
                                         {resolveCountryCode(player) && (
@@ -1309,11 +1338,51 @@ export const PlayerProfileContent = ({
 
 const PlayerDetails = () => {
     const { id } = useParams();
+    const { t } = useLocale();
+    const [resolvedId, setResolvedId] = useState(null);
+    const [resolving, setResolving] = useState(true);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const resolve = async () => {
+            setResolving(true);
+            const uid = await resolvePlayerIdFromRouteKey(id);
+            if (!cancelled) {
+                setResolvedId(uid);
+                setResolving(false);
+            }
+        };
+
+        resolve();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [id]);
+
+    if (resolving) {
+        return (
+            <div className={classes.playerContainer}>
+                <p className={classes.loading}>{t('players.loading')}</p>
+            </div>
+        );
+    }
+
+    if (!resolvedId) {
+        return (
+            <div className={classes.playerContainer}>
+                <p className={classes.loading}>{t('players.notFound')}</p>
+            </div>
+        );
+    }
+
     return (
         <PlayerProfileContent
-            playerId={id}
-            title="Player Details"
-            subtitle="Public profile with social links, current standing, and season performance."
+            playerId={resolvedId}
+            title={t('players.title')}
+            subtitle={t('players.subtitle')}
+            loadingMessage={t('players.loading')}
         />
     );
 };

@@ -37,6 +37,26 @@ describe('tournamentListFilters', () => {
         expect(registration.map((row) => row.id)).toEqual(['cup-1']);
     });
 
+    test('list scope hides finished cups from active catalog', () => {
+        const finished = { ...baseTournament, id: 'done', status: 'Tournament Finished' };
+        const activeOnly = filterTournaments([baseTournament, finished], { listScope: 'active' });
+        expect(activeOnly.map((row) => row.id)).toEqual(['cup-1']);
+    });
+
+    test('archive scope filters by year', () => {
+        const finished = {
+            ...baseTournament,
+            id: 'done',
+            status: 'Tournament Finished',
+            date: '2024-06-01'
+        };
+        const archive2024 = filterTournaments([baseTournament, finished], {
+            listScope: 'archive',
+            archiveYear: '2024'
+        });
+        expect(archive2024.map((row) => row.id)).toEqual(['done']);
+    });
+
     test('open slots toggle only keeps registration cups with capacity', () => {
         const full = {
             ...baseTournament,
@@ -147,6 +167,8 @@ describe('tournamentListFilters', () => {
         );
         expect(parsed).toEqual({
             searchQuery: 'open',
+            listScope: 'active',
+            archiveYear: 'all',
             statusFilter: 'started',
             openSlotsOnly: true,
             entryFilter: 'matcherino',

@@ -6,8 +6,10 @@ import { fetchLiveTournamentPrizePools } from '../../utils/prizePoolData';
 import AddTournamentContext from '../../store/add-tournament-context';
 import classes from './PrizePoolPanel.module.css';
 import PrizePoolPanelItem from './PrizePoolPanelItem';
+import { useLocale } from '../../i18n/locale-context';
 
 const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = true, showNote = true }) => {
+    const { t } = useLocale();
     const includeDemo = useIncludeDemoContent();
     const [entries, setEntries] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -48,9 +50,9 @@ const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = t
     const showAddTournamentButton = showSupportButton && !loading && entries.length === 0;
 
     return (
-        <section className={rootClass} aria-label="Live tournament prize pools">
+        <section className={rootClass} aria-label={t('prizePool.panelAria')}>
             <div className={classes.panelHeader}>
-                <h2 className={classes.title}>Prize pool</h2>
+                <h2 className={classes.title}>{t('card.prizePool')}</h2>
                 {showSupportButton ? (
                     <div className={classes.headerActions}>
                         {showAddTournamentButton && (
@@ -61,18 +63,18 @@ const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = t
                                 disabled={isAddTournamentDisabled}
                                 title={addTournamentHint}
                             >
-                                Add tournament
+                                {t('tournaments.page.add')}
                             </button>
                         )}
                         <Link to="/support" className={classes.supportBtn}>
-                            Support
+                            {t('nav.support')}
                         </Link>
                     </div>
                 ) : null}
             </div>
 
             {loading ? (
-                <p className={classes.loading}>Loading prize pools…</p>
+                <p className={classes.loading}>{t('prizePool.loading')}</p>
             ) : entries.length === 0 ? (
                 <LiveAudienceEmptyState variant="prize-pool" />
             ) : (
@@ -83,12 +85,7 @@ const PrizePoolPanel = ({ compact = false, className = '', showSupportButton = t
                 </div>
             )}
 
-            {showNote ? (
-                <p className={classes.note}>
-                    Cup prize pools linked to Matcherino are funded and paid out on Matcherino. KonoPlay does not hold
-                    entry fees or prize money.
-                </p>
-            ) : null}
+            {showNote ? <p className={classes.note}>{t('prizePool.disclaimer')}</p> : null}
         </section>
     );
 };

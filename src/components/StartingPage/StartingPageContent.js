@@ -38,6 +38,8 @@ import {
 import { getTournamentEntryStars } from '../../utils/playerStars';
 import { extractTwitchLogin } from '../../utils/twitchUtils';
 import { normalizeSocialUrl } from '../../utils/publicLinks';
+import HomeHeroCtas from './HomeHeroCtas';
+import PartnersAndStreamers from './PartnersAndStreamers';
 import classes from './StartingPageContent.module.css';
 
 const MATCH_CENTER_PREVIEW_LIMIT = 5;
@@ -46,8 +48,6 @@ const StartingPageContent = () => {
     const includeDemo = useIncludeDemoContent();
     const [liveGames, setLiveGames] = useState([]);
     const [upcomingMatches, setUpcomingMatches] = useState([]);
-    const [activeCups, setActiveCups] = useState([]);
-
     const parseNumericValue = (value) => {
         if (typeof value === 'string' && value.includes(',')) {
             return Number(value.split(',').at(-1).trim()) || 0;
@@ -127,23 +127,12 @@ const StartingPageContent = () => {
                 if (response.ok && data) {
                     const liveGamesList = [];
                     const upcomingList = [];
-                    const activeCupsList = [];
-                    const activeCupIds = new Set();
                     Object.keys(data).forEach((tournamentId) => {
                         const tournament = data[tournamentId];
                         if (!includeDemo && isDemoTournament(tournament, tournamentId)) {
                             return;
                         }
                         const tournamentPlayers = Object.values(tournament?.players || {}).filter(Boolean);
-                        if (tournament && isPublicTournament(tournament) && tournament.status === 'Started!') {
-                            if (!activeCupIds.has(tournamentId)) {
-                                activeCupIds.add(tournamentId);
-                                activeCupsList.push({
-                                    id: tournamentId,
-                                    name: tournament.name || 'Tournament'
-                                });
-                            }
-                        }
                         if (
                             tournament &&
                             isPublicTournament(tournament) &&
@@ -338,8 +327,6 @@ const StartingPageContent = () => {
                             });
                         }
                     });
-                    activeCupsList.sort((a, b) => a.name.localeCompare(b.name));
-                    setActiveCups(activeCupsList);
                     setLiveGames(liveGamesList);
                     setUpcomingMatches(upcomingList);
                 }
@@ -409,6 +396,7 @@ const StartingPageContent = () => {
 
     return (
         <section className={classes.starting}>
+            <HomeHeroCtas />
             <div className={classes.homeLayout}>
                 <div className={classes.homeMain}>
                     <Gazette />
@@ -483,26 +471,9 @@ const StartingPageContent = () => {
 
                 <aside className={classes.homeSidebar} aria-label="Tournament support and prize pools">
                     <PrizePoolPanel compact />
-                    {activeCups.length > 0 ? (
-                        <nav className={classes.activeCupsPanel} aria-label="Active tournaments">
-                            <h3 className={classes.activeCupsTitle}>Active cups</h3>
-                            <ul className={classes.activeCupsList}>
-                                {activeCups.map((cup) => (
-                                    <li key={cup.id}>
-                                        <Link
-                                            to={`/tournaments/homm3/${cup.id}?status=started`}
-                                            className={classes.activeCupLink}
-                                        >
-                                            <span className={classes.activeCupName}>{cup.name}</span>
-                                            <span className={classes.activeCupBadge}>In progress</span>
-                                        </Link>
-                                    </li>
-                                ))}
-                            </ul>
-                        </nav>
-                    ) : null}
                 </aside>
             </div>
+            <PartnersAndStreamers />
         </section>
     );
 };
