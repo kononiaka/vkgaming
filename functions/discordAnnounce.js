@@ -1,15 +1,16 @@
-const functions = require('firebase-functions');
 const admin = require('firebase-admin');
+const { getDiscordConfig, getTelegramConfigRaw, getTwitchConfig } = require('./runtimeConfig');
 const { isDemoTournament } = require('./tournamentDemo');
 
 const DEDUPE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 const MAX_CONTENT_LENGTH = 2000;
 
 function getDiscordAnnounceConfig() {
-    const discord = functions.config().discord || {};
-    const telegramSite = functions.config().telegram || {};
+    const discord = getDiscordConfig();
+    const telegramSite = getTelegramConfigRaw();
+    const twitch = getTwitchConfig();
     const siteUrl = String(
-        discord.announce_site_url || functions.config().twitch?.announce_site_url || telegramSite.site_url || 'https://konoplay.com'
+        discord.announce_site_url || twitch.announce_site_url || telegramSite.site_url || 'https://konoplay.com'
     )
         .trim()
         .replace(/\/$/, '');
@@ -23,14 +24,14 @@ function getDiscordAnnounceConfig() {
 }
 
 function shouldRouteDiscordAnnounceToDemo(routing = {}) {
-    const discord = functions.config().discord || {};
+    const discord = getDiscordConfig();
     if (discord.force_demo_webhook === 'true') {
         return true;
     }
     if (process.env.FUNCTIONS_EMULATOR === 'true') {
         return true;
     }
-    const notifyEnvironment = String(functions.config().telegram?.notify_environment || 'production').toLowerCase();
+    const notifyEnvironment = String(getTelegramConfigRaw().notify_environment || 'production').toLowerCase();
     if (notifyEnvironment === 'development' || notifyEnvironment === 'staging') {
         return true;
     }

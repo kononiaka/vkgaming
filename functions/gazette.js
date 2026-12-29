@@ -1,5 +1,6 @@
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
+const { getOpenaiConfig } = require('./runtimeConfig');
 
 const db = admin.database();
 const ART_KEYS = ['crest', 'castle', 'gold', 'finals', 'registration'];
@@ -766,7 +767,7 @@ const allowedNamesFromFacts = (facts) => {
 };
 
 const rewriteWithOpenAI = async (facts, template) => {
-    const apiKey = functions.config().openai?.api_key || process.env.OPENAI_API_KEY;
+    const apiKey = getOpenaiConfig().api_key || process.env.OPENAI_API_KEY;
     if (!apiKey || facts?.story === 'idle') {
         return null;
     }

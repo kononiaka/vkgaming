@@ -1,9 +1,8 @@
-const functions = require('firebase-functions');
 const core = require('./twitchEventSubCore');
+const { getTwitchConfig } = require('./runtimeConfig');
 
 function getTwitchEventSubConfig() {
-    const twitch = functions.config().twitch || {};
-    return core.buildTwitchEventSubConfig(twitch);
+    return core.buildTwitchEventSubConfig(getTwitchConfig());
 }
 
 function createTwitchEventSubHandler(db) {

@@ -1,5 +1,6 @@
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
+const { getTelegramConfigRaw } = require('./runtimeConfig');
 
 const {
     isTelegramConfigured,
@@ -41,7 +42,7 @@ const DEDUPE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 const DEFAULT_FUNCTIONS_BASE = 'https://us-central1-test-prod-app-81915.cloudfunctions.net';
 
 function getFunctionsBaseUrl() {
-    const cfg = functions.config().telegram || {};
+    const cfg = getTelegramConfigRaw();
     const configured = String(cfg.functions_base_url || '')
         .trim()
         .replace(/\/$/, '');
@@ -591,7 +592,7 @@ exports.notifyTelegramEveningDigest = functions.pubsub
     });
 
 exports.telegramDigestToday = functions.https.onRequest(async (req, res) => {
-    const testSecret = functions.config().telegram?.test_secret;
+    const testSecret = getTelegramConfigRaw().test_secret;
     if (testSecret && req.query.secret !== testSecret) {
         return res.status(403).send('Forbidden');
     }
@@ -634,7 +635,7 @@ exports.telegramDigestToday = functions.https.onRequest(async (req, res) => {
 });
 
 exports.telegramTest = functions.https.onRequest(async (req, res) => {
-    const testSecret = functions.config().telegram?.test_secret;
+    const testSecret = getTelegramConfigRaw().test_secret;
     if (testSecret && req.query.secret !== testSecret) {
         return res.status(403).send('Forbidden');
     }

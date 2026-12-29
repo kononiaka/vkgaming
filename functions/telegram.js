@@ -1,12 +1,11 @@
-const functions = require('firebase-functions');
-
 const { isDemoTournament } = require('./tournamentDemo');
+const { getTelegramConfigRaw } = require('./runtimeConfig');
 
 const TELEGRAM_API = 'https://api.telegram.org';
 const TELEGRAM_BOT_USERNAME = 'konoplay_bot';
 
 function getTelegramConfig() {
-    const cfg = functions.config().telegram || {};
+    const cfg = getTelegramConfigRaw();
     return {
         botToken: cfg.bot_token || '',
         channelId: cfg.channel_id || '',
@@ -356,7 +355,7 @@ function matchPairLink(siteUrl, tournamentId, stageIdx, pairIdx) {
 }
 
 function useDigestOnlyMode() {
-    const cfg = functions.config().telegram || {};
+    const cfg = getTelegramConfigRaw();
     return cfg.instant_notifications !== 'true';
 }
 

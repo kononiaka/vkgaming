@@ -1,5 +1,5 @@
-const functions = require('firebase-functions');
 const admin = require('firebase-admin');
+const { getTelegramConfigRaw, getTwitchConfig } = require('./runtimeConfig');
 const { truncateChatMessage } = require('./twitchChatCore');
 const { isDemoTournament } = require('./tournamentDemo');
 
@@ -17,8 +17,8 @@ function storagePaths(demo = false) {
 }
 
 function getTwitchAnnounceConfig(demo = false) {
-    const twitch = functions.config().twitch || {};
-    const telegramSite = functions.config().telegram || {};
+    const twitch = getTwitchConfig();
+    const telegramSite = getTelegramConfigRaw();
     const siteUrl = String(
         twitch.announce_site_url || telegramSite.site_url || process.env.TWITCH_ANNOUNCE_SITE_URL || 'https://konoplay.com'
     )
@@ -50,14 +50,14 @@ function getTwitchAnnounceConfig(demo = false) {
 }
 
 function shouldRouteTwitchAnnounceToDemo(routing = {}) {
-    const twitch = functions.config().twitch || {};
+    const twitch = getTwitchConfig();
     if (twitch.force_demo_channel === 'true') {
         return true;
     }
     if (process.env.FUNCTIONS_EMULATOR === 'true') {
         return true;
     }
-    const notifyEnvironment = String(functions.config().telegram?.notify_environment || 'production').toLowerCase();
+    const notifyEnvironment = String(getTelegramConfigRaw().notify_environment || 'production').toLowerCase();
     if (notifyEnvironment === 'development' || notifyEnvironment === 'staging') {
         return true;
     }

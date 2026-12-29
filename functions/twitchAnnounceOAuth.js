@@ -1,5 +1,5 @@
-const functions = require('firebase-functions');
 const admin = require('firebase-admin');
+const { getTwitchConfig } = require('./runtimeConfig');
 
 const { DEMO_SETUP_PATH, SETUP_PATH } = require('./twitchChat');
 
@@ -15,7 +15,7 @@ function isDemoOAuthMode(req) {
 }
 
 function getOAuthRedirectUri(req) {
-    const configured = String(functions.config().twitch?.announce_oauth_redirect_uri || '').trim();
+    const configured = String(getTwitchConfig().announce_oauth_redirect_uri || '').trim();
     if (configured) {
         return configured.replace(/\/$/, '');
     }
@@ -24,7 +24,7 @@ function getOAuthRedirectUri(req) {
 }
 
 function getTwitchClientCredentials() {
-    const twitch = functions.config().twitch || {};
+    const twitch = getTwitchConfig();
     return {
         clientId: String(twitch.client_id || process.env.TWITCH_CLIENT_ID || '').trim(),
         clientSecret: String(twitch.client_secret || process.env.TWITCH_CLIENT_SECRET || '').trim()
@@ -107,7 +107,7 @@ function createTwitchAnnounceOAuthHandler() {
                 updatedAt: new Date().toISOString()
             });
 
-            const siteUrl = String(functions.config().twitch?.announce_site_url || 'https://konoplay.com').trim();
+            const siteUrl = String(getTwitchConfig().announce_site_url || 'https://konoplay.com').trim();
             await admin.database().ref(setupPath).update({ siteUrl });
 
             res.set('Content-Type', 'text/html; charset=utf-8');

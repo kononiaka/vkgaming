@@ -1,9 +1,8 @@
-const functions = require('firebase-functions');
 const core = require('./polarWebhookCore');
+const { getPolarConfigRaw } = require('./runtimeConfig');
 
 function getPolarConfig() {
-    const polar = functions.config().polar || {};
-    return core.buildPolarConfig(polar);
+    return core.buildPolarConfig(getPolarConfigRaw());
 }
 
 function createPolarWebhookHandler(db) {

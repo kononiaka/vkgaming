@@ -2,6 +2,12 @@ require('./loadEnv');
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
 const crypto = require('crypto');
+const {
+    getDonationAlertsConfig,
+    getBmcConfig,
+    getTwitchConfig,
+    getYoutubeConfig
+} = require('./runtimeConfig');
 
 admin.initializeApp({
     databaseURL: 'https://test-prod-app-81915-default-rtdb.firebaseio.com'
@@ -203,7 +209,7 @@ function findUserEntryByDonationNickname(usersData, tipName) {
 // ---------------------------------------------------------------------------
 
 async function getValidAccessToken() {
-    const clientSecret = functions.config().donationalerts.client_secret;
+    const clientSecret = getDonationAlertsConfig().client_secret;
     const tokenData = (await db.ref('daTokens').once('value')).val();
 
     if (!tokenData) {
@@ -429,7 +435,7 @@ exports.oauthCallback = functions.https.onRequest(async (req, res) => {
         return res.status(400).send('Missing code parameter');
     }
 
-    const clientSecret = functions.config().donationalerts.client_secret;
+    const clientSecret = getDonationAlertsConfig().client_secret;
 
     const resp = await fetch('https://www.donationalerts.com/oauth/token', {
         method: 'POST',
@@ -535,14 +541,14 @@ exports.debugDonations = functions.https.onRequest(async (req, res) => {
 // bmcWebhook — Buy Me a Coffee POSTs here (donation.created).
 // Verify x-signature-sha256, then match tip name → users.donationNickname.
 // Register: https://us-central1-test-prod-app-81915.cloudfunctions.net/bmcWebhook
-// Config: firebase functions:config:set bmc.webhook_secret="..."
+// Config: BMC_WEBHOOK_SECRET in functions/.env (see functions/.env.example)
 // ---------------------------------------------------------------------------
 exports.bmcWebhook = functions.https.onRequest(async (req, res) => {
     if (req.method !== 'POST') {
         return res.status(405).send('Method Not Allowed');
     }
 
-    const webhookSecret = functions.config().bmc?.webhook_secret || '';
+    const webhookSecret = getBmcConfig().webhook_secret || '';
     const signature = req.headers['x-signature-sha256'];
     const rawBody = req.rawBody || Buffer.from(JSON.stringify(req.body || {}));
 
@@ -592,10 +598,7 @@ const { createPolarWebhookHandler } = require('./polarWebhook');
 // polarWebhook — Host SaaS passes & Pro subscription (Polar MoR).
 // Register in Polar dashboard (Settings → Webhooks):
 // https://us-central1-test-prod-app-81915.cloudfunctions.net/polarWebhook
-// Config:
-//   firebase functions:config:set polar.webhook_secret="whsec_..." \
-//     polar.product_standard_10="..." polar.product_all_access_20="..." polar.product_pro_49="..." \
-//     polar.customer_portal_url="https://..."
+// Config: POLAR_* keys in functions/.env (see runtimeConfig.js / .env.example).
 // Checkout links pass customer_external_id=<firebase uid>
 // ---------------------------------------------------------------------------
 exports.polarWebhook = functions.https.onRequest(createPolarWebhookHandler(db));
@@ -607,10 +610,7 @@ const { createTwitchEventSubHandler } = require('./twitchEventSub');
 // Register subscriptions with: node scripts/twitch-subscribe.js --callback <URL> --login <name>
 // Callback URL:
 // https://us-central1-test-prod-app-81915.cloudfunctions.net/twitchEventSub
-// Config:
-//   firebase functions:config:set twitch.client_id="..." twitch.client_secret="..." \
-//     twitch.webhook_secret="..." twitch.discord_webhook_url="https://discord.com/api/webhooks/..."
-// Local functions/.env: TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET, TWITCH_WEBHOOK_SECRET, DISCORD_WEBHOOK_URL
+// Config: TWITCH_* and DISCORD_WEBHOOK_URL in functions/.env
 // ---------------------------------------------------------------------------
 exports.twitchEventSub = functions.https.onRequest(createTwitchEventSubHandler(db));
 
@@ -983,8 +983,7 @@ const assertSingleOAuthProviderPerEmail = ({ usersData, email, provider, matched
 };
 
 //
-// Required Firebase config:
-//   firebase functions:config:set twitch.client_id="..." twitch.client_secret="..."
+// Required: TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET in functions/.env
 //
 // Request body: { "data": { "code": "...", "redirectUri": "..." } }
 // Response:     { "result": { "idToken", "refreshToken", "localId", "displayName", "profileImageUrl", "dbUserId" } }
@@ -997,13 +996,13 @@ exports.twitchAuth = functions.https.onCall(async (data, context) => {
             throw new functions.https.HttpsError('invalid-argument', 'code and redirectUri are required');
         }
 
-        const twitchConfig = functions.config().twitch || {};
+        const twitchConfig = getTwitchConfig();
         const clientId = twitchConfig.client_id;
         const clientSecret = twitchConfig.client_secret;
 
         if (!clientId || !clientSecret) {
             console.error(
-                'Twitch OAuth config is missing. Set functions config twitch.client_id and twitch.client_secret.'
+                'Twitch OAuth config is missing. Set TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET in functions/.env.'
             );
             throw new functions.https.HttpsError(
                 'failed-precondition',
@@ -1168,8 +1167,7 @@ function buildYouTubeProfileUrl(channelId, customUrl) {
 }
 
 //
-// Required Firebase config:
-//   firebase functions:config:set youtube.client_id="..." youtube.client_secret="..."
+// Required: YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET in functions/.env
 //
 // Request body: { "data": { "code": "...", "redirectUri": "..." } }
 // Response:     { "result": { "idToken", "refreshToken", "localId", "displayName", "profileImageUrl", "dbUserId" } }
@@ -1182,13 +1180,13 @@ exports.youtubeAuth = functions.https.onCall(async (data, context) => {
             throw new functions.https.HttpsError('invalid-argument', 'code and redirectUri are required');
         }
 
-        const youtubeConfig = functions.config().youtube || {};
+        const youtubeConfig = getYoutubeConfig();
         const clientId = youtubeConfig.client_id;
         const clientSecret = youtubeConfig.client_secret;
 
         if (!clientId || !clientSecret) {
             console.error(
-                'YouTube OAuth config is missing. Set functions config youtube.client_id and youtube.client_secret.'
+                'YouTube OAuth config is missing. Set YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET in functions/.env.'
             );
             throw new functions.https.HttpsError(
                 'failed-precondition',
@@ -1377,7 +1375,7 @@ exports.youtubeAuth = functions.https.onCall(async (data, context) => {
 });
 
 async function getTwitchAppAccessToken() {
-    const twitchConfig = functions.config().twitch || {};
+    const twitchConfig = getTwitchConfig();
     const clientId = twitchConfig.client_id;
     const clientSecret = twitchConfig.client_secret;
 
@@ -1422,7 +1420,7 @@ exports.twitchStreamStatus = functions.https.onCall(async (data) => {
         return { liveLogins: [] };
     }
 
-    const clientId = functions.config().twitch?.client_id;
+    const clientId = getTwitchConfig().client_id;
     const accessToken = await getTwitchAppAccessToken();
 
     if (!clientId || !accessToken) {
